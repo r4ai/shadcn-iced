@@ -301,6 +301,29 @@ proptest! {
         }
     }
 
+    /// The ticks of a domain cover it at every scale, however small.
+    #[test]
+    fn plot_ticks_cover_domains_of_every_scale(
+        a in -1000.0f32..=1000.0,
+        b in -1000.0f32..=1000.0,
+        exponent in -30i32..=30,
+        count in 2usize..=12,
+    ) {
+        let scale = 10f32.powi(exponent);
+        let (a, b) = (a * scale, b * scale);
+        prop_assume!(a.is_normal() && b.is_normal() && a != b);
+
+        let ticks = plot::ticks(a, b, count);
+        let (lo, hi) = (a.min(b), a.max(b));
+        let tol = (hi - lo) * 1e-3;
+
+        prop_assert!(ticks.iter().all(|v| v.is_finite()));
+        prop_assert!(ticks[0] <= lo + tol, "{ticks:?} for {lo}..={hi}");
+        prop_assert!(*ticks.last().unwrap() >= hi - tol, "{ticks:?} for {lo}..={hi}");
+        // Not an axis of a scale of its own.
+        prop_assert!(*ticks.last().unwrap() - ticks[0] <= (hi.abs().max(lo.abs())) * 100.0, "{ticks:?} for {lo}..={hi}");
+    }
+
     #[test]
     fn plot_stack_preserves_totals(
         s1 in prop::collection::vec(0.0f32..1000.0, 1..10),
@@ -956,4 +979,14 @@ fn plot_ticks_are_bounded() {
         assert_eq!(ticks.first(), Some(&0.0));
         assert!(ticks.last().is_some_and(|last| *last >= 100.0));
     }
+}
+
+#[test]
+fn plot_ticks_of_tiny_domains_keep_their_scale() {
+    let ticks = plot::ticks(0.0, 1e-16, 5);
+    assert!(*ticks.last().unwrap() < 1e-15, "{ticks:?}");
+    assert!(*ticks.last().unwrap() >= 1e-16, "{ticks:?}");
+
+    let ticks = plot::ticks(1e-20, 2e-20, 5);
+    assert!(*ticks.last().unwrap() >= 2e-20, "{ticks:?}");
 }
