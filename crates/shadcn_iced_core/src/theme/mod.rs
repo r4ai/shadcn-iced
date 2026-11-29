@@ -603,6 +603,9 @@ pub struct Config {
     menu_accent: MenuAccent,
     menu_color: MenuColor,
     tokens: Tokens,
+    /// The menus of the tokens of [`Config::from_tokens`], kept until a
+    /// setting of the menus or of the colors changes.
+    menu: Option<Menu>,
 }
 
 /// The default light theme (`neutral`).
@@ -647,6 +650,7 @@ impl Config {
             menu_accent: MenuAccent::Subtle,
             menu_color: MenuColor::Default,
             tokens: Tokens::new(base.palette(mode), Tokens::DEFAULT_RADIUS, mode),
+            menu: None,
         }
     }
 
@@ -660,6 +664,7 @@ impl Config {
             menu_accent: MenuAccent::Subtle,
             menu_color: MenuColor::Default,
             tokens,
+            menu: Some(tokens.menu),
         }
     }
 
@@ -694,6 +699,7 @@ impl Config {
     /// Sets how menus are colored (`menuColor`).
     pub fn menu_color(mut self, color: MenuColor) -> Self {
         self.menu_color = color;
+        self.menu = None;
         self
     }
 
@@ -730,6 +736,7 @@ impl Config {
 
     fn recompute(mut self) -> Self {
         self.tokens.palette = self.compute(self.tokens.mode);
+        self.menu = None;
         self
     }
 
@@ -744,7 +751,16 @@ impl Config {
 
     /// Customizes the palette.
     pub fn palette(mut self, f: impl FnOnce(&mut Palette)) -> Self {
+        let before = self.tokens.palette;
         f(&mut self.tokens.palette);
+
+        // Menus of the palette of the theme follow it.
+        if let Some(menu) = &mut self.menu
+            && menu.palette == before
+        {
+            menu.palette = self.tokens.palette;
+        }
+
         self
     }
 
@@ -752,6 +768,11 @@ impl Config {
     pub fn tokens(&self) -> Tokens {
         let mut tokens = self.tokens;
         let mode = tokens.mode;
+
+        if let Some(menu) = self.menu {
+            tokens.menu = menu;
+            return tokens;
+        }
 
         tokens.menu = if self.menu_color.is_inverted() {
             let mode = match mode {
@@ -869,6 +890,8 @@ pub fn faded(theme: &Theme, opacity: f32) -> Option<Theme> {
     let mut tokens = tokens(theme);
     let opacity = step as f32 / FADE_STEPS;
     tokens.palette = tokens.palette.map(|color| alpha(color, opacity));
+    // Menus have a palette of their own (inverted menus, of the other mode).
+    tokens.menu.palette = tokens.menu.palette.map(|color| alpha(color, opacity));
 
     let faded = Config::from_tokens(format!("{name} ~{step}"), tokens).build();
 
@@ -1098,5 +1121,41 @@ mod tests {
 
         let theme = light().menu_color(MenuColor::Inverted).build();
         assert_eq!(super::tokens(&theme).menu.mode, Mode::Dark);
+    }
+
+    #[test]
+    fn from_tokens_keeps_the_menus() {
+        let original = light().menu_color(MenuColor::InvertedTranslucent).tokens();
+        let tokens = Config::from_tokens("from tokens keeps the menus", original).tokens();
+
+        assert_eq!(tokens, original);
+
+        // Menus of the palette follow it; a menu setting replaces them.
+        let plain = light().tokens();
+        let edited = Config::from_tokens("edited", plain)
+            .palette(|palette| palette.popover = Color::BLACK)
+            .tokens();
+        assert_eq!(edited.menu.palette.popover, Color::BLACK);
+
+        let inverted = Config::from_tokens("inverted", original)
+            .menu_color(MenuColor::Default)
+            .tokens();
+        assert!(!inverted.menu.translucent);
+        assert_eq!(inverted.menu.mode, Mode::Light);
+    }
+
+    #[test]
+    fn faded_themes_fade_their_menus() {
+        let theme = light()
+            .name("faded themes fade their menus")
+            .menu_color(MenuColor::InvertedTranslucent)
+            .build();
+        let faded = faded(&theme, 0.5).expect("a faded theme");
+        let tokens = tokens(&faded);
+
+        assert_eq!(tokens.menu.mode, Mode::Dark);
+        assert!(tokens.menu.translucent);
+        assert!((tokens.menu.palette.popover.a - 0.5).abs() < 1e-6);
+        assert!((tokens.palette.background.a - 0.5).abs() < 1e-6);
     }
 }
