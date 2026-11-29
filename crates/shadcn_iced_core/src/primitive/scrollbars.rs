@@ -518,7 +518,9 @@ where
 
             // A press on the track (not on the thumb) first moves the center
             // of the thumb under the pointer.
-            let scroll = if bar.thumb.contains(position) {
+            // A track without room for its thumb to move does not scroll
+            // (`maxThumbOffset <= 0` in Base UI).
+            let scroll = if bar.thumb.contains(position) || bar.travel <= 0.0 {
                 bar.scroll
             } else {
                 let (start, length) = match axis {

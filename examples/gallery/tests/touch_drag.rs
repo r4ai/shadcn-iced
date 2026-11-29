@@ -258,3 +258,31 @@ fn the_carousel_ignores_a_second_finger() {
 
     assert!(slid(ui).is_empty());
 }
+
+/// A track too short for its thumb to move (shorter than the smallest
+/// thumb): a press on it keeps the scroll, like Base UI, instead of
+/// scrolling to the top.
+#[test]
+fn a_press_on_a_track_without_room_keeps_the_scroll() {
+    let lines = (0..60).map(|i| text(format!("Line {i}")).into());
+    let area = container(
+        scroll_area(Column::with_children(lines))
+            .on_scroll(|viewport| Message::Scrolled(viewport.absolute_offset().y))
+            .width(300)
+            .height(16),
+    )
+    .into();
+    let mut ui = simulator(area);
+
+    ui.point_at((100.0, 8.0));
+    let _ = ui.simulate([Event::Mouse(iced::mouse::Event::WheelScrolled {
+        delta: iced::mouse::ScrollDelta::Pixels { x: 0.0, y: -60.0 },
+    })]);
+    frame(&mut ui);
+
+    // Below the thumb, which starts at the padding of the track.
+    send(&mut ui, press(0, 295.0, 0.5), (295.0, 0.5));
+    frame(&mut ui);
+
+    assert!(scrolled(ui) > 0.0);
+}
