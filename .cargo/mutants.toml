@@ -6,4 +6,14 @@ exclude_re = [
   "verification::",
   # Equivalent mutants: swapping two equal bounds changes nothing.
   "math.rs:.*replace > with >= in clamp",
+  # Equivalent mutants of `plot::ticks`: the guards against a step or a
+  # value that is not finite or not positive never see one from `f32`
+  # bounds, and the noise `clean` removes from a `f64` is below the
+  # precision of the `f32` ticks.
+  "plot.rs:.*replace \\|\\| with && in (ticks|format_step|clean)$",
+  "plot.rs:.*delete ! in clean$",
+  "plot.rs:.*replace == with != in clean$",
+  # The correction of `ticks` grows a smaller first step until it fits,
+  # which is the step `/ scale` gives.
+  "plot.rs:.*replace / with \\* in format_step$",
 ]
