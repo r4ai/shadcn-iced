@@ -257,10 +257,11 @@ impl<Message> Grid<'_, Message> {
             }
         }
 
-        let remaining = if width.is_finite() {
-            (width - widths.iter().sum::<f32>()).max(0.0)
-        } else {
+        let unbounded = !width.is_finite();
+        let remaining = if unbounded {
             0.0
+        } else {
+            (width - widths.iter().sum::<f32>()).max(0.0)
         };
 
         for (column, width) in widths.iter_mut().enumerate() {
@@ -270,6 +271,11 @@ impl<Message> Grid<'_, Message> {
                     if portions == 0.0 && auto > 0.0 {
                         *width += remaining * natural[column] / auto;
                     }
+                }
+                // Without a width to fill (in a horizontal scrollable),
+                // as wide as their content.
+                Length::Fill | Length::FillPortion(_) if unbounded => {
+                    *width = natural[column];
                 }
                 // `FillPortion(0)` columns, alone, share nothing.
                 fill if portions > 0.0 => {
@@ -716,6 +722,18 @@ mod tests {
                 });
                 if width.is_finite() && natural <= width && shares {
                     assert!((total - width).abs() < 1e-3, "{table:?} {widths:?} {width}");
+                }
+
+                // Without a width to fill, every column is as wide as its
+                // content (or its fixed width).
+                if !width.is_finite() {
+                    for ((length, content), width) in table.iter().zip(&content).zip(&widths) {
+                        let expected = match length {
+                            Length::Fixed(fixed) => fixed.max(0.0),
+                            _ => content + 2.0 * PADDING_X,
+                        };
+                        assert_eq!(*width, expected, "{table:?} {widths:?}");
+                    }
                 }
             }
         }
