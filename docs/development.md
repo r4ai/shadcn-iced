@@ -46,6 +46,10 @@ PROPTEST_CASES=4096 cargo test --release -p shadcn_iced_core -p shadcn-iced -p c
 # tests must catch every change of the CLI and of the arithmetic of `math.rs`
 cargo mutants -p cargo-shadcn-iced
 cargo mutants -p shadcn_iced_verify
+# and the functions that compute of `shadcn_iced_core` and of the components
+# (the `--re` filters of the `mutants` jobs of `rust.yml`)
+cargo mutants -p shadcn_iced_core -f crates/shadcn_iced_core/src/primitive/plot.rs \
+  --re '\sin\s(ticks|format_step|clean|nice)$'
 
 # Coverage (`cargo install cargo-llvm-cov`)
 cargo llvm-cov -p shadcn_iced_core -p shadcn-iced -p cargo-shadcn-iced --summary-only
@@ -55,7 +59,12 @@ cargo llvm-cov -p shadcn_iced_core -p shadcn-iced -p cargo-shadcn-iced --summary
 cd crates/verify && cargo kani
 ```
 
-The arithmetic behind the components (clamping, dates, pagination) lives in
+A weekly workflow (`.github/workflows/mutants.yml`) runs cargo-mutants over
+every function of the libraries, views included, in 8 parallel jobs, and
+lists the survivors in its summary without failing.
+
+The arithmetic behind the components (clamping, dates, pagination, the
+thumbs of the scrollbars) lives in
 `shadcn_iced_core::math`, which depends on `core` alone: `crates/verify`
 includes it without `iced` (which Kani cannot compile) so that Kani proves it
 for every input, and builds it in seconds for the mutation tests.

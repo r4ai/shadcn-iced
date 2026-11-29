@@ -82,10 +82,59 @@ fn cli_add_dependency_hint_and_diff_output() {
         .args(["diff", "--dir", ui.to_str().unwrap(), "button", "card"])
         .output()
         .unwrap();
-    assert!(diff_mod.status.success());
+    assert_eq!(diff_mod.status.code(), Some(1));
     let stdout = String::from_utf8_lossy(&diff_mod.stdout);
     assert!(stdout.contains("modified button"));
     assert!(stdout.contains("missing  card"));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_diff_exit_status_and_manifest_lookup_from_dir() {
+    let dir = temp_dir("diff-exit");
+    let project = dir.join("project");
+    let ui = project.join("src/ui");
+    let elsewhere = dir.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::create_dir_all(&project).unwrap();
+    fs::write(
+        project.join("Cargo.toml"),
+        "[dependencies]\nshadcn_iced_core = \"0.3\"\n",
+    )
+    .unwrap();
+
+    // The manifest above --dir is the one that counts, not the cwd's.
+    let add = bin()
+        .current_dir(&elsewhere)
+        .args(["add", "--dir", ui.to_str().unwrap(), "button"])
+        .output()
+        .unwrap();
+    assert!(add.status.success());
+    assert!(!String::from_utf8_lossy(&add.stdout).contains("cargo add shadcn_iced_core"));
+
+    // Unmodified (and CRLF) copies exit 0.
+    let run_diff = || {
+        bin()
+            .current_dir(&elsewhere)
+            .args(["diff", "--dir", ui.to_str().unwrap(), "button"])
+            .output()
+            .unwrap()
+    };
+    assert_eq!(run_diff().status.code(), Some(0));
+    let button = fs::read_to_string(ui.join("button.rs")).unwrap();
+    fs::write(ui.join("button.rs"), button.replace('\n', "\r\n")).unwrap();
+    let out = run_diff();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("same     button"));
+
+    // A modified or missing component exits 1.
+    fs::write(ui.join("button.rs"), "// edit\n").unwrap();
+    assert_eq!(run_diff().status.code(), Some(1));
+    fs::remove_file(ui.join("button.rs")).unwrap();
+    let out = run_diff();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("missing  button"));
 
     let _ = fs::remove_dir_all(&dir);
 }

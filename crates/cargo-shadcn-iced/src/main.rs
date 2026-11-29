@@ -31,6 +31,7 @@ COMMANDS:
     add <NAME>...         Copy components (and the components they use)
     add --all             Copy every component
     diff <NAME>...        Show which local copies differ from the registry
+                          (exits with status 1 if any differs or is missing)
     view <NAME>           Print the source of a component
 
 OPTIONS:
@@ -59,7 +60,8 @@ fn main() -> ExitCode {
     });
 
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
         Err(error) => {
             eprintln!("error: {error}");
             ExitCode::FAILURE
@@ -139,48 +141,50 @@ fn parse(args: &[String]) -> Result<Options, String> {
 /// Runs a command that takes the common options, or prints the help.
 fn with_options(
     args: &[String],
-    command: impl FnOnce(Options) -> Result<(), String>,
-) -> Result<(), String> {
+    command: impl FnOnce(Options) -> Result<bool, String>,
+) -> Result<bool, String> {
     let options = parse(args)?;
 
     if options.help {
         println!("{HELP}");
-        return Ok(());
+        return Ok(true);
     }
 
     command(options)
 }
 
-fn run(args: Vec<String>) -> Result<(), String> {
+/// Runs a command. `Ok(true)` is a success; `Ok(false)` is a command that ran
+/// but has something to report with a failing exit status (`diff`).
+fn run(args: Vec<String>) -> Result<bool, String> {
     let Some((command, rest)) = args.split_first() else {
         println!("{HELP}");
-        return Ok(());
+        return Ok(true);
     };
 
     match command.as_str() {
         "-h" | "--help" | "help" => {
             println!("{HELP}");
-            Ok(())
+            Ok(true)
         }
         "list" => match rest {
             [] => {
                 list();
-                Ok(())
+                Ok(true)
             }
             [flag] if flag == "-h" || flag == "--help" => {
                 println!("{HELP}");
-                Ok(())
+                Ok(true)
             }
             [other, ..] => Err(format!("`list` takes no arguments, got `{other}`")),
         },
-        "add" => with_options(rest, add),
+        "add" => with_options(rest, |options| add(options).map(|()| true)),
         "diff" => with_options(rest, diff),
         "view" => with_options(rest, |options| {
             let [name] = options.names.as_slice() else {
                 return Err("`view` takes exactly one component".to_owned());
             };
             println!("{}", source(name)?);
-            Ok(())
+            Ok(true)
         }),
         other => Err(format!(
             "unknown command `{other}`; see `cargo shadcn-iced --help`"
@@ -266,13 +270,110 @@ fn group_items(group: &str) -> Vec<&str> {
     items
 }
 
+/// `source` with its comments and its string and character literals replaced by
+/// spaces, so that nothing inside them is mistaken for code. Newlines are kept,
+/// so every line stays a line.
+fn blank_comments_and_strings(source: &str) -> String {
+    let chars: Vec<char> = source.chars().collect();
+    let mut out = String::with_capacity(source.len());
+    let mut i = 0;
+
+    while i < chars.len() {
+        let next = chars.get(i + 1).copied();
+        let end = match chars[i] {
+            '/' if next == Some('/') => chars[i..]
+                .iter()
+                .position(|&c| c == '\n')
+                .map_or(chars.len(), |n| i + n),
+            '/' if next == Some('*') => block_comment_end(&chars, i).unwrap_or(i),
+            '"' => string_end(&chars, i + 1).unwrap_or(i),
+            'r' if raw_string_hashes(&chars, i).is_some() => {
+                let hashes = raw_string_hashes(&chars, i).unwrap_or(0);
+                let closing: Vec<char> = std::iter::once('"')
+                    .chain(std::iter::repeat_n('#', hashes))
+                    .collect();
+                (i + 2 + hashes..chars.len())
+                    .find(|&at| chars[at..].starts_with(&closing))
+                    .map_or(i, |at| at + closing.len())
+            }
+            '\'' => match (next, chars.get(i + 2)) {
+                // `'\n'`, `'\''`, `'\u{1f600}'`
+                (Some('\\'), _) => (i + 2..chars.len())
+                    .take_while(|&at| chars[at] != '\n')
+                    .skip(1)
+                    .find(|&at| chars[at] == '\'')
+                    .map_or(i, |at| at + 1),
+                // `'x'`; anything else is a lifetime.
+                (Some(_), Some('\'')) => i + 3,
+                _ => i,
+            },
+            _ => i,
+        };
+
+        if end == i {
+            out.push(chars[i]);
+            i += 1;
+        } else {
+            out.extend(
+                chars[i..end]
+                    .iter()
+                    .map(|&c| if c == '\n' { '\n' } else { ' ' }),
+            );
+            i = end;
+        }
+    }
+
+    out
+}
+
+/// Where the (possibly nested) block comment that starts at `chars[start]` ends,
+/// or `None` if it is never closed.
+fn block_comment_end(chars: &[char], start: usize) -> Option<usize> {
+    let mut depth = 1_usize;
+    let mut at = start + 2;
+
+    while at < chars.len() && depth > 0 {
+        match (chars[at], chars.get(at + 1)) {
+            ('/', Some('*')) => {
+                depth += 1;
+                at += 2;
+            }
+            ('*', Some('/')) => {
+                depth -= 1;
+                at += 2;
+            }
+            _ => at += 1,
+        }
+    }
+
+    (depth == 0).then_some(at)
+}
+
+/// Where the string whose content starts at `chars[start]` ends, or `None` if it
+/// is never closed.
+fn string_end(chars: &[char], start: usize) -> Option<usize> {
+    let mut at = start;
+
+    while at < chars.len() && chars[at] != '"' {
+        at += if chars[at] == '\\' { 2 } else { 1 };
+    }
+
+    (at < chars.len()).then_some(at + 1)
+}
+
+/// The number of `#` of the raw string that starts with the `r` at `chars[at]`
+/// (`r"` gives 0, `r#"` gives 1), or `None` if there is no raw string there.
+fn raw_string_hashes(chars: &[char], at: usize) -> Option<usize> {
+    if at > 0 && is_ident(chars[at - 1]) {
+        return None;
+    }
+    let hashes = chars[at + 1..].iter().take_while(|&&c| c == '#').count();
+    (chars.get(at + 1 + hashes) == Some(&'"')).then_some(hashes)
+}
+
 /// The sibling components a component uses, through `super::`.
 fn dependencies(source: &str) -> BTreeSet<&'static str> {
-    let code: String = source
-        .lines()
-        .map(|line| line.split("//").next().unwrap_or(""))
-        .collect::<Vec<_>>()
-        .join("\n");
+    let code = blank_comments_and_strings(source);
     let references = super_references(&code);
 
     registry::COMPONENTS
@@ -416,7 +517,7 @@ fn add(options: Options) -> Result<(), String> {
         (None, Ok(())) => {}
     }
 
-    if !has_dependency("shadcn_iced_core") {
+    if !has_dependency(&options.dir, "shadcn_iced_core") {
         println!("\nThe components need `shadcn_iced_core`:\n    cargo add shadcn_iced_core");
     }
 
@@ -460,6 +561,9 @@ fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
     result.map_err(describe)
 }
 
+/// The byte order mark some editors put at the start of a file.
+const BOM: char = '\u{feff}';
+
 const NEW_MOD: &str = "//! UI components copied from shadcn_iced with `cargo shadcn-iced add`.\n//!\n//! You own this code: edit it as you wish.\n#![allow(dead_code, unused_imports)]\n\n";
 
 /// The module declared at the start of `text` (`pub mod x;`, `pub(crate) mod x;`,
@@ -489,23 +593,51 @@ fn module_declaration(text: &str) -> Option<(&str, &str)> {
         .then_some((name, after))
 }
 
-/// The modules a `mod.rs` already declares, in any form.
-fn declared_modules(content: &str) -> BTreeSet<&str> {
-    let mut declared = BTreeSet::new();
+/// The modules a `mod.rs` already declares, in any form, at the top level of
+/// the file: a `mod x;` inside an inline module does not declare `x` there.
+fn declared_modules(content: &str) -> BTreeSet<String> {
+    let content = content.strip_prefix(BOM).unwrap_or(content);
+    let code = blank_comments_and_strings(content);
+    let mut top_level = BTreeSet::new();
+    let mut everywhere = BTreeSet::new();
+    let mut depth = 0_usize;
+    let mut balanced = true;
 
-    for line in content.lines() {
+    for line in code.lines() {
         let mut rest = line;
         while let Some((name, after)) = module_declaration(rest) {
-            declared.insert(name);
+            if depth == 0 {
+                top_level.insert(name.to_owned());
+            }
+            everywhere.insert(name.to_owned());
             rest = after.strip_prefix(';').unwrap_or("");
         }
+
+        let (open, close) = (line.matches('{').count(), line.matches('}').count());
+        balanced &= depth + open >= close;
+        depth = (depth + open).saturating_sub(close);
     }
 
-    declared
+    // In a file whose braces do not balance, nesting cannot be told: count every
+    // declaration, so that what is added is never added twice.
+    if balanced && depth == 0 {
+        top_level
+    } else {
+        everywhere
+    }
+}
+
+/// The line ending the text uses: CRLF if its first line ends that way.
+fn line_ending(text: &str) -> &'static str {
+    match text.find('\n') {
+        Some(at) if text[..at].ends_with('\r') => "\r\n",
+        _ => "\n",
+    }
 }
 
 /// Adds `pub mod name;` to the `mod.rs` of the directory, creating it if
-/// needed. Modules it already declares are left alone.
+/// needed. Modules it already declares are left alone, and the line endings of
+/// the file are kept.
 fn update_mod(dir: &Path, components: &BTreeSet<&str>) -> Result<(), String> {
     let path = dir.join("mod.rs");
     let (existing, exists) = match fs::read_to_string(&path) {
@@ -524,14 +656,15 @@ fn update_mod(dir: &Path, components: &BTreeSet<&str>) -> Result<(), String> {
         return Ok(());
     }
 
+    let ending = line_ending(&existing);
     let mut content = existing.clone();
 
     if !content.ends_with('\n') {
-        content.push('\n');
+        content.push_str(ending);
     }
 
     for name in missing {
-        content.push_str(&format!("pub mod {name};\n"));
+        content.push_str(&format!("pub mod {name};{ending}"));
     }
 
     atomic_write(&path, &content)
@@ -572,8 +705,27 @@ fn manifest_has_dependency(manifest: &str, name: &str) -> bool {
     false
 }
 
-fn has_dependency(name: &str) -> bool {
-    fs::read_to_string("Cargo.toml").is_ok_and(|manifest| manifest_has_dependency(&manifest, name))
+/// The `Cargo.toml` of the project that `dir` is in: the nearest one in `dir` or
+/// above it, else the one of the current directory.
+fn find_manifest(dir: &Path) -> Option<PathBuf> {
+    let current = env::current_dir().ok();
+    let absolute = fs::canonicalize(dir)
+        .ok()
+        .or_else(|| current.as_ref().map(|current| current.join(dir)));
+
+    absolute
+        .iter()
+        .flat_map(|dir| dir.ancestors())
+        .chain(current.as_deref())
+        .map(|dir| dir.join("Cargo.toml"))
+        .find(|manifest| manifest.is_file())
+}
+
+/// Whether the project that `dir` is in lists the crate as a dependency.
+fn has_dependency(dir: &Path, name: &str) -> bool {
+    find_manifest(dir)
+        .and_then(|path| fs::read_to_string(path).ok())
+        .is_some_and(|manifest| manifest_has_dependency(&manifest, name))
 }
 
 fn diff_lines(local: &str, upstream: &str) -> usize {
@@ -585,7 +737,14 @@ fn diff_lines(local: &str, upstream: &str) -> usize {
         + local.lines().count().abs_diff(upstream.lines().count())
 }
 
-fn diff(options: Options) -> Result<(), String> {
+/// Whether the two texts are the same but for their line endings.
+fn same_text(local: &str, upstream: &str) -> bool {
+    local.replace("\r\n", "\n") == upstream.replace("\r\n", "\n")
+}
+
+/// Reports each component as same, modified or missing. Gives `false` if any
+/// is not the same, like `git diff --exit-code`.
+fn diff(options: Options) -> Result<bool, String> {
     let names: Vec<String> = if options.names.is_empty() {
         registry::COMPONENTS
             .iter()
@@ -595,22 +754,27 @@ fn diff(options: Options) -> Result<(), String> {
     } else {
         options.names.clone()
     };
+    let mut clean = true;
 
     for name in names {
         let path = options.dir.join(format!("{name}.rs"));
         let upstream = localize(source(&name)?);
 
         match fs::read_to_string(&path) {
-            Ok(local) if local == upstream => println!("  same     {name}"),
+            Ok(local) if same_text(&local, &upstream) => println!("  same     {name}"),
             Ok(local) => {
                 let changed = diff_lines(&local, &upstream);
                 println!("  modified {name} (~{changed} lines differ)");
+                clean = false;
             }
-            Err(_) => println!("  missing  {name}"),
+            Err(_) => {
+                println!("  missing  {name}");
+                clean = false;
+            }
         }
     }
 
-    Ok(())
+    Ok(clean)
 }
 
 #[cfg(test)]
@@ -930,7 +1094,7 @@ mod tests {
         assert_eq!(module_declaration("pub(crate mod a;"), None);
         assert_eq!(
             declared_modules("mod a; pub mod c; mod b {}"),
-            ["a", "b", "c"].into()
+            ["a", "b", "c"].map(String::from).into()
         );
     }
 
@@ -1132,22 +1296,22 @@ mod tests {
         assert_eq!(fs::read_to_string(&button_path).unwrap(), "// local edit\n");
 
         // diff works for modified, same, and missing components.
-        assert!(
+        assert_eq!(
             run(vec![
                 "diff".to_owned(),
                 "--dir".to_owned(),
                 dir.to_string_lossy().into_owned(),
-            ])
-            .is_ok()
+            ]),
+            Ok(false)
         );
-        assert!(
+        assert_eq!(
             run(vec![
                 "diff".to_owned(),
                 "--dir".to_owned(),
                 dir.to_string_lossy().into_owned(),
                 "card".to_owned(),
-            ])
-            .is_ok()
+            ]),
+            Ok(false)
         );
 
         // --overwrite replaces the local edit.
@@ -1188,6 +1352,225 @@ mod tests {
         assert_eq!(diff_lines("a\nb\n", "a\nc\n"), 1);
         assert_eq!(diff_lines("a\n", "a\nb\nc\n"), 2);
         assert_eq!(diff_lines("x\nb\nc\n", "a\n"), 3);
+    }
+
+    fn mod_set(content: &str) -> Vec<String> {
+        declared_modules(content).into_iter().collect()
+    }
+
+    #[test]
+    fn a_leading_bom_does_not_hide_the_first_declaration() {
+        assert_eq!(mod_set("\u{feff}pub mod button;\n"), ["button"]);
+
+        let dir = temp_dir("bom");
+        fs::write(dir.join("mod.rs"), "\u{feff}pub mod button;\n").unwrap();
+        let set: BTreeSet<&str> = ["button", "card"].into_iter().collect();
+        update_mod(&dir, &set).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.join("mod.rs")).unwrap(),
+            "\u{feff}pub mod button;\npub mod card;\n"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_top_level_declarations_count() {
+        assert_eq!(mod_set("mod card {\n    mod button;\n}\n"), ["card"]);
+        assert_eq!(mod_set("mod card { mod button; }\n"), ["card"]);
+        assert_eq!(
+            mod_set("mod a {\n mod b {\n  mod c;\n }\n mod d;\n}\nmod e;\n"),
+            ["a", "e"]
+        );
+        // Braces in comments and strings do not open or close anything.
+        assert_eq!(mod_set("// {\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("/* { */ mod a;\n"), ["a"]);
+        assert_eq!(mod_set("const S: &str = \"{\";\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("const C: char = '{';\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("mod x { // }\n mod y;\n}\nmod z;\n"), ["x", "z"]);
+        // A stray closing brace does not underflow.
+        assert_eq!(mod_set("}\nmod a;\n"), ["a"]);
+        // Where the braces do not balance, nesting cannot be told: all count.
+        assert_eq!(mod_set("}\nmod a {\n mod b;\n}\n"), ["a", "b"]);
+        assert_eq!(mod_set("mod a {\n mod b;\n"), ["a", "b"]);
+
+        let dir = temp_dir("nested");
+        fs::write(dir.join("mod.rs"), "mod card {\n    mod button;\n}\n").unwrap();
+        let set: BTreeSet<&str> = ["button"].into_iter().collect();
+        update_mod(&dir, &set).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.join("mod.rs")).unwrap(),
+            "mod card {\n    mod button;\n}\npub mod button;\n"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn update_mod_keeps_crlf_line_endings() {
+        let dir = temp_dir("crlf");
+        let path = dir.join("mod.rs");
+        let set: BTreeSet<&str> = ["button", "card"].into_iter().collect();
+
+        fs::write(&path, "pub mod a;\r\n").unwrap();
+        update_mod(&dir, &set).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "pub mod a;\r\npub mod button;\r\npub mod card;\r\n"
+        );
+
+        // Without a final line ending, the one added is CRLF too.
+        fs::write(&path, "pub mod a;\r\n\r\npub mod b;").unwrap();
+        update_mod(&dir, &set).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "pub mod a;\r\n\r\npub mod b;\r\npub mod button;\r\npub mod card;\r\n"
+        );
+
+        // LF files stay LF.
+        fs::write(&path, "pub mod a;\n").unwrap();
+        update_mod(&dir, &set).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "pub mod a;\npub mod button;\npub mod card;\n"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn line_ending_is_crlf_only_when_the_first_line_ends_with_it() {
+        assert_eq!(line_ending(""), "\n");
+        assert_eq!(line_ending("a"), "\n");
+        assert_eq!(line_ending("a\n"), "\n");
+        assert_eq!(line_ending("a\r\n"), "\r\n");
+        assert_eq!(line_ending("\r\n"), "\r\n");
+        assert_eq!(line_ending("a\nb\r\n"), "\n");
+        assert_eq!(line_ending("a\r"), "\n");
+    }
+
+    #[test]
+    fn same_text_ignores_line_endings_only() {
+        assert!(same_text("a\r\nb\r\n", "a\nb\n"));
+        assert!(same_text("a\nb\n", "a\r\nb\r\n"));
+        assert!(same_text("a\nb", "a\nb"));
+        assert!(!same_text("a\r\nb\r\n", "a\nc\n"));
+        assert!(!same_text("a\n", "a"));
+        assert!(!same_text("a\r\n", "a\n\n"));
+    }
+
+    #[test]
+    fn diff_ignores_crlf_and_reports_failure_for_differences() {
+        let dir = temp_dir("diff-status");
+        let d = dir.to_string_lossy().into_owned();
+        let diff_of = |names: &[&str]| {
+            let mut args = vec!["diff".to_owned(), "--dir".to_owned(), d.clone()];
+            args.extend(names.iter().map(|name| (*name).to_owned()));
+            run(args)
+        };
+
+        run(vec![
+            "add".to_owned(),
+            "--dir".to_owned(),
+            d.clone(),
+            "button".to_owned(),
+        ])
+        .unwrap();
+        assert_eq!(diff_of(&["button"]), Ok(true));
+        assert_eq!(diff_of(&[]), Ok(true));
+
+        // A CRLF checkout is not a modification.
+        let path = dir.join("button.rs");
+        let crlf = fs::read_to_string(&path).unwrap().replace('\n', "\r\n");
+        fs::write(&path, crlf).unwrap();
+        assert_eq!(diff_of(&["button"]), Ok(true));
+
+        // Missing and modified components fail.
+        assert_eq!(diff_of(&["button", "card"]), Ok(false));
+        assert_eq!(diff_of(&["card"]), Ok(false));
+        fs::write(&path, "// local\n").unwrap();
+        assert_eq!(diff_of(&["button"]), Ok(false));
+        assert_eq!(diff_of(&[]), Ok(false));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn manifest_is_looked_up_from_the_target_directory() {
+        let root = temp_dir("manifest");
+        let ui = root.join("project/src/ui");
+        fs::create_dir_all(&ui).unwrap();
+        let canonical = fs::canonicalize(&root).unwrap();
+
+        fs::write(
+            root.join("project/Cargo.toml"),
+            "[dependencies]\nshadcn_iced_core = \"1\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            find_manifest(&ui),
+            Some(canonical.join("project/Cargo.toml"))
+        );
+        assert!(has_dependency(&ui, "shadcn_iced_core"));
+        assert!(!has_dependency(&ui, "serde"));
+
+        // The nearest manifest wins, even when it lacks the dependency.
+        fs::write(root.join("project/src/Cargo.toml"), "[dependencies]\n").unwrap();
+        assert!(!has_dependency(&ui, "shadcn_iced_core"));
+
+        // A target that does not exist yet is looked up through its ancestors... or the cwd.
+        assert!(find_manifest(&root.join("nowhere/at/all")).is_none_or(|found| found.is_file()));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn dependencies_ignore_comments_and_strings() {
+        assert!(dependencies("// use super::card;\n").is_empty());
+        assert!(dependencies("/// use super::card;\n").is_empty());
+        assert!(dependencies("/* use super::card; */\n").is_empty());
+        assert!(dependencies("/* a /* nested */ use super::card; */\n").is_empty());
+        assert!(dependencies("/* use super::card;\nuse super::card;\n*/\n").is_empty());
+        assert!(dependencies("let s = \"use super::card;\";\n").is_empty());
+        assert!(dependencies("let s = \"quote \\\" use super::card;\";\n").is_empty());
+        assert!(dependencies("let s = r#\"use \"super::card;\"#;\n").is_empty());
+        assert!(dependencies("let s = r\"use super::card;\";\n").is_empty());
+
+        // Real references around them still count.
+        let deps = dependencies(
+            "/* x */ use super::button::Button; // c\nlet s = \"a\";\nuse super::card;\n",
+        );
+        assert_eq!(deps.into_iter().collect::<Vec<_>>(), ["button", "card"]);
+        // A string with `//` does not hide the code after it.
+        assert!(dependencies("let s = \"//\"; use super::card;\n").contains("card"));
+        // Lifetimes and character literals do not start strings.
+        assert!(dependencies("fn f<'a>(x: &'a str) { use super::card; }\n").contains("card"));
+        assert!(dependencies("let c = '\"'; use super::card;\n").contains("card"));
+        assert!(dependencies("let c = '\\''; use super::card;\n").contains("card"));
+        // An identifier ending in `r` is not a raw string.
+        assert!(dependencies("let bar = 1; use super::card; let s = \"x\";\n").contains("card"));
+    }
+
+    #[test]
+    fn blanking_keeps_lines_and_code() {
+        assert_eq!(blank_comments_and_strings("a /* b */ c"), "a         c");
+        assert_eq!(blank_comments_and_strings("a // b\nc"), "a     \nc");
+        assert_eq!(blank_comments_and_strings("\"a\nb\" c"), "  \n   c");
+        assert_eq!(blank_comments_and_strings("'x' 'a"), "    'a");
+        assert_eq!(blank_comments_and_strings("a / b */ c"), "a / b */ c");
+        assert_eq!(
+            blank_comments_and_strings("/*  /* */ */ y"),
+            "             y"
+        );
+        assert_eq!(blank_comments_and_strings(" r#\"#\"# x"), "        x");
+        assert_eq!(blank_comments_and_strings("r#\"a\"# x"), "       x");
+        assert_eq!(blank_comments_and_strings("xr\"a\""), "xr   ");
+        assert_eq!(blank_comments_and_strings(" 'x' c"), "     c");
+        assert_eq!(blank_comments_and_strings("ab '\\'' c"), "ab      c");
+        assert_eq!(blank_comments_and_strings("'\\n'+"), "    +");
+        // What is never closed is not a comment or a string, so it hides nothing.
+        assert_eq!(blank_comments_and_strings("/* open"), "/* open");
+        assert_eq!(blank_comments_and_strings("\"open"), "\"open");
+        assert_eq!(blank_comments_and_strings("r#\"open"), "r#\"open");
+        assert_eq!(blank_comments_and_strings("\"a\\"), "\"a\\");
+        assert_eq!(blank_comments_and_strings("'\\\nx'"), "'\\\nx'");
+        assert_eq!(blank_comments_and_strings("'\\n' x"), "     x");
+        assert_eq!(blank_comments_and_strings("é \"é\""), "é    ");
     }
 
     /// One line of an existing `mod.rs`: a declaration of `name` in some form, or noise.
@@ -1303,6 +1686,89 @@ mod tests {
             let names: Vec<String> = first.iter().map(|s| (*s).to_owned()).collect();
             let second = resolve(&names).unwrap();
             prop_assert_eq!(first, second);
+        }
+
+        #[test]
+        fn update_mod_keeps_bom_and_line_endings(
+            bom in any::<bool>(),
+            crlf in any::<bool>(),
+            declared in proptest::collection::vec(prop_oneof![Just("button"), Just("card"), Just("input")], 0..3),
+            trailing_newline in any::<bool>(),
+        ) {
+            let ending = if crlf { "\r\n" } else { "\n" };
+            let mut existing = String::new();
+            if bom {
+                existing.push('\u{feff}');
+            }
+            existing.push_str(&format!("//! docs{ending}"));
+            let lines: Vec<String> = declared.iter().map(|name| format!("pub mod {name};")).collect();
+            existing.push_str(&lines.join(ending));
+            if trailing_newline && !lines.is_empty() {
+                existing.push_str(ending);
+            }
+
+            let dir = temp_dir("prop-bom-crlf");
+            fs::write(dir.join("mod.rs"), &existing).unwrap();
+            let set: BTreeSet<&str> = ["button", "card"].into_iter().collect();
+            update_mod(&dir, &set).unwrap();
+            let written = fs::read_to_string(dir.join("mod.rs")).unwrap();
+            let _ = fs::remove_dir_all(&dir);
+
+            prop_assert!(written.starts_with(&existing));
+            prop_assert_eq!(written.starts_with('\u{feff}'), bom);
+            prop_assert_eq!(declarations_of(&written, "button"), 1);
+            prop_assert_eq!(declarations_of(&written, "card"), 1);
+            // Every line ending is the file's own.
+            prop_assert_eq!(written.matches('\n').count(), written.matches(ending).count());
+        }
+
+        #[test]
+        fn nested_declarations_never_count(
+            name in "[a-z]{1,6}",
+            inner in "[a-z]{1,6}",
+            depth in 1usize..4,
+        ) {
+            let mut content = String::new();
+            for level in 0..depth {
+                content.push_str(&format!("mod {name}{level} {{\n"));
+            }
+            content.push_str(&format!("mod {inner};\n"));
+            content.push_str(&"}\n".repeat(depth));
+            let declared = declared_modules(&content);
+            prop_assert_eq!(declared.len(), 1, "{:?}", declared);
+            let first = format!("{name}0");
+            prop_assert!(declared.contains(&first));
+        }
+
+        #[test]
+        fn same_text_is_insensitive_to_line_endings(text in "[a-c\n]{0,30}") {
+            prop_assert!(same_text(&text, &text.replace('\n', "\r\n")));
+            prop_assert!(same_text(&text.replace('\n', "\r\n"), &text));
+        }
+
+        #[test]
+        fn blanking_keeps_the_line_structure(source in "[ -~\n\t]{0,80}") {
+            let blanked = blank_comments_and_strings(&source);
+            prop_assert_eq!(blanked.chars().count(), source.chars().count());
+            prop_assert_eq!(blanked.lines().count(), source.lines().count());
+            prop_assert_eq!(blanked.matches('\n').count(), source.matches('\n').count());
+        }
+
+        #[test]
+        fn commented_references_are_never_dependencies(
+            idx in 0..registry::COMPONENTS.len(),
+            style in 0usize..4,
+        ) {
+            let name = registry::COMPONENTS[idx].0;
+            let reference = format!("use super::{name}::Thing;");
+            let source = match style {
+                0 => format!("// {reference}\n"),
+                1 => format!("/* {reference} */\n"),
+                2 => format!("/*\n{reference}\n*/\n"),
+                _ => format!("let s = \"{reference}\";\n"),
+            };
+            prop_assert!(dependencies(&source).is_empty());
+            prop_assert!(dependencies(&reference).contains(name));
         }
 
         #[test]

@@ -93,6 +93,56 @@ proptest! {
         prop_assert_eq!(batch, incremental);
     }
 
+    #[test]
+    fn highlight_prefix_is_stable(
+        lang in arb_language(),
+        code in "([a-zA-Z0-9_ '\"`/#*$!=\\r{}\\[\\]():,.\n]{0,80})",
+        cut in 0usize..8,
+    ) {
+        let full = highlight(lang, &code);
+        let lines: Vec<&str> = code.split('\n').collect();
+        let k = cut.min(lines.len());
+        let prefix = lines[..k].join("\n");
+        if k > 0 {
+            let part = highlight(lang, &prefix);
+            prop_assert_eq!(&part[..], &full[..k]);
+        }
+    }
+
+    #[test]
+    fn highlight_rust_raw_strings_close_correctly(
+        hashes in 0usize..4,
+        body in "[a-z \\\\\"]{0,20}",
+    ) {
+        let h = "#".repeat(hashes);
+        let closing = format!("\"{h}");
+        // A body that would close the string has no quotes.
+        let body = if body.contains(&closing) { body.replace('"', "'") } else { body };
+        // The body must not end with a quote that would merge into the closing.
+        let code = format!("r{h}\"{body}\"{h} 1\n2");
+        let first = code.split('\n').next().unwrap();
+        let lines = highlight(Language::Rust, &code);
+
+        let string_end = first.len() - 2;
+        prop_assert_eq!(&lines[0][0], &(0..string_end, Token::String));
+        prop_assert_eq!(&lines[1], &vec![(0..1, Token::Number)]);
+    }
+
+    #[test]
+    fn highlight_rust_nested_comments_balance(depth in 1usize..5, split in any::<bool>()) {
+        let open = "/* ".repeat(depth);
+        let close = "*/ ".repeat(depth);
+        let code = if split {
+            format!("{open}\n{close}1")
+        } else {
+            format!("{open}{close}1")
+        };
+        let lines = highlight(Language::Rust, &code);
+        let last = lines.last().unwrap();
+        prop_assert_eq!(last.last().unwrap().1, Token::Number);
+        prop_assert_eq!(last[0].1, Token::Comment);
+    }
+
     // -------------------------------------------------------------------------
     // theme
     // -------------------------------------------------------------------------
@@ -250,6 +300,29 @@ proptest! {
         if lo <= 0.0 && hi >= 0.0 {
             prop_assert!(ticks.contains(&0.0), "missing 0 in {ticks:?} for {lo}..={hi}");
         }
+    }
+
+    /// The ticks of a domain cover it at every scale, however small.
+    #[test]
+    fn plot_ticks_cover_domains_of_every_scale(
+        a in -1000.0f32..=1000.0,
+        b in -1000.0f32..=1000.0,
+        exponent in -30i32..=30,
+        count in 2usize..=12,
+    ) {
+        let scale = 10f32.powi(exponent);
+        let (a, b) = (a * scale, b * scale);
+        prop_assume!(a.is_normal() && b.is_normal() && a != b);
+
+        let ticks = plot::ticks(a, b, count);
+        let (lo, hi) = (a.min(b), a.max(b));
+        let tol = (hi - lo) * 1e-3;
+
+        prop_assert!(ticks.iter().all(|v| v.is_finite()));
+        prop_assert!(ticks[0] <= lo + tol, "{ticks:?} for {lo}..={hi}");
+        prop_assert!(*ticks.last().unwrap() >= hi - tol, "{ticks:?} for {lo}..={hi}");
+        // Not an axis of a scale of its own.
+        prop_assert!(*ticks.last().unwrap() - ticks[0] <= (hi.abs().max(lo.abs())) * 100.0, "{ticks:?} for {lo}..={hi}");
     }
 
     #[test]
@@ -907,4 +980,66 @@ fn plot_ticks_are_bounded() {
         assert_eq!(ticks.first(), Some(&0.0));
         assert!(ticks.last().is_some_and(|last| *last >= 100.0));
     }
+}
+
+#[test]
+fn plot_ticks_of_tiny_domains_keep_their_scale() {
+    let ticks = plot::ticks(0.0, 1e-16, 5);
+    assert!(*ticks.last().unwrap() < 1e-15, "{ticks:?}");
+    assert!(*ticks.last().unwrap() >= 1e-16, "{ticks:?}");
+
+    let ticks = plot::ticks(1e-20, 2e-20, 5);
+    assert!(*ticks.last().unwrap() >= 2e-20, "{ticks:?}");
+}
+
+#[test]
+fn plot_ticks_of_two_values() {
+    // Two ticks are enough for a domain on one side of 0, not across it.
+    assert_eq!(plot::ticks(0.0, 100.0, 2), [0.0, 100.0]);
+    assert_eq!(plot::ticks(-100.0, 0.0, 2), [-100.0, 0.0]);
+    assert_eq!(plot::ticks(0.0, 100.0, 0).len(), 2);
+    assert_eq!(plot::ticks(-1.0, 1.0, 2), [-1.0, 0.0, 1.0]);
+}
+
+#[test]
+fn plot_ticks_known_values() {
+    // Recharts' `getNiceTickValues`.
+    assert_eq!(plot::ticks(10.0, 20.0, 5), [9.0, 12.0, 15.0, 18.0, 21.0]);
+    assert_eq!(
+        plot::ticks(-20.0, -10.0, 5),
+        [-21.0, -18.0, -15.0, -12.0, -9.0]
+    );
+    assert_eq!(plot::ticks(0.0, 186.0, 5), [0.0, 50.0, 100.0, 150.0, 200.0]);
+    assert_eq!(plot::ticks(-30.0, 90.0, 5), [-30.0, 0.0, 30.0, 60.0, 90.0]);
+    assert_eq!(plot::ticks(0.0, 0.3, 5), [0.0, 0.08, 0.16, 0.24, 0.32]);
+    assert_eq!(plot::ticks(-0.7, 0.1, 5), [-0.75, -0.5, -0.25, 0.0, 0.25]);
+    assert_eq!(plot::ticks(1000.0, 1010.0, 3), [1000.0, 1005.0, 1010.0]);
+    assert_eq!(plot::ticks(0.1, 0.7, 4), [0.0, 0.25, 0.5, 0.75]);
+    assert_eq!(
+        plot::ticks(0.0, 1e-16, 5),
+        [0.0, 3e-17, 6e-17, 9e-17, 1.2e-16]
+    );
+    assert_eq!(
+        plot::ticks(0.0, 1.0, 11),
+        [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+    );
+    assert_eq!(plot::ticks(3.0, 3.0, 5), [0.0, 0.75, 1.5, 2.25, 3.0]);
+    assert_eq!(plot::ticks(-4.0, -4.0, 5), [-4.0, -3.0, -2.0, -1.0, 0.0]);
+    assert_eq!(plot::ticks(0.0, 0.0, 5), [0.0, 0.25, 0.5, 0.75, 1.0]);
+    assert_eq!(
+        plot::ticks(1e30, 2e30, 5),
+        [9e29, 1.2e30, 1.5e30, 1.8e30, 2.1e30]
+    );
+    assert_eq!(
+        plot::ticks(12.0, 97.0, 6),
+        [0.0, 20.0, 40.0, 60.0, 80.0, 100.0]
+    );
+    assert_eq!(plot::ticks(-1e-3, 3e-3, 4), [-0.002, 0.0, 0.002, 0.004]);
+    // The ticks left over go below a domain that ends at 0, above one
+    // that starts there.
+    assert_eq!(
+        plot::ticks(-41.0, 0.0, 5),
+        [-60.0, -45.0, -30.0, -15.0, 0.0]
+    );
+    assert_eq!(plot::ticks(0.0, 41.0, 5), [0.0, 15.0, 30.0, 45.0, 60.0]);
 }

@@ -44,8 +44,9 @@ pub fn ticks(min: f32, max: f32, count: usize) -> Vec<f32> {
         .max(if min < 0.0 && max > 0.0 { 3 } else { 2 })
         .min(MAX_TICKS);
 
-    // A single value: an axis from 0 to it (from 0 to 1 for 0).
-    let (min, max) = if max - min <= f64::EPSILON {
+    // A single value: an axis from 0 to it (from 0 to 1 for 0). Values
+    // apart, however close, keep their axis (`0` to `1e-16`).
+    let (min, max) = if max == min {
         if min == 0.0 {
             (0.0, 1.0)
         } else {

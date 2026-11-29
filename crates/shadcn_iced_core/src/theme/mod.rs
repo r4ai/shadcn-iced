@@ -603,6 +603,15 @@ pub struct Config {
     menu_accent: MenuAccent,
     menu_color: MenuColor,
     tokens: Tokens,
+    /// The menus of the tokens of [`Config::from_tokens`], kept until a
+    /// setting of the menus or of the colors changes.
+    menu: Option<Menu>,
+    /// The palette of [`Config::from_tokens`], which the color settings
+    /// apply to instead of the palette of the base color.
+    custom: Option<Palette>,
+    /// The opacity of the colors iced's widgets take from the theme and
+    /// the tokens do not have (`success`, `warning`), for [`faded`].
+    opacity: f32,
 }
 
 /// The default light theme (`neutral`).
@@ -647,6 +656,9 @@ impl Config {
             menu_accent: MenuAccent::Subtle,
             menu_color: MenuColor::Default,
             tokens: Tokens::new(base.palette(mode), Tokens::DEFAULT_RADIUS, mode),
+            menu: None,
+            custom: None,
+            opacity: 1.0,
         }
     }
 
@@ -660,6 +672,9 @@ impl Config {
             menu_accent: MenuAccent::Subtle,
             menu_color: MenuColor::Default,
             tokens,
+            menu: Some(tokens.menu),
+            custom: Some(tokens.palette),
+            opacity: 1.0,
         }
     }
 
@@ -692,8 +707,13 @@ impl Config {
     }
 
     /// Sets how menus are colored (`menuColor`).
+    ///
+    /// Inverted menus take the palette of the base color in the other
+    /// mode (with the accent and the other color settings): the changes
+    /// of [`Config::palette`] apply to the palette of the theme only.
     pub fn menu_color(mut self, color: MenuColor) -> Self {
         self.menu_color = color;
+        self.menu = None;
         self
     }
 
@@ -710,7 +730,10 @@ impl Config {
 
     /// The palette of the configured colors in the given mode.
     fn compute(&self, mode: Mode) -> Palette {
-        let mut palette = self.base.palette(mode);
+        let mut palette = match self.custom {
+            Some(custom) if mode == self.tokens.mode => custom,
+            _ => self.base.palette(mode),
+        };
 
         if let Some(accent) = self.accent {
             palette = palette.apply(&accent.overrides(mode));
@@ -730,6 +753,7 @@ impl Config {
 
     fn recompute(mut self) -> Self {
         self.tokens.palette = self.compute(self.tokens.mode);
+        self.menu = None;
         self
     }
 
@@ -744,7 +768,16 @@ impl Config {
 
     /// Customizes the palette.
     pub fn palette(mut self, f: impl FnOnce(&mut Palette)) -> Self {
+        let before = self.tokens.palette;
         f(&mut self.tokens.palette);
+
+        // Menus of the palette of the theme follow it.
+        if let Some(menu) = &mut self.menu
+            && menu.palette == before
+        {
+            menu.palette = self.tokens.palette;
+        }
+
         self
     }
 
@@ -752,6 +785,11 @@ impl Config {
     pub fn tokens(&self) -> Tokens {
         let mut tokens = self.tokens;
         let mode = tokens.mode;
+
+        if let Some(menu) = self.menu {
+            tokens.menu = menu;
+            return tokens;
+        }
 
         tokens.menu = if self.menu_color.is_inverted() {
             let mode = match mode {
@@ -786,8 +824,8 @@ impl Config {
             background: p.background,
             text: p.foreground,
             primary: p.primary,
-            success: rgb(0x16, 0xa3, 0x4a),
-            warning: rgb(0xf5, 0x9e, 0x0b),
+            success: alpha(rgb(0x16, 0xa3, 0x4a), self.opacity),
+            warning: alpha(rgb(0xf5, 0x9e, 0x0b), self.opacity),
             danger: p.destructive,
         };
 
@@ -845,10 +883,15 @@ thread_local! {
 const FADE_STEPS: f32 = 24.0;
 
 /// Returns a copy of the theme whose colors are multiplied by `opacity`, or
-/// `None` if the opacity is (almost) 1. Used to fade widgets in and out.
+/// `None` if the opacity is (almost) 1 or `NaN`. Used to fade widgets in and out.
 ///
 /// Faded themes are cached per opacity level.
 pub fn faded(theme: &Theme, opacity: f32) -> Option<Theme> {
+    // A `NaN` opacity is no fading.
+    if opacity.is_nan() {
+        return None;
+    }
+
     let step = (opacity.clamp(0.0, 1.0) * FADE_STEPS).round() as u32;
 
     if step as f32 >= FADE_STEPS {
@@ -869,8 +912,14 @@ pub fn faded(theme: &Theme, opacity: f32) -> Option<Theme> {
     let mut tokens = tokens(theme);
     let opacity = step as f32 / FADE_STEPS;
     tokens.palette = tokens.palette.map(|color| alpha(color, opacity));
+    // Menus have a palette of their own (inverted menus, of the other mode).
+    tokens.menu.palette = tokens.menu.palette.map(|color| alpha(color, opacity));
 
-    let faded = Config::from_tokens(format!("{name} ~{step}"), tokens).build();
+    let faded = Config {
+        opacity,
+        ..Config::from_tokens(format!("{name} ~{step}"), tokens)
+    }
+    .build();
 
     FADED.with_borrow_mut(|cache| {
         // Themes are rebuilt when customized; keep the cache bounded.
@@ -1098,5 +1147,116 @@ mod tests {
 
         let theme = light().menu_color(MenuColor::Inverted).build();
         assert_eq!(super::tokens(&theme).menu.mode, Mode::Dark);
+    }
+
+    #[test]
+    fn from_tokens_keeps_the_menus() {
+        let original = light().menu_color(MenuColor::InvertedTranslucent).tokens();
+        let tokens = Config::from_tokens("from tokens keeps the menus", original).tokens();
+
+        assert_eq!(tokens, original);
+
+        // Menus of the palette follow it; a menu setting replaces them.
+        let plain = light().tokens();
+        let edited = Config::from_tokens("edited", plain)
+            .palette(|palette| palette.popover = Color::BLACK)
+            .tokens();
+        assert_eq!(edited.menu.palette.popover, Color::BLACK);
+
+        let inverted = Config::from_tokens("inverted", original)
+            .menu_color(MenuColor::Default)
+            .tokens();
+        assert!(!inverted.menu.translucent);
+        assert_eq!(inverted.menu.mode, Mode::Light);
+    }
+
+    #[test]
+    fn faded_themes_fade_their_menus() {
+        let theme = light()
+            .name("faded themes fade their menus")
+            .menu_color(MenuColor::InvertedTranslucent)
+            .build();
+        let faded = faded(&theme, 0.5).expect("a faded theme");
+        let tokens = tokens(&faded);
+
+        assert_eq!(tokens.menu.mode, Mode::Dark);
+        assert!(tokens.menu.translucent);
+        assert!((tokens.menu.palette.popover.a - 0.5).abs() < 1e-6);
+        assert!((tokens.palette.background.a - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn color_settings_apply_to_the_palette_of_from_tokens() {
+        let mut original = light().tokens();
+        original.palette.background = Color::BLACK;
+
+        let tokens = Config::from_tokens("color settings", original)
+            .accent(Accent::Blue)
+            .tokens();
+
+        assert_eq!(tokens.palette.background, Color::BLACK);
+        assert_eq!(
+            tokens.palette.primary,
+            light().accent(Accent::Blue).tokens().palette.primary
+        );
+    }
+
+    #[test]
+    fn faded_themes_fade_every_color() {
+        let theme = light().name("faded themes fade every color").build();
+        let faded = faded(&theme, 0.5).expect("a faded theme");
+        let palette = faded.extended_palette();
+
+        assert!((palette.success.base.color.a - 0.5).abs() < 1e-6);
+        assert!((palette.warning.base.color.a - 0.5).abs() < 1e-6);
+        assert_eq!(theme.extended_palette().success.base.color.a, 1.0);
+    }
+
+    #[test]
+    fn a_nan_opacity_does_not_fade() {
+        assert!(faded(&light().build(), f32::NAN).is_none());
+        assert!(faded(&light().build(), 1.0).is_none());
+        assert!(faded(&light().build(), 0.0).is_some());
+    }
+
+    #[test]
+    fn menus_have_the_palette_of_the_menus() {
+        let tokens = light().menu_color(MenuColor::Inverted).tokens();
+        let menu = tokens.menu();
+
+        assert_eq!(menu.palette, tokens.menu.palette);
+        assert_ne!(menu.palette, tokens.palette);
+        assert_eq!(menu.radius, tokens.radius);
+    }
+
+    /// The cache of the faded themes keeps 513 of them at most.
+    #[test]
+    fn the_cache_of_faded_themes_is_bounded() {
+        // A thread of its own: the cache is per thread.
+        std::thread::spawn(|| {
+            let cached =
+                || FADED.with_borrow(|cache| cache.values().map(HashMap::len).sum::<usize>());
+            let themes: Vec<Theme> = (0..22)
+                .map(|index| light().name(format!("cache {index}")).build())
+                .collect();
+            let mut levels = themes
+                .iter()
+                .flat_map(|theme| (0..24).map(move |step| (theme, step as f32 / 24.0)));
+
+            for (theme, opacity) in levels.by_ref().take(513) {
+                let _ = faded(theme, opacity);
+            }
+            assert_eq!(cached(), 513);
+
+            // Cached again, not added.
+            let _ = faded(&themes[0], 0.0);
+            assert_eq!(cached(), 513);
+
+            let (theme, opacity) = levels.next().unwrap();
+            let _ = faded(theme, opacity);
+            assert_eq!(cached(), 1);
+        })
+        .join()
+        .unwrap();
     }
 }

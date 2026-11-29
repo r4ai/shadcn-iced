@@ -13,6 +13,8 @@
 //!   proleptic Gregorian calendar, of every `i32` year, to days since
 //!   1970-01-01 and back.
 //! - [`pages`] lists the pages of a pagination.
+//! - [`thumb`] and [`scroll_by`] place the thumb of a scrollbar, and
+//!   scroll for its moves.
 
 /// Clamps `value` between `a` and `b`, which are swapped when out of order.
 /// A `NaN` bound is no bound, and a `NaN` value gives the lower bound (or
@@ -194,10 +196,164 @@ pub const fn gap(from: usize, to: usize) -> Option<Option<usize>> {
     }
 }
 
+/// The thumb of a scrollbar, along its track (Base UI's `ScrollArea`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Thumb {
+    /// The length of the thumb, at least the smallest one.
+    pub size: f32,
+    /// The position of the thumb from the start of the track, padding
+    /// included.
+    pub offset: f32,
+    /// How far the thumb moves for the pointer: Base UI measures the thumb
+    /// and the track with `offsetHeight`, which rounds them to whole
+    /// pixels. Not positive when the thumb cannot move.
+    pub travel: f32,
+    /// How far the content scrolls (0 when it fits).
+    pub range: f32,
+}
+
+/// The thumb of a track of `length` with `padding` on both ends, for a
+/// `viewport` over a `content` scrolled by `scroll`. It is `min` long at
+/// least, and its offset stays within the track (a `NaN` scroll is 0).
+pub fn thumb(
+    length: f32,
+    viewport: f32,
+    content: f32,
+    scroll: f32,
+    padding: f32,
+    min: f32,
+) -> Thumb {
+    let inner = (length - padding * 2.0).max(0.0);
+    let ratio = if content > 0.0 {
+        clamp(viewport / content, 0.0, 1.0)
+    } else {
+        1.0
+    };
+    // `f32::max` ignores a `NaN` operand.
+    let size = (inner * ratio).max(min);
+    let range = (content - viewport).max(0.0);
+    let room = (length - size - padding * 2.0).max(0.0);
+
+    Thumb {
+        size,
+        offset: padding + along(scroll, range, room),
+        travel: length.round() - size.round() - padding * 2.0,
+        range,
+    }
+}
+
+/// How far along `room` a `scroll` out of `range` is: from 0 to `room`
+/// (0 for a `NaN` scroll or no range). An infinite (or `NaN`) range or
+/// room is the largest (or none).
+pub fn along(scroll: f32, range: f32, room: f32) -> f32 {
+    let range = clamp(range, 0.0, f32::MAX);
+    let room = clamp(room, 0.0, f32::MAX);
+
+    if range == 0.0 {
+        return 0.0;
+    }
+
+    // From 0 to 1, rounded down at most: never past the room.
+    clamp(scroll, 0.0, range) / range * room
+}
+
+/// The scroll, from 0 to `range`, for a thumb moved by `delta` pixels from
+/// where it shows `scroll`, `travel` pixels standing for the whole range.
+/// A thumb that cannot move (`travel` not positive) keeps the scroll, as
+/// does a move that is not finite.
+pub fn scroll_by(scroll: f32, delta: f32, travel: f32, range: f32) -> f32 {
+    // A `NaN` range or travel is none, an infinite one the largest.
+    let range = clamp(range, 0.0, f32::MAX);
+    let travel = clamp(travel, 0.0, f32::MAX);
+    let scroll = clamp(scroll, 0.0, range);
+
+    if travel == 0.0 || !delta.is_finite() {
+        return scroll;
+    }
+
+    // A move of the whole travel, or more, scrolls the whole range.
+    let moved = clamp(delta / travel, -1.0, 1.0);
+
+    clamp(scroll + moved * range, 0.0, range)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn thumb_known_values() {
+        // A track of 200px over a content 4 times as tall, scrolled halfway.
+        let thumb = thumb(200.0, 100.0, 400.0, 150.0, 1.0, 16.0);
+        assert_eq!(thumb.size, 49.5);
+        assert_eq!(thumb.range, 300.0);
+        assert_eq!(thumb.offset, 1.0 + 0.5 * (200.0 - 49.5 - 2.0));
+        assert_eq!(thumb.travel, 200.0 - 50.0 - 2.0);
+
+        // At the ends, and with a `NaN` scroll.
+        assert_eq!(
+            super::thumb(200.0, 100.0, 400.0, -5.0, 1.0, 16.0).offset,
+            1.0
+        );
+        assert_eq!(
+            super::thumb(200.0, 100.0, 400.0, 900.0, 1.0, 16.0).offset,
+            1.0 + 148.5
+        );
+        assert_eq!(
+            super::thumb(200.0, 100.0, 400.0, f32::NAN, 1.0, 16.0).offset,
+            1.0
+        );
+
+        // The smallest thumb, and one too long for its track.
+        let small = super::thumb(200.0, 1.0, 10_000.0, 0.0, 1.0, 16.0);
+        assert_eq!(small.size, 16.0);
+        assert_eq!(small.travel, 182.0);
+        let short = super::thumb(10.0, 1.0, 10_000.0, 5_000.0, 1.0, 16.0);
+        assert_eq!(short.size, 16.0);
+        assert_eq!(short.offset, 1.0);
+        assert!(short.travel <= 0.0);
+
+        // A content that fits, or none.
+        let fits = super::thumb(200.0, 100.0, 50.0, 10.0, 2.0, 16.0);
+        assert_eq!((fits.size, fits.range, fits.offset), (196.0, 0.0, 2.0));
+        let empty = super::thumb(200.0, 100.0, 0.0, 10.0, 2.0, 16.0);
+        assert_eq!((empty.size, empty.range), (196.0, 0.0));
+        let nothing = super::thumb(200.0, 0.0, 0.0, 10.0, 2.0, 16.0);
+        assert_eq!((nothing.size, nothing.range), (196.0, 0.0));
+        assert_eq!(super::thumb(1.0, 100.0, 400.0, 0.0, 2.0, 0.0).size, 0.0);
+    }
+
+    #[test]
+    fn scroll_by_known_values() {
+        assert_eq!(scroll_by(100.0, 10.0, 50.0, 300.0), 160.0);
+        assert_eq!(scroll_by(100.0, -10.0, 50.0, 300.0), 40.0);
+        assert_eq!(scroll_by(100.0, 1_000.0, 50.0, 300.0), 300.0);
+        assert_eq!(scroll_by(100.0, -1_000.0, 50.0, 300.0), 0.0);
+        // A thumb that cannot move keeps the scroll, within the range.
+        assert_eq!(scroll_by(100.0, 10.0, 0.0, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, 10.0, -2.0, 300.0), 100.0);
+        assert_eq!(scroll_by(500.0, 10.0, f32::NAN, 300.0), 300.0);
+        assert_eq!(scroll_by(100.0, 10.0, 50.0, -1.0), 0.0);
+        assert_eq!(scroll_by(100.0, 0.0, 0.0, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, f32::INFINITY, 50.0, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, 1e30, f32::INFINITY, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, 10.0, 50.0, f32::NAN), 0.0);
+    }
+
+    #[test]
+    fn along_known_values() {
+        assert_eq!(along(5.0, 10.0, 100.0), 50.0);
+        assert_eq!(along(-5.0, 10.0, 100.0), 0.0);
+        assert_eq!(along(50.0, 10.0, 100.0), 100.0);
+        assert_eq!(along(f32::NAN, 10.0, 100.0), 0.0);
+        assert_eq!(along(5.0, 0.0, 100.0), 0.0);
+        assert_eq!(along(5.0, -10.0, 100.0), 0.0);
+        assert_eq!(along(5.0, f32::NAN, 100.0), 0.0);
+        assert_eq!(along(5.0, 10.0, -100.0), 0.0);
+        assert_eq!(along(5.0, 10.0, f32::INFINITY), f32::MAX / 2.0);
+        assert_eq!(along(f32::INFINITY, f32::INFINITY, 100.0), 100.0);
+    }
 
     #[test]
     fn clamp_known_values() {
@@ -319,6 +475,55 @@ mod tests {
 
     proptest! {
         #[test]
+        fn thumb_stays_in_its_track(
+            length in 0.0f32..2000.0,
+            viewport in 0.0f32..2000.0,
+            content in 0.0f32..10_000.0,
+            scroll in any_f32(),
+            padding in 0.0f32..10.0,
+            min in 0.0f32..50.0,
+        ) {
+            let thumb = thumb(length, viewport, content, scroll, padding, min);
+
+            prop_assert!(thumb.size.is_finite() && thumb.size >= min);
+            prop_assert!(thumb.offset >= padding && thumb.offset.is_finite());
+            prop_assert!(thumb.travel.is_finite());
+            prop_assert_eq!(thumb.range, (content - viewport).max(0.0));
+
+            if thumb.size + padding * 2.0 <= length {
+                prop_assert!(thumb.offset + thumb.size <= length + 1e-3);
+            }
+        }
+
+        #[test]
+        fn scroll_by_stays_in_its_range(
+            scroll in any_f32(),
+            delta in any_f32(),
+            travel in any_f32(),
+            range in 0.0f32..1e6,
+        ) {
+            let out = scroll_by(scroll, delta, travel, range);
+            prop_assert!(0.0 <= out && out <= range);
+        }
+
+        /// Moving the thumb by the offset it moved gives the scroll back.
+        #[test]
+        fn scroll_by_inverts_thumb(
+            content in 300.0f32..5000.0,
+            from in 0.0f32..1.0,
+            to in 0.0f32..1.0,
+        ) {
+            let (length, viewport, padding) = (200.0, 100.0, 1.0);
+            let range = content - viewport;
+            let a = thumb(length, viewport, content, from * range, padding, 16.0);
+            let b = thumb(length, viewport, content, to * range, padding, 16.0);
+            let room = length - a.size - 2.0 * padding;
+            let out = scroll_by(from * range, b.offset - a.offset, room, range);
+
+            prop_assert!((out - to * range).abs() <= range * 1e-4, "{out} {}", to * range);
+        }
+
+        #[test]
         fn clamp_stays_within_the_bounds(value in any_f32(), a in any_f32(), b in any_f32()) {
             let out = clamp(value, a, b);
 
@@ -429,6 +634,67 @@ mod tests {
 #[cfg(kani)]
 mod verification {
     use super::*;
+
+    /// Bounded like a scroll area: lengths of up to a million pixels.
+    fn any_length() -> f32 {
+        kani::any_where(|length: &f32| (0.0..=1e6).contains(length))
+    }
+
+    #[kani::proof]
+    fn thumb_stays_in_its_track() {
+        let length = any_length();
+        let viewport = any_length();
+        let content = any_length();
+        let padding = kani::any_where(|padding: &f32| (0.0..=100.0).contains(padding));
+        let min = kani::any_where(|min: &f32| (0.0..=100.0).contains(min));
+        let scroll: f32 = kani::any();
+
+        let thumb = thumb(length, viewport, content, scroll, padding, min);
+
+        assert!(thumb.size.is_finite() && thumb.size >= min);
+        assert!(thumb.range >= 0.0 && thumb.range <= content);
+        assert!(thumb.offset >= padding && thumb.offset.is_finite());
+        assert!(thumb.travel.is_finite());
+    }
+
+    /// With [`along`], the thumb ends in its track when it has room.
+    #[kani::proof]
+    fn along_stays_in_its_room() {
+        let scroll: f32 = kani::any();
+        let range: f32 = kani::any();
+        let room: f32 = kani::any();
+
+        let out = along(scroll, range, room);
+
+        assert!(out >= 0.0);
+        if room >= 0.0 {
+            assert!(out <= room);
+        }
+        if range > 0.0 && range < f32::INFINITY && room > 0.0 && room < f32::INFINITY {
+            if scroll >= range {
+                assert!(out == room);
+            }
+            if !(scroll > 0.0) {
+                assert!(out == 0.0);
+            }
+        }
+    }
+
+    #[kani::proof]
+    fn scroll_by_stays_in_its_range() {
+        let range = any_length();
+        let scroll: f32 = kani::any();
+        let delta: f32 = kani::any();
+        let travel: f32 = kani::any();
+
+        let out = scroll_by(scroll, delta, travel, range);
+
+        assert!(0.0 <= out && out <= range);
+
+        if !(travel > 0.0) && !scroll.is_nan() && 0.0 <= scroll && scroll <= range {
+            assert!(out == scroll);
+        }
+    }
 
     #[kani::proof]
     fn clamp_is_total_and_bounded() {

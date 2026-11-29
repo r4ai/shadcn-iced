@@ -30,6 +30,7 @@
 //! [`Scrollable`]: iced::widget::Scrollable
 //! [`Scrollbar::hidden`]: iced::widget::scrollable::Scrollbar::hidden
 use super::pointer::{self, Pointer};
+use crate::math;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -180,11 +181,7 @@ struct Bar {
 impl Bar {
     /// The scroll for a thumb moved by `delta` from `scroll`.
     fn scroll(&self, scroll: f32, delta: f32) -> f32 {
-        if self.travel <= 0.0 {
-            return scroll;
-        }
-
-        (scroll + delta / self.travel * self.range).clamp(0.0, self.range)
+        math::scroll_by(scroll, delta, self.travel, self.range)
     }
 }
 
@@ -204,17 +201,9 @@ impl<'a, Message, Theme, Renderer> Scrollbars<'a, Message, Theme, Renderer> {
         let padding = self.padding;
 
         let bar = |length: f32, viewport: f32, content: f32, scroll: f32| {
-            let inner = (length - padding * 2.0).max(0.0);
-            let thumb = (inner * viewport / content).max(MIN_THUMB);
-            let range = content - viewport;
-            let offset = if range > 0.0 {
-                scroll.clamp(0.0, range) / range * (length - thumb - padding * 2.0).max(0.0)
-            } else {
-                0.0
-            };
-            let travel = length.round() - thumb.round() - padding * 2.0;
+            let thumb = math::thumb(length, viewport, content, scroll, padding, MIN_THUMB);
 
-            (thumb, travel, range, padding + offset)
+            (thumb.size, thumb.travel, thumb.range, thumb.offset)
         };
 
         let y = vertical.then(|| {
@@ -518,7 +507,9 @@ where
 
             // A press on the track (not on the thumb) first moves the center
             // of the thumb under the pointer.
-            let scroll = if bar.thumb.contains(position) {
+            // A track without room for its thumb to move does not scroll
+            // (`maxThumbOffset <= 0` in Base UI).
+            let scroll = if bar.thumb.contains(position) || bar.travel <= 0.0 {
                 bar.scroll
             } else {
                 let (start, length) = match axis {
