@@ -538,9 +538,19 @@ fn copy_component(options: &Options, name: &str) -> Result<bool, String> {
 }
 
 /// Writes a file through a temporary file in the same directory and a rename, so
-/// that a failure never leaves a truncated file behind.
+/// that a failure never leaves a truncated file behind. A symlink is written
+/// through: the file it points to is replaced and the link stays.
 fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
     let describe = |error: std::io::Error| format!("{}: {error}", path.display());
+
+    let linked = fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink());
+    let resolved;
+    let path = if linked {
+        resolved = fs::canonicalize(path).map_err(describe)?;
+        resolved.as_path()
+    } else {
+        path
+    };
 
     let mut temporary_name = OsString::from(".");
     temporary_name.push(path.file_name().unwrap_or_default());
@@ -670,6 +680,16 @@ fn update_mod(dir: &Path, components: &BTreeSet<&str>) -> Result<(), String> {
     atomic_write(&path, &content)
 }
 
+/// Whether the table is one of the dependencies of the package: `[dependencies]`
+/// or `[target.<cfg>.dependencies]`. Not the dev and build ones (the copied
+/// components are built with the package), nor `[workspace.dependencies]`.
+fn is_dependencies_table(table: &str) -> bool {
+    table == "dependencies"
+        || table
+            .strip_prefix("target.")
+            .is_some_and(|rest| rest.ends_with(".dependencies"))
+}
+
 /// Whether `manifest` (the text of a `Cargo.toml`) lists the crate as a
 /// dependency: a key of a dependencies table, or a `[dependencies.name]` table.
 fn manifest_has_dependency(manifest: &str, name: &str) -> bool {
@@ -688,12 +708,12 @@ fn manifest_has_dependency(manifest: &str, name: &str) -> bool {
                 .map_or(header, |(table, _)| table)
                 .trim();
             if let Some((parent, last)) = table.rsplit_once('.')
-                && parent.trim_end().ends_with("dependencies")
+                && is_dependencies_table(parent.trim())
                 && same(last)
             {
                 return true;
             }
-            in_dependencies = table.ends_with("dependencies");
+            in_dependencies = is_dependencies_table(table);
         } else if in_dependencies
             && let Some((key, _)) = line.split_once('=')
             && same(key.split('.').next().unwrap_or(key))
@@ -728,18 +748,51 @@ fn has_dependency(dir: &Path, name: &str) -> bool {
         .is_some_and(|manifest| manifest_has_dependency(&manifest, name))
 }
 
+/// How many lines differ: the lines of the longer side that are not in a longest
+/// common subsequence of the two, so a line inserted or removed counts once, a
+/// replaced line counts once, and the lines after it still match. Never 0 for
+/// texts that differ, even when only the line endings or the BOM do.
 fn diff_lines(local: &str, upstream: &str) -> usize {
-    local
-        .lines()
-        .zip(upstream.lines())
-        .filter(|(a, b)| a != b)
-        .count()
-        + local.lines().count().abs_diff(upstream.lines().count())
+    let local_lines: Vec<&str> = strip_bom(local).lines().collect();
+    let upstream_lines: Vec<&str> = strip_bom(upstream).lines().collect();
+
+    // Longest common subsequence in two rows: O(n * m) time, O(m) memory.
+    let mut previous = vec![0_usize; upstream_lines.len() + 1];
+    let mut current = vec![0_usize; upstream_lines.len() + 1];
+    for a in &local_lines {
+        for (j, b) in upstream_lines.iter().enumerate() {
+            current[j + 1] = if a == b {
+                previous[j] + 1
+            } else {
+                previous[j + 1].max(current[j])
+            };
+        }
+        std::mem::swap(&mut previous, &mut current);
+    }
+    let common = previous[upstream_lines.len()];
+
+    let changed = (local_lines.len() - common).max(upstream_lines.len() - common);
+    if changed == 0 && local != upstream {
+        1
+    } else {
+        changed
+    }
 }
 
-/// Whether the two texts are the same but for their line endings.
+fn strip_bom(text: &str) -> &str {
+    text.strip_prefix(BOM).unwrap_or(text)
+}
+
+/// The text without its BOM, with LF line endings and no final newline.
+fn normalized(text: &str) -> String {
+    let text = strip_bom(text).replace("\r\n", "\n");
+    text.strip_suffix('\n').unwrap_or(&text).to_owned()
+}
+
+/// Whether the two texts are the same but for their line endings, a BOM, or the
+/// newline that ends the file.
 fn same_text(local: &str, upstream: &str) -> bool {
-    local.replace("\r\n", "\n") == upstream.replace("\r\n", "\n")
+    normalized(local) == normalized(upstream)
 }
 
 /// Reports each component as same, modified or missing. Gives `false` if any
@@ -767,10 +820,11 @@ fn diff(options: Options) -> Result<bool, String> {
                 println!("  modified {name} (~{changed} lines differ)");
                 clean = false;
             }
-            Err(_) => {
+            Err(error) if error.kind() == ErrorKind::NotFound => {
                 println!("  missing  {name}");
                 clean = false;
             }
+            Err(error) => return Err(format!("{}: {error}", path.display())),
         }
     }
 
@@ -1147,6 +1201,45 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_writes_through_a_symlink() {
+        use std::os::unix::fs::symlink;
+
+        let dir = temp_dir("atomic-link");
+        let shared = dir.join("shared");
+        fs::create_dir_all(&shared).unwrap();
+        let target = shared.join("mod.rs");
+        fs::write(&target, "old").unwrap();
+        let link = dir.join("mod.rs");
+        symlink(&target, &link).unwrap();
+
+        atomic_write(&link, "new").unwrap();
+
+        // The link stays a link, the file it points to has the content, no temp file is left.
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+        assert_eq!(fs::read_to_string(&link).unwrap(), "new");
+        assert_eq!(fs::read_dir(&shared).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+
+        // A link to a link is followed to the end.
+        let outer = dir.join("outer.rs");
+        symlink(&link, &outer).unwrap();
+        atomic_write(&outer, "last").unwrap();
+        assert!(fs::symlink_metadata(&outer).unwrap().is_symlink());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "last");
+
+        // A dangling link is an error that names it, and leaves nothing behind.
+        let dangling = dir.join("dangling.rs");
+        symlink(dir.join("nowhere.rs"), &dangling).unwrap();
+        let error = atomic_write(&dangling, "x").unwrap_err();
+        assert!(error.contains("dangling.rs"), "{error}");
+        assert!(!dir.join("nowhere.rs").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn add_declares_written_files_even_when_a_later_one_fails() {
         let dir = temp_dir("partial");
@@ -1197,10 +1290,9 @@ mod tests {
             "[dependencies]\n  shadcn_iced_core={ version = \"1\" }\n",
             "[dependencies]\nshadcn-iced-core = \"1\"\n",
             "[dependencies]\n\"shadcn_iced_core\" = \"1\"\n",
-            "[dev-dependencies]\nshadcn_iced_core = \"1\"\n",
-            "[build-dependencies]\nshadcn_iced_core = \"1\"\n",
-            "[workspace.dependencies]\nshadcn_iced_core = \"1\"\n",
             "[target.'cfg(unix)'.dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[target.'cfg(target_os = \"linux\")'.dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[target.x86_64-unknown-linux-gnu.dependencies.shadcn_iced_core]\nversion = \"1\"\n",
             "[dependencies.shadcn_iced_core]\nversion = \"1\"\n",
             "[dependencies.shadcn_iced_core] # comment\nversion = \"1\"\n",
             "[package]\nname = \"x\"\n\n[dependencies]\niced = \"0.13\"\nshadcn_iced_core = \"1\"\n",
@@ -1221,6 +1313,16 @@ mod tests {
             "[[bin]]\nshadcn_iced_core = 1\n",
             "[dependencies.other]\nshadcn_iced_core = \"1\"\n",
             "[dependencies.shadcn_iced_core_extra]\nversion = \"1\"\n",
+            // The components are built with the package: only its own dependencies count.
+            "[dev-dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[build-dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[workspace.dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[dev-dependencies.shadcn_iced_core]\nversion = \"1\"\n",
+            "[workspace.dependencies.shadcn_iced_core]\nversion = \"1\"\n",
+            "[target.'cfg(unix)'.dev-dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[target.'cfg(unix)'.build-dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[target.dependencies]\nshadcn_iced_core = \"1\"\n",
+            "[target.'cfg(unix)'.dependencies.other]\nshadcn_iced_core = \"1\"\n",
         ] {
             assert!(!manifest_has_dependency(manifest, name), "{manifest}");
         }
@@ -1354,6 +1456,30 @@ mod tests {
         assert_eq!(diff_lines("x\nb\nc\n", "a\n"), 3);
     }
 
+    #[test]
+    fn diff_lines_counts_an_inserted_or_removed_line_once() {
+        assert_eq!(diff_lines("X\na\nb\nc\n", "a\nb\nc\n"), 1);
+        assert_eq!(diff_lines("a\nb\nc\n", "X\na\nb\nc\n"), 1);
+        assert_eq!(diff_lines("a\nb\nc\n", "a\nc\n"), 1);
+        assert_eq!(diff_lines("a\nX\nY\nb\n", "a\nb\n"), 2);
+        assert_eq!(diff_lines("a\nb\nc\nd\n", "b\nX\nd\ne\n"), 2);
+        assert_eq!(diff_lines("", "a\nb\n"), 2);
+        assert_eq!(diff_lines("a\nb\n", ""), 2);
+        // The longest common subsequence, not a greedy match.
+        assert_eq!(diff_lines("a\nb\nc\nd\n", "b\nc\nd\na\n"), 1);
+    }
+
+    #[test]
+    fn diff_lines_is_never_zero_for_texts_that_differ() {
+        assert_eq!(diff_lines("a\nb", "a\nb\n"), 1);
+        assert_eq!(diff_lines("a\n", "a"), 1);
+        assert_eq!(diff_lines("\u{feff}a\n", "a\n"), 1);
+        assert_eq!(diff_lines("a\n", "\u{feff}a\n"), 1);
+        assert_eq!(diff_lines("\u{feff}a\n", "\u{feff}a\n"), 0);
+        // The BOM is not a changed line of its own.
+        assert_eq!(diff_lines("\u{feff}a\nb\n", "a\nc\n"), 1);
+    }
+
     fn mod_set(content: &str) -> Vec<String> {
         declared_modules(content).into_iter().collect()
     }
@@ -1452,8 +1578,50 @@ mod tests {
         assert!(same_text("a\nb\n", "a\r\nb\r\n"));
         assert!(same_text("a\nb", "a\nb"));
         assert!(!same_text("a\r\nb\r\n", "a\nc\n"));
-        assert!(!same_text("a\n", "a"));
         assert!(!same_text("a\r\n", "a\n\n"));
+        assert!(!same_text("a\n\n", "a\n"));
+        assert!(!same_text("a\n", "b\n"));
+    }
+
+    #[test]
+    fn same_text_ignores_the_final_newline_and_the_bom() {
+        assert!(same_text("a\n", "a"));
+        assert!(same_text("a", "a\n"));
+        assert!(same_text("a\r\nb", "a\nb\n"));
+        assert!(same_text("\u{feff}a\n", "a\n"));
+        assert!(same_text("a\n", "\u{feff}a\n"));
+        assert!(same_text("\u{feff}a", "\u{feff}a\n"));
+        assert!(same_text("", "\n"));
+        assert!(!same_text("a\u{feff}", "a"));
+        assert!(!same_text("a\nb", "ab"));
+    }
+
+    #[test]
+    fn diff_reports_read_errors_but_only_a_missing_file_as_missing() {
+        let dir = temp_dir("diff-errors");
+        let d = dir.to_string_lossy().into_owned();
+        let diff_of = |name: &str| run(strings(&["diff", "--dir", &d, name]));
+
+        // A file that is not UTF-8 cannot be compared: an error naming it, not "missing".
+        fs::write(dir.join("button.rs"), [0xff, 0xfe, 0x00]).unwrap();
+        let error = diff_of("button").unwrap_err();
+        assert!(error.contains("button.rs"), "{error}");
+
+        // Nor can a directory.
+        fs::create_dir(dir.join("card.rs")).unwrap();
+        assert!(diff_of("card").unwrap_err().contains("card.rs"));
+
+        assert_eq!(diff_of("badge"), Ok(false));
+
+        // A BOM or a missing final newline is not a modification.
+        let upstream = localize(source("button").unwrap());
+        fs::write(
+            dir.join("button.rs"),
+            format!("\u{feff}{}", upstream.trim_end()),
+        )
+        .unwrap();
+        assert_eq!(diff_of("button"), Ok(true));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
