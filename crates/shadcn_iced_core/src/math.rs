@@ -267,7 +267,7 @@ pub fn scroll_by(scroll: f32, delta: f32, travel: f32, range: f32) -> f32 {
     let travel = clamp(travel, 0.0, f32::MAX);
     let scroll = clamp(scroll, 0.0, range);
 
-    if !(travel > 0.0) || !delta.is_finite() {
+    if travel == 0.0 || !delta.is_finite() {
         return scroll;
     }
 
