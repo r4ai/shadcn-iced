@@ -15,6 +15,7 @@
 //! - [`pages`] lists the pages of a pagination.
 //! - [`thumb`] and [`scroll_by`] place the thumb of a scrollbar, and
 //!   scroll for its moves.
+//! - [`settle`] picks the item a drag of a carousel settles on.
 
 /// Clamps `value` between `a` and `b`, which are swapped when out of order.
 /// A `NaN` bound is no bound, and a `NaN` value gives the lower bound (or
@@ -277,10 +278,100 @@ pub fn scroll_by(scroll: f32, delta: f32, travel: f32, range: f32) -> f32 {
     clamp(scroll + moved * range, 0.0, range)
 }
 
+/// The item a drag released at `offset` settles on, out of the items up to
+/// `last` that start at `starts` (along the track, from the first one): the
+/// one starting the nearest, or the next one towards the drag (`moved` from
+/// the item `from`) when the drag covers a part (`swipe`, out of 1) of the
+/// space to it, like the snaps of Embla. The items can be of any size (the
+/// items of a vertical carousel are as tall as their content). Without
+/// items, it is 0.
+pub fn settle(
+    starts: &[f32],
+    from: usize,
+    last: usize,
+    offset: f32,
+    moved: f32,
+    swipe: f32,
+) -> usize {
+    let last = last.min(starts.len().saturating_sub(1));
+    let from = from.min(last);
+    let start = |index: usize| starts.get(index).copied().unwrap_or_default();
+    // Between equal infinities too (where the difference is `NaN`).
+    let between = |a: f32, b: f32| if a == b { 0.0 } else { (a - b).abs() };
+    let distance = |index: usize| between(start(index), offset);
+
+    // The first of the nearest ones, `from` among them (`NaN` distances
+    // are the farthest).
+    let mut nearest = from;
+    for index in 0..=last {
+        if distance(index) < distance(nearest)
+            || (distance(nearest).is_nan() && !distance(index).is_nan())
+        {
+            nearest = index;
+        }
+    }
+
+    if nearest != from {
+        return nearest;
+    }
+
+    let to = if moved > 0.0 {
+        (from + 1).min(last)
+    } else if moved < 0.0 {
+        from.saturating_sub(1)
+    } else {
+        from
+    };
+    let item = between(start(to), start(from)).max(1.0);
+    let swipe = clamp(swipe, 0.0, 1.0);
+
+    if to != from && (swipe == 0.0 || moved.abs() >= item * swipe) {
+        to
+    } else {
+        from
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn a_drag_settles_on_the_nearest_item_of_its_own_height() {
+        // A vertical track of items of 400, 50, 50 and 50px.
+        let starts = [0.0, 400.0, 450.0, 500.0];
+        let settle = |from, last, offset, moved| settle(&starts, from, last, offset, moved, 0.2);
+
+        // From the second item, dragged by 120px: past the third one.
+        assert_eq!(settle(1, 3, 520.0, 120.0), 3);
+        // By 40px: most of the way to the third one.
+        assert_eq!(settle(1, 3, 440.0, 40.0), 2);
+        // By 5px: not enough of a swipe.
+        assert_eq!(settle(1, 3, 405.0, 5.0), 1);
+        // Back by 100px: a part of the first item is enough.
+        assert_eq!(settle(1, 3, 300.0, -100.0), 0);
+        // Back by 50px: not enough of the first item.
+        assert_eq!(settle(1, 3, 350.0, -50.0), 1);
+        // Not past the last item that can be shown.
+        assert_eq!(settle(1, 2, 520.0, 120.0), 2);
+        // Halfway, the first of the two.
+        assert_eq!(settle(3, 3, 425.0, -75.0), 1);
+        assert_eq!(super::settle(&[], 3, 5, 10.0, 10.0, 0.2), 0);
+        // An item that starts nowhere is the farthest.
+        assert_eq!(
+            super::settle(&[0.0, f32::NAN, 20.0], 1, 2, 18.0, 0.0, 0.2),
+            2
+        );
+        // Any drag is a swipe, but no drag.
+        assert_eq!(super::settle(&starts, 1, 3, 400.0, 0.0, 0.0), 1);
+        assert_eq!(super::settle(&starts, 1, 3, 401.0, 1.0, 0.0), 2);
+        assert_eq!(super::settle(&starts, 1, 3, 399.0, -1.0, f32::NAN), 0);
+        assert_eq!(
+            super::settle(&[0.0, 10.0], 0, 1, f32::NAN, f32::NAN, 0.2),
+            0
+        );
+    }
 
     #[test]
     fn thumb_known_values() {
@@ -474,6 +565,66 @@ mod tests {
     }
 
     proptest! {
+        // With items of the same size, it moves by the items the drag
+        // covers, rounded, and by one for a swipe.
+        #[test]
+        fn items_of_the_same_size_settle_by_the_rounded_items(
+            count in 1usize..12,
+            size in 10.0f32..500.0,
+            from in 0usize..12,
+            moved in -6000.0f32..6000.0,
+        ) {
+            let starts: Vec<f32> = (0..count).map(|i| i as f32 * size).collect();
+            let last = count - 1;
+            let from = from.min(last);
+            let offset = starts[from] + moved;
+
+            // Away from the halfway points, where rounding is a tie.
+            let fraction = (moved / size).abs().fract();
+            prop_assume!((fraction - 0.5).abs() > 1e-3);
+
+            let steps = (moved / size).round() as isize;
+            let steps = if steps == 0 && moved.abs() >= size * 0.2 {
+                moved.signum() as isize
+            } else {
+                steps
+            };
+            let expected = (from as isize + steps).clamp(0, last as isize) as usize;
+
+            prop_assert_eq!(settle(&starts, from, last, offset, moved, 0.2), expected);
+        }
+
+        // It settles on an item, the nearest one or one next to it.
+        #[test]
+        fn a_drag_settles_on_an_item_near_it(
+            sizes in prop::collection::vec(0.0f32..1000.0, 0..10),
+            from in 0usize..12,
+            last in 0usize..12,
+            offset in -10_000.0f32..10_000.0,
+            moved in -10_000.0f32..10_000.0,
+        ) {
+            let starts: Vec<f32> = sizes
+                .iter()
+                .scan(0.0, |start, size| {
+                    let at = *start;
+                    *start += size;
+                    Some(at)
+                })
+                .collect();
+            let out = settle(&starts, from, last, offset, moved, 0.2);
+
+            prop_assert!(out <= last.min(starts.len().saturating_sub(1)));
+
+            if let Some(start) = starts.get(out) {
+                let best = starts[..=last.min(starts.len() - 1)]
+                    .iter()
+                    .map(|s| (s - offset).abs())
+                    .fold(f32::INFINITY, f32::min);
+                let from = from.min(last).min(starts.len() - 1);
+
+                prop_assert!((start - offset).abs() == best || out.abs_diff(from) <= 1);
+            }
+        }
         #[test]
         fn thumb_stays_in_its_track(
             length in 0.0f32..2000.0,
@@ -634,6 +785,35 @@ mod tests {
 #[cfg(kani)]
 mod verification {
     use super::*;
+
+    /// A drag settles on an item that can be shown, for any track of up to
+    /// 4 items, and one that ends where it started stays.
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn settle_stays_in_the_items() {
+        let starts: [f32; 4] = kani::any();
+        let count: usize = kani::any_where(|count: &usize| *count <= 4);
+        let from: usize = kani::any();
+        let last: usize = kani::any();
+        let offset: f32 = kani::any();
+        let moved: f32 = kani::any();
+        let swipe = kani::any_where(|swipe: &f32| *swipe > 0.0);
+
+        let starts = &starts[..count];
+        let out = settle(starts, from, last, offset, moved, swipe);
+
+        assert!(out <= last.min(count.saturating_sub(1)));
+
+        if moved == 0.0
+            && from <= last
+            && from < count
+            && starts[from].is_finite()
+            && offset == starts[from]
+        {
+            // Unless another item starts at the same place, before it.
+            assert!(out == from || starts[out] == starts[from]);
+        }
+    }
 
     /// Bounded like a scroll area: lengths of up to a million pixels.
     fn any_length() -> f32 {
