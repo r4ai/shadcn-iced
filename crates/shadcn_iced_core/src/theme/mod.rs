@@ -1218,4 +1218,45 @@ mod tests {
         assert!(faded(&light().build(), 1.0).is_none());
         assert!(faded(&light().build(), 0.0).is_some());
     }
+
+    #[test]
+    fn menus_have_the_palette_of_the_menus() {
+        let tokens = light().menu_color(MenuColor::Inverted).tokens();
+        let menu = tokens.menu();
+
+        assert_eq!(menu.palette, tokens.menu.palette);
+        assert_ne!(menu.palette, tokens.palette);
+        assert_eq!(menu.radius, tokens.radius);
+    }
+
+    /// The cache of the faded themes keeps 513 of them at most.
+    #[test]
+    fn the_cache_of_faded_themes_is_bounded() {
+        // A thread of its own: the cache is per thread.
+        std::thread::spawn(|| {
+            let cached =
+                || FADED.with_borrow(|cache| cache.values().map(HashMap::len).sum::<usize>());
+            let themes: Vec<Theme> = (0..22)
+                .map(|index| light().name(format!("cache {index}")).build())
+                .collect();
+            let mut levels = themes
+                .iter()
+                .flat_map(|theme| (0..24).map(move |step| (theme, step as f32 / 24.0)));
+
+            for (theme, opacity) in levels.by_ref().take(513) {
+                let _ = faded(theme, opacity);
+            }
+            assert_eq!(cached(), 513);
+
+            // Cached again, not added.
+            let _ = faded(&themes[0], 0.0);
+            assert_eq!(cached(), 513);
+
+            let (theme, opacity) = levels.next().unwrap();
+            let _ = faded(theme, opacity);
+            assert_eq!(cached(), 1);
+        })
+        .join()
+        .unwrap();
+    }
 }

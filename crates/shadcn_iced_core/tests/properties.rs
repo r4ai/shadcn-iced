@@ -990,3 +990,48 @@ fn plot_ticks_of_tiny_domains_keep_their_scale() {
     let ticks = plot::ticks(1e-20, 2e-20, 5);
     assert!(*ticks.last().unwrap() >= 2e-20, "{ticks:?}");
 }
+
+#[test]
+fn plot_ticks_of_two_values() {
+    // Two ticks are enough for a domain on one side of 0, not across it.
+    assert_eq!(plot::ticks(0.0, 100.0, 2), [0.0, 100.0]);
+    assert_eq!(plot::ticks(-100.0, 0.0, 2), [-100.0, 0.0]);
+    assert_eq!(plot::ticks(0.0, 100.0, 0).len(), 2);
+    assert_eq!(plot::ticks(-1.0, 1.0, 2), [-1.0, 0.0, 1.0]);
+}
+
+#[test]
+fn plot_ticks_known_values() {
+    // Recharts' `getNiceTickValues`.
+    assert_eq!(plot::ticks(10.0, 20.0, 5), [9.0, 12.0, 15.0, 18.0, 21.0]);
+    assert_eq!(
+        plot::ticks(-20.0, -10.0, 5),
+        [-21.0, -18.0, -15.0, -12.0, -9.0]
+    );
+    assert_eq!(plot::ticks(0.0, 186.0, 5), [0.0, 50.0, 100.0, 150.0, 200.0]);
+    assert_eq!(plot::ticks(-30.0, 90.0, 5), [-30.0, 0.0, 30.0, 60.0, 90.0]);
+    assert_eq!(plot::ticks(0.0, 0.3, 5), [0.0, 0.08, 0.16, 0.24, 0.32]);
+    assert_eq!(plot::ticks(-0.7, 0.1, 5), [-0.75, -0.5, -0.25, 0.0, 0.25]);
+    assert_eq!(plot::ticks(1000.0, 1010.0, 3), [1000.0, 1005.0, 1010.0]);
+    assert_eq!(plot::ticks(0.1, 0.7, 4), [0.0, 0.25, 0.5, 0.75]);
+    assert_eq!(
+        plot::ticks(0.0, 1e-16, 5),
+        [0.0, 3e-17, 6e-17, 9e-17, 1.2e-16]
+    );
+    assert_eq!(
+        plot::ticks(0.0, 1.0, 11),
+        [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+    );
+    assert_eq!(plot::ticks(3.0, 3.0, 5), [0.0, 0.75, 1.5, 2.25, 3.0]);
+    assert_eq!(plot::ticks(-4.0, -4.0, 5), [-4.0, -3.0, -2.0, -1.0, 0.0]);
+    assert_eq!(plot::ticks(0.0, 0.0, 5), [0.0, 0.25, 0.5, 0.75, 1.0]);
+    assert_eq!(
+        plot::ticks(1e30, 2e30, 5),
+        [9e29, 1.2e30, 1.5e30, 1.8e30, 2.1e30]
+    );
+    assert_eq!(
+        plot::ticks(12.0, 97.0, 6),
+        [0.0, 20.0, 40.0, 60.0, 80.0, 100.0]
+    );
+    assert_eq!(plot::ticks(-1e-3, 3e-3, 4), [-0.002, 0.0, 0.002, 0.004]);
+}
