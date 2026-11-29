@@ -388,4 +388,58 @@ mod tests {
         assert!(!state.update(&[], Event::Submit));
         assert_eq!(state.current(), 0);
     }
+
+    #[test]
+    fn a_freeform_answer_replaces_the_choice_of_a_single_choice_question() {
+        let questions = questions();
+        let mut state = State::new();
+
+        state.update(&questions, Event::Toggle(0));
+        state.update(&questions, Event::Input(String::new()));
+        assert_eq!(state.selected(0), [0], "an empty answer keeps the choice");
+
+        state.update(&questions, Event::Input("Other".to_owned()));
+        assert_eq!(state.selected(0), [] as [usize; 0]);
+        assert_eq!(state.input(0), "Other");
+
+        // Toggling a choice clears the freeform answer.
+        state.update(&questions, Event::Toggle(1));
+        assert_eq!(state.input(0), "");
+        state.update(&questions, Event::Next);
+
+        // Both in a multiple choice question.
+        state.update(&questions, Event::Toggle(0));
+        state.update(&questions, Event::Input("More".to_owned()));
+        assert_eq!(state.selected(1), [0]);
+        assert_eq!(state.input(1), "More");
+    }
+
+    #[test]
+    fn skipping_moves_to_the_next_question() {
+        let questions = vec![
+            Question::new("One").choice("A").required(false),
+            Question::new("Two").choice("B"),
+        ];
+        let mut state = State::new();
+
+        state.update(&questions, Event::Toggle(0));
+        assert!(!state.update(&questions, Event::Skip));
+        assert_eq!(state.current(), 1);
+        assert_eq!(
+            state.selected(0),
+            [] as [usize; 0],
+            "a skipped question has no answer"
+        );
+    }
+
+    #[test]
+    fn a_choice_the_question_lost_is_no_answer() {
+        let mut state = State::new();
+        state.update(&questions(), Event::Toggle(1));
+
+        // The question has one choice left: `B` is gone.
+        let fewer = vec![Question::new("One").choice("A")];
+        assert!(!state.update(&fewer, Event::Submit));
+        assert!(state.is_invalid());
+    }
 }

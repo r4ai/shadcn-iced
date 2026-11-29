@@ -3241,6 +3241,19 @@ mod tests {
 
         // Content overlapping the exit point has no grace area.
         assert!(Grace::new(Point::new(250.0, 50.0), anchor, content, now).is_none());
+        // A submenu on the left of its trigger, the other way around.
+        let content = Rectangle::new(Point::new(-200.0, 0.0), Size::new(150.0, 200.0));
+        let grace = Grace::new(Point::new(0.0, 40.0), anchor, content, now).expect("grace area");
+        assert!(grace.contains(Point::new(-20.0, 40.0)));
+        assert!(grace.contains(Point::new(-49.0, 5.0)));
+        assert!(grace.contains(Point::new(-49.0, 195.0)));
+        assert!(!grace.contains(Point::new(-20.0, 0.0)));
+        assert!(!grace.contains(Point::new(-20.0, 130.0)));
+        assert!(!grace.contains(Point::new(10.0, 40.0)));
+        assert!(
+            !grace.contains(Point::new(-60.0, 40.0)) || content.contains(Point::new(-60.0, 40.0))
+        );
+
         // Nor content below the anchor, left through its left edge.
         let below = Rectangle::new(Point::new(0.0, 60.0), Size::new(200.0, 30.0));
         assert!(Grace::new(Point::new(-1.0, 40.0), anchor, below, now).is_none());
