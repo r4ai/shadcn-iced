@@ -76,6 +76,7 @@ cargo shadcn-iced list                List the available components
 cargo shadcn-iced add <NAME>...       Copy components (and the components they use)
 cargo shadcn-iced add --all           Copy every component
 cargo shadcn-iced diff <NAME>...      Show which local copies differ from the registry
+                                      (exits with status 1 if any differs or is missing)
 cargo shadcn-iced view <NAME>         Print the source of a component
 
 Options:
@@ -87,6 +88,8 @@ Options:
 
 Component names accept both `dropdown-menu` and `dropdown_menu`, in any case.
 `--dir=<PATH>` works too, and `--all` cannot be combined with names.
+
+`diff` ignores line endings, and exits with status 1 when a component differs from the registry or is missing, like `git diff --exit-code`, so it can run in CI.
 
 ## Minimum supported Rust version
 
