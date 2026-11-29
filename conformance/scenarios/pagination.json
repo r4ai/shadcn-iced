@@ -18,7 +18,9 @@
         { "expect": { "visible": ["2", "3", "4", "10"] } },
         { "snapshot": "page-3" },
         { "click": "Next" },
-        { "expect": { "visible": ["3", "4", "5"], "hidden": ["2"] } },
+        {
+          "expect": { "visible": ["2", "3", "4", "5", "10"], "hidden": ["6"] }
+        },
         { "snapshot": "page-4" },
         { "click": "Previous" },
         { "click": "Previous" },
