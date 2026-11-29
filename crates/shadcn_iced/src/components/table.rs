@@ -248,7 +248,7 @@ impl<Message> Grid<'_, Message> {
 
         for (column, width) in widths.iter_mut().enumerate() {
             match length(column) {
-                Length::Fixed(fixed) => *width = fixed,
+                Length::Fixed(fixed) => *width = fixed.max(0.0),
                 Length::Shrink => {
                     *width = natural[column];
                     auto += natural[column];
@@ -271,7 +271,11 @@ impl<Message> Grid<'_, Message> {
                         *width += remaining * natural[column] / auto;
                     }
                 }
-                fill => *width = remaining * f32::from(fill.fill_factor()) / portions,
+                // `FillPortion(0)` columns, alone, share nothing.
+                fill if portions > 0.0 => {
+                    *width = remaining * f32::from(fill.fill_factor()) / portions;
+                }
+                _ => {}
             }
         }
 
@@ -616,5 +620,104 @@ impl<'a, Message: Clone + 'a> From<Table<'a, Message>> for Element<'a, Message> 
             .push(caption)
             .width(Length::Fill)
             .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grid(widths: Vec<Length>) -> Grid<'static, ()> {
+        Grid {
+            cells: Vec::new(),
+            rows: Vec::new(),
+            columns: widths.len(),
+            widths,
+            align: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn fill_portions_of_zero_are_empty() {
+        let widths = grid(vec![Length::FillPortion(0), Length::FillPortion(0)])
+            .column_widths(&[10.0, 20.0], 300.0);
+        assert_eq!(widths, vec![0.0, 0.0]);
+
+        let widths =
+            grid(vec![Length::FillPortion(0), Length::Fill]).column_widths(&[10.0, 20.0], 300.0);
+        assert_eq!(widths, vec![0.0, 300.0]);
+    }
+
+    #[test]
+    fn fixed_widths_are_never_negative() {
+        let widths = grid(vec![Length::Fixed(-10.0), Length::Fixed(f32::NAN)])
+            .column_widths(&[10.0, 20.0], 300.0);
+
+        assert_eq!(widths, vec![0.0, 0.0]);
+    }
+
+    /// Every table of up to 3 columns of these lengths: the widths are
+    /// finite, and fill the table when a column takes the width left.
+    #[test]
+    fn column_widths_are_finite_and_fill_the_table() {
+        let lengths = [
+            Length::Shrink,
+            Length::Fill,
+            Length::FillPortion(0),
+            Length::FillPortion(3),
+            Length::Fixed(40.0),
+            Length::Fixed(-5.0),
+            Length::Fixed(f32::NAN),
+        ];
+        let mut tables = vec![vec![]];
+
+        for _ in 0..3 {
+            let longer: Vec<Vec<Length>> = tables
+                .iter()
+                .flat_map(|table: &Vec<Length>| {
+                    lengths.iter().map(move |length| {
+                        let mut table = table.clone();
+                        table.push(*length);
+                        table
+                    })
+                })
+                .collect();
+            tables.extend(longer);
+        }
+
+        for table in tables {
+            let content: Vec<f32> = (0..table.len()).map(|i| 10.0 * i as f32).collect();
+
+            for width in [0.0, 50.0, 1000.0, f32::INFINITY] {
+                let widths = grid(table.clone()).column_widths(&content, width);
+                let total: f32 = widths.iter().sum();
+
+                assert_eq!(widths.len(), table.len());
+                assert!(
+                    widths.iter().all(|w| w.is_finite() && *w >= 0.0),
+                    "{table:?} {widths:?}"
+                );
+
+                let natural: f32 = table
+                    .iter()
+                    .zip(&content)
+                    .map(|(length, content)| match length {
+                        Length::Fixed(fixed) => fixed.max(0.0),
+                        Length::Shrink => content + 2.0 * PADDING_X,
+                        _ => 0.0,
+                    })
+                    .sum();
+                assert!(total + 1e-3 >= natural, "{table:?} {widths:?}");
+
+                let shares = table.iter().any(|length| match length {
+                    Length::Shrink => true,
+                    Length::Fixed(_) => false,
+                    fill => fill.fill_factor() > 0,
+                });
+                if width.is_finite() && natural <= width && shares {
+                    assert!((total - width).abs() < 1e-3, "{table:?} {widths:?} {width}");
+                }
+            }
+        }
     }
 }
