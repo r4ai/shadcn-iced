@@ -16,4 +16,7 @@ exclude_re = [
   # The correction of `ticks` grows a smaller first step until it fits,
   # which is the step `/ scale` gives.
   "plot.rs:.*replace / with \\* in format_step$",
+  # The widths of the content of the columns that shrink sum to more than
+  # 0 when there is one (they include their padding), and to 0 without.
+  "table.rs:.*replace > with >= in Grid<'_, Message>::column_widths$",
 ]
