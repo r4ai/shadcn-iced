@@ -756,6 +756,8 @@ mod tests {
         assert_eq!(split(-1.0, 2.0).bounds(), (0.0, 1.0));
     }
 
+    // The null renderer of iced (`()`) is only built with debug assertions.
+    #[cfg(debug_assertions)]
     #[test]
     fn panes_without_room_for_the_divider_are_empty() {
         for (width, ratio) in [(0.0, 0.5), (0.5, 0.5), (1.0, 0.3), (0.5, 1.0)] {

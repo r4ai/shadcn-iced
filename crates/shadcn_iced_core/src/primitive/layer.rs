@@ -1853,7 +1853,8 @@ where
     }
 }
 
-#[cfg(test)]
+// The null renderer of iced (`()`) is only built with debug assertions.
+#[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
 

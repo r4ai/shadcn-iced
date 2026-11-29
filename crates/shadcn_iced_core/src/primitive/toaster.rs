@@ -1884,6 +1884,8 @@ mod tests {
         assert_eq!(state.entries[&1].elapsed, Duration::from_millis(16));
     }
 
+    // The null renderer of iced (`()`) is only built with debug assertions.
+    #[cfg(debug_assertions)]
     #[test]
     fn the_hotkey_without_controls_lets_the_keyboard_collapse_the_toasts() {
         use iced::advanced::clipboard;

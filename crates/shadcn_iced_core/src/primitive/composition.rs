@@ -320,6 +320,8 @@ mod tests {
         );
     }
 
+    // The null renderer of iced (`()`) is only built with debug assertions.
+    #[cfg(debug_assertions)]
     #[test]
     fn the_end_of_a_composition_is_told_by_any_input() {
         use iced::advanced::clipboard;
