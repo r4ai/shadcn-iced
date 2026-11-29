@@ -113,6 +113,9 @@ struct State {
     /// The focus of the controls of the trigger that was replaced by the
     /// trigger of the given state, to hand over to it.
     focus: Option<(bool, Vec<Focus>)>,
+    /// Whether the application kept a controlled disclosure as it was
+    /// after a toggle: the trigger gets its focus back.
+    refused: bool,
 }
 
 impl<'a, Message, Theme, Renderer> Disclosure<'a, Message, Theme, Renderer>
@@ -182,6 +185,7 @@ where
             laid_out: if open { 1.0 } else { 0.0 },
             laid_out_open: open,
             focus: None,
+            refused: false,
         })
     }
 
@@ -194,6 +198,20 @@ where
     }
 
     fn diff(&self, tree: &mut Tree) {
+        // The view after a toggle: a controlled disclosure that did not
+        // change refused it.
+        if let Some(open) = self.open {
+            let state = tree.state.downcast_mut::<State>();
+
+            if state
+                .focus
+                .as_ref()
+                .is_some_and(|(target, _)| *target != open)
+            {
+                state.refused = true;
+            }
+        }
+
         tree.diff_children(&[
             self.closed.as_widget(),
             self.opened.as_widget(),
@@ -336,10 +354,33 @@ where
         let mut children = layout.children();
         let trigger = children.next().unwrap();
 
-        // Once the other trigger is laid out, it takes over the focus.
+        // Once the other trigger is laid out, it takes over the focus; a
+        // trigger that stays takes it back.
         let state = tree.state.downcast_mut::<State>();
 
-        if state.laid_out_open == open
+        if std::mem::take(&mut state.refused) {
+            if let Some((_, states)) = state.focus.take_if(|(target, _)| *target != open) {
+                let (element, trigger_tree) = if open {
+                    (&mut self.opened, &mut tree.children[1])
+                } else {
+                    (&mut self.closed, &mut tree.children[0])
+                };
+
+                focus::for_each_control(
+                    element,
+                    trigger_tree,
+                    trigger,
+                    renderer,
+                    |index, focus| {
+                        if let Some(state) = states.get(index) {
+                            *focus = *state;
+                        }
+                    },
+                );
+
+                shell.request_redraw();
+            }
+        } else if state.laid_out_open == open
             && let Some((_, states)) = state.focus.take_if(|(target, _)| *target == open)
         {
             let (element, trigger_tree) = if open {

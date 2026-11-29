@@ -56,7 +56,8 @@ pub struct Status<'a> {
     /// The slot the next character goes to (the last one when they are all
     /// filled), while focused.
     pub active: Option<usize>,
-    /// Whether the caret is visible in the active slot, if it is empty.
+    /// Whether the caret blinks on in the active slot. Draw it only when
+    /// that slot is empty (it is the last, filled one once all are).
     pub caret: bool,
 }
 
