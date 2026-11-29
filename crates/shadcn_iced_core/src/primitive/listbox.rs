@@ -489,9 +489,10 @@ pub fn next_match<'t>(
     let items: Vec<_> = items.into_iter().collect();
     let first = search.chars().next()?;
 
-    let repeated = search.chars().count() > 1 && search.chars().all(|c| c == first);
+    // A single character is repeated too: it searches for itself.
+    let repeated = search.chars().all(|c| c == first);
     // One character typed, before it is lowercased: `İ` lowercases to two.
-    let exclude_current = repeated || search.chars().count() == 1;
+    let exclude_current = repeated;
     let search = if repeated {
         first.to_lowercase().collect::<String>()
     } else {
@@ -1643,10 +1644,8 @@ mod tests {
             (3, "Boysenberry"),
         ];
         assert_eq!(next_match("b", berries, Some(2)), Some(3));
-        assert_eq!(
-            next_match("bl", berries, Some(2)),
-            Some(2).filter(|_| false)
-        );
+        // The current item still matches the longer search.
+        assert_eq!(next_match("bl", berries, Some(2)), None);
         assert_eq!(next_match("b", berries, Some(3)), Some(0));
 
         // A character that lowercases to two (`İ` to `i̇`) is one typed.

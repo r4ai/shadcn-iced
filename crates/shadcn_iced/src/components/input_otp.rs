@@ -107,7 +107,8 @@ fn slots(length: usize, groups: &[usize]) -> Vec<Rectangle> {
 
         remaining -= group;
 
-        if index + 1 < groups.len() && remaining > 0 {
+        // (After the last slot, a dash moves nothing.)
+        if index + 1 < groups.len() {
             x += SEPARATOR;
         }
     }
@@ -418,5 +419,29 @@ mod tests {
         let slots = slots(6, &input.groups);
         assert_eq!(slots[3].x - (slots[2].x + SLOT), SEPARATOR);
         assert_eq!(slots[0].x, 0.0);
+    }
+
+    #[test]
+    fn slots_are_in_groups_separated_by_a_dash() {
+        let xs = |length, groups: &[usize]| -> Vec<f32> {
+            slots(length, groups).iter().map(|slot| slot.x).collect()
+        };
+        let dash = SLOT + SEPARATOR;
+
+        assert_eq!(
+            xs(4, &[2, 2]),
+            [0.0, SLOT, 2.0 * SLOT + SEPARATOR, 3.0 * SLOT + SEPARATOR]
+        );
+        // The slots left out of the groups follow the last one.
+        assert_eq!(xs(4, &[2]), [0.0, SLOT, 2.0 * SLOT, 3.0 * SLOT]);
+        // Groups longer than the slots: no dash after the last slot.
+        assert_eq!(xs(3, &[2, 2, 2]), [0.0, SLOT, dash + SLOT]);
+        assert_eq!(xs(2, &[2, 2]), [0.0, SLOT]);
+        assert_eq!(xs(0, &[3]), [] as [f32; 0]);
+        assert!(
+            slots(5, &[1, 1, 1, 1, 1])
+                .iter()
+                .all(|slot| slot.width == SLOT)
+        );
     }
 }

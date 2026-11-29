@@ -3254,6 +3254,16 @@ mod tests {
             !grace.contains(Point::new(-60.0, 40.0)) || content.contains(Point::new(-60.0, 40.0))
         );
 
+        // The edges of the triangles are in them, whichever way they turn.
+        for point in [(-22.5, 20.0), (-50.0, 100.0), (-22.5, 120.0)] {
+            assert!(grace.contains(Point::new(point.0, point.1)), "{point:?}");
+        }
+        let right = Rectangle::new(Point::new(200.0, 0.0), Size::new(150.0, 200.0));
+        let grace = Grace::new(Point::new(100.0, 50.0), anchor, right, now).expect("grace area");
+        for point in [(147.5, 25.0), (200.0, 100.0), (147.5, 125.0)] {
+            assert!(grace.contains(Point::new(point.0, point.1)), "{point:?}");
+        }
+
         // Nor content below the anchor, left through its left edge.
         let below = Rectangle::new(Point::new(0.0, 60.0), Size::new(200.0, 30.0));
         assert!(Grace::new(Point::new(-1.0, 40.0), anchor, below, now).is_none());

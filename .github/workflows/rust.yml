@@ -264,7 +264,10 @@ jobs:
               -p shadcn_iced_core
               -f crates/shadcn_iced_core/src/primitive/plot.rs
               -f crates/shadcn_iced_core/src/theme/mod.rs
-            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu)$'
+              -f crates/shadcn_iced_core/src/primitive/anchored.rs
+              -f crates/shadcn_iced_core/src/primitive/listbox.rs
+              -f crates/shadcn_iced_core/src/primitive/questionnaire.rs
+            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
           - name: core 2/2
             shard: 1/2
             cache: core
@@ -272,7 +275,10 @@ jobs:
               -p shadcn_iced_core
               -f crates/shadcn_iced_core/src/primitive/plot.rs
               -f crates/shadcn_iced_core/src/theme/mod.rs
-            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu)$'
+              -f crates/shadcn_iced_core/src/primitive/anchored.rs
+              -f crates/shadcn_iced_core/src/primitive/listbox.rs
+              -f crates/shadcn_iced_core/src/primitive/questionnaire.rs
+            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
           - name: components 1/4
             shard: 0/4
             cache: components
@@ -283,8 +289,11 @@ jobs:
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
               -f crates/shadcn_iced/src/components/table.rs
+              -f crates/shadcn_iced/src/components/chart.rs
+              -f crates/shadcn_iced/src/components/input_otp.rs
+              -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|fit)$'
           - name: components 2/4
             shard: 1/4
             cache: components
@@ -295,8 +304,11 @@ jobs:
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
               -f crates/shadcn_iced/src/components/table.rs
+              -f crates/shadcn_iced/src/components/chart.rs
+              -f crates/shadcn_iced/src/components/input_otp.rs
+              -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|fit)$'
           - name: components 3/4
             shard: 2/4
             cache: components
@@ -307,8 +319,11 @@ jobs:
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
               -f crates/shadcn_iced/src/components/table.rs
+              -f crates/shadcn_iced/src/components/chart.rs
+              -f crates/shadcn_iced/src/components/input_otp.rs
+              -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|fit)$'
           - name: components 4/4
             shard: 3/4
             cache: components
@@ -319,8 +334,11 @@ jobs:
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
               -f crates/shadcn_iced/src/components/table.rs
+              -f crates/shadcn_iced/src/components/chart.rs
+              -f crates/shadcn_iced/src/components/input_otp.rs
+              -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|fit)$'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

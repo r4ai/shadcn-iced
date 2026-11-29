@@ -1877,7 +1877,7 @@ mod tests {
         let mut tree = Tree::new(&modal(true) as &dyn Widget<(), iced::Theme, ()>);
         let mut layer = modal(true);
 
-        let mut frame = |layer: &mut Modal, tree: &mut Tree, event: Option<&Event>| {
+        let frame = |layer: &mut Modal, tree: &mut Tree, event: Option<&Event>| {
             layer.diff(tree);
             let node = layer.layout(tree, &(), &layout::Limits::new(Size::ZERO, size));
             let mut overlay = layer
