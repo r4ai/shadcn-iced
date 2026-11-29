@@ -124,6 +124,11 @@ fn gutter_digits(start_line: usize, count: usize) -> usize {
         .len()
 }
 
+/// The line number shown for the line at `index`.
+fn line_label(start_line: usize, index: usize) -> String {
+    start_line.saturating_add(index).to_string()
+}
+
 /// Creates a [`CodeBlock`] showing `code` (`CodeBlockContent`).
 pub fn code_block<'a, Message: Clone + 'a>(code: impl AsRef<str>) -> CodeBlock<'a, Message> {
     CodeBlock {
@@ -449,7 +454,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
         let number = move |index: usize| {
             // `before:min-w-6 before:text-end before:text-muted-foreground`
             container(
-                text((block.start_line + index).to_string())
+                text(line_label(block.start_line, index))
                     .size(size.text_size())
                     .font(font::mono())
                     .line_height(Pixels(line_height))
@@ -748,6 +753,12 @@ mod tests {
         assert_eq!(gutter_digits(1, 0), 1);
         assert_eq!(gutter_digits(0, 0), 1);
         assert_eq!(gutter_digits(10, 1), 2);
+    }
+
+    #[test]
+    fn line_labels_saturate() {
+        assert_eq!(line_label(1, 2), "3");
+        assert_eq!(line_label(usize::MAX, 5), usize::MAX.to_string());
     }
 
     #[test]
