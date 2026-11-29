@@ -54,8 +54,9 @@ pub fn input_otp<'a, Message: Clone + 'a>(
 
 impl<'a, Message: Clone + 'a> InputOtp<'a, Message> {
     /// Splits the slots into groups separated by a dash, e.g. `&[3, 3]`.
+    /// An empty group is no group (not a second dash).
     pub fn groups(mut self, groups: &[usize]) -> Self {
-        self.groups = groups.to_vec();
+        self.groups = groups.iter().copied().filter(|&group| group > 0).collect();
         self
     }
 
@@ -398,7 +399,7 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
-    use super::input_otp;
+    use super::{SEPARATOR, SLOT, input_otp, slots};
 
     #[test]
     fn submits_only_once_complete() {
@@ -406,5 +407,16 @@ mod tests {
         assert!(!input_otp(6, "123", |_| ()).complete);
         assert!(input_otp(6, "123456", |_| ()).complete);
         assert!(input_otp(6, "1234567", |_| ()).complete);
+    }
+
+    #[test]
+    fn empty_groups_are_no_groups() {
+        let input = input_otp(6, "", |_| ()).groups(&[0, 3, 0, 3, 0]);
+        assert_eq!(input.groups, [3, 3]);
+
+        // One dash between the groups.
+        let slots = slots(6, &input.groups);
+        assert_eq!(slots[3].x - (slots[2].x + SLOT), SEPARATOR);
+        assert_eq!(slots[0].x, 0.0);
     }
 }

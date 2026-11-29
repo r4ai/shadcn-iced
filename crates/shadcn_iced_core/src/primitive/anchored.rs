@@ -611,9 +611,17 @@ impl Grace {
         // Moved back a little, so that the pointer can wobble.
         const BLEED: f32 = 5.0;
 
-        let (x, apex) = if content.x >= exit.x && exit.x >= anchor.x - BLEED {
+        // On the right or the left of the anchor (beyond its middle: a
+        // submenu overlaps its item a little), not below or above it.
+        let right = content.x >= anchor.center_x();
+        let left = content.x + content.width <= anchor.center_x();
+
+        let (x, apex) = if right && content.x >= exit.x && exit.x >= anchor.x - BLEED {
             (content.x, Point::new(exit.x - BLEED, exit.y))
-        } else if content.x + content.width <= exit.x && exit.x <= anchor.x + anchor.width + BLEED {
+        } else if left
+            && content.x + content.width <= exit.x
+            && exit.x <= anchor.x + anchor.width + BLEED
+        {
             (
                 content.x + content.width,
                 Point::new(exit.x + BLEED, exit.y),
@@ -725,6 +733,11 @@ impl State {
             self.epoch = select_epoch();
         }
 
+        // Opened by a hover next, it is not opened with the keyboard.
+        if was_open && !is_open {
+            self.keyboard = false;
+        }
+
         self.hover = next;
 
         if was_open != is_open {
@@ -737,6 +750,7 @@ impl State {
     fn close_hover<Message>(&mut self, shell: &mut Shell<'_, Message>) {
         self.pinned = false;
         self.pinned_by_keyboard = false;
+        self.keyboard = false;
         self.held = false;
         self.linger = None;
         self.hover = Hover::Idle;
@@ -1883,7 +1897,8 @@ pub fn position(
         if upper < padding {
             padding.min(max - length).max(0.0)
         } else {
-            value.clamp(padding, upper)
+            // Not `f32::clamp`, which panics on a `NaN` padding.
+            crate::math::clamp(value, padding, upper)
         }
     };
 
@@ -1977,7 +1992,9 @@ where
             );
         }
 
-        self.resolved_side = side;
+        // Aligned with the item, the content is placed on no side: it does
+        // not take the flip of the side it would have been placed on.
+        self.resolved_side = if aligned.is_some() { self.side } else { side };
 
         let node = node.move_to(origin - Vector::new(outset, outset));
         let scroll = match aligned {
@@ -3224,6 +3241,10 @@ mod tests {
 
         // Content overlapping the exit point has no grace area.
         assert!(Grace::new(Point::new(250.0, 50.0), anchor, content, now).is_none());
+        // Nor content below the anchor, left through its left edge.
+        let below = Rectangle::new(Point::new(0.0, 60.0), Size::new(200.0, 30.0));
+        assert!(Grace::new(Point::new(-1.0, 40.0), anchor, below, now).is_none());
+        assert!(Grace::new(Point::new(101.0, 40.0), anchor, below, now).is_none());
     }
 
     #[test]

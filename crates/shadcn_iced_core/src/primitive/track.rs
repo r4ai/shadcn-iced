@@ -165,6 +165,39 @@ impl State {
     }
 }
 
+/// The item a drag released at `offset` settles on, out of the items up to
+/// `last` that start at `starts`: the one starting the nearest, or the
+/// next one towards the drag (`moved` from the item `from`) when the drag
+/// covers a part ([`SWIPE`]) of the space to it. The items of a vertical
+/// track are as tall as their content.
+fn settle(starts: &[f32], from: usize, last: usize, offset: f32, moved: f32) -> usize {
+    let last = last.min(starts.len().saturating_sub(1));
+    let from = from.min(last);
+    let start = |index: usize| starts.get(index).copied().unwrap_or_default();
+    let distance = |index: usize| (start(index) - offset).abs();
+
+    let nearest = (0..=last)
+        .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
+        .unwrap_or(from);
+
+    if nearest != from {
+        return nearest;
+    }
+
+    let to = if moved > 0.0 {
+        (from + 1).min(last)
+    } else {
+        from.saturating_sub(1)
+    };
+    let item = (start(to) - start(from)).abs().max(1.0);
+
+    if to != from && moved.abs() >= item * SWIPE {
+        to
+    } else {
+        from
+    }
+}
+
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Track<'_, Message, Theme, Renderer>
 where
@@ -459,18 +492,8 @@ where
                         && drag.dragging
                     {
                         let moved = offset - drag.offset;
-                        let item = (state.start(1) - state.start(0)).max(1.0);
                         let from = state.index.unwrap_or(index);
-
-                        // At least one item when the drag covers a part of it.
-                        let steps = (moved / item).round() as isize;
-                        let steps = if steps == 0 && moved.abs() >= item * SWIPE {
-                            moved.signum() as isize
-                        } else {
-                            steps
-                        };
-
-                        let next = (from as isize + steps).clamp(0, last as isize) as usize;
+                        let next = settle(&state.starts, from, last, offset, moved);
 
                         // Slides from where the drag left it; back to the
                         // current item if the index does not change.
@@ -630,5 +653,61 @@ where
 {
     fn from(track: Track<'a, Message, Theme, Renderer>) -> Self {
         Element::new(track)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SWIPE, settle};
+
+    use proptest::prelude::*;
+
+    #[test]
+    fn a_drag_settles_on_the_nearest_item_of_its_own_height() {
+        // A vertical track of items of 400, 50, 50 and 50px.
+        let starts = [0.0, 400.0, 450.0, 500.0];
+
+        // From the second item, dragged by 120px: past the third one.
+        assert_eq!(settle(&starts, 1, 3, 520.0, 120.0), 3);
+        // By 40px: most of the way to the third one.
+        assert_eq!(settle(&starts, 1, 3, 440.0, 40.0), 2);
+        // By 5px: not enough of a swipe.
+        assert_eq!(settle(&starts, 1, 3, 405.0, 5.0), 1);
+        // Back by 100px: a part of the first item is enough.
+        assert_eq!(settle(&starts, 1, 3, 300.0, -100.0), 0);
+        // Not past the last item that can be shown.
+        assert_eq!(settle(&starts, 1, 2, 520.0, 120.0), 2);
+        assert_eq!(settle(&[], 3, 5, 10.0, 10.0), 0);
+    }
+
+    proptest! {
+        // With items of the same size, it moves by the items the drag
+        // covers, rounded, and by one for a swipe.
+        #[test]
+        fn items_of_the_same_size_settle_by_the_rounded_items(
+            count in 1usize..12,
+            size in 10.0f32..500.0,
+            from in 0usize..12,
+            moved in -6000.0f32..6000.0,
+        ) {
+            let starts: Vec<f32> = (0..count).map(|i| i as f32 * size).collect();
+            let last = count - 1;
+            let from = from.min(last);
+            let offset = starts[from] + moved;
+
+            let steps = (moved / size).round() as isize;
+            let steps = if steps == 0 && moved.abs() >= size * SWIPE {
+                moved.signum() as isize
+            } else {
+                steps
+            };
+            let expected = (from as isize + steps).clamp(0, last as isize) as usize;
+
+            // Away from the halfway points, where rounding is a tie.
+            let fraction = (moved / size).abs().fract();
+            prop_assume!((fraction - 0.5).abs() > 1e-3);
+
+            prop_assert_eq!(settle(&starts, from, last, offset, moved), expected);
+        }
     }
 }

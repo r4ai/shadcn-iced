@@ -43,6 +43,19 @@ impl<Message> AspectRatio<'_, Message> {
     }
 }
 
+/// The width of the content at `ratio`: all of `width`, or as wide as
+/// `height` allows where the width is unbounded (in a row, or a horizontal
+/// scrollable), else nothing, rather than an infinite size.
+fn fit(width: f32, height: f32, ratio: f32) -> f32 {
+    if width.is_finite() {
+        width
+    } else if height.is_finite() {
+        height * ratio
+    } else {
+        0.0
+    }
+}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message> {
     fn children(&self) -> Vec<Tree> {
         vec![Tree::new(&self.content)]
@@ -62,9 +75,18 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message
         renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        let width = limits.width(self.width).max().width;
+        let limits_width = limits.width(self.width);
+        let width = fit(
+            limits_width.max().width,
+            limits_width.max().height,
+            self.ratio,
+        );
         let height = width / self.ratio;
-        let size = limits.resolve(self.width, Length::Fixed(height), Size::new(width, height));
+        let size = limits.resolve(
+            Length::Fixed(width),
+            Length::Fixed(height),
+            Size::new(width, height),
+        );
         let child = self.content.as_widget_mut().layout(
             &mut tree.children[0],
             renderer,
@@ -173,5 +195,17 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message
 impl<'a, Message: 'a> From<AspectRatio<'a, Message>> for Element<'a, Message> {
     fn from(aspect_ratio: AspectRatio<'a, Message>) -> Self {
         Element::new(aspect_ratio)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit;
+
+    #[test]
+    fn an_unbounded_width_is_never_infinite() {
+        assert_eq!(fit(320.0, f32::INFINITY, 16.0 / 9.0), 320.0);
+        assert_eq!(fit(f32::INFINITY, 90.0, 16.0 / 9.0), 160.0);
+        assert_eq!(fit(f32::INFINITY, f32::INFINITY, 2.0), 0.0);
     }
 }

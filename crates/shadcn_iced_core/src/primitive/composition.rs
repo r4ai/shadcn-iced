@@ -176,7 +176,18 @@ where
             viewport,
         );
 
-        let after = match composing_after(event) {
+        let told = composing_after(event);
+
+        // The end of a composition ends it for every input, also when the
+        // one that composed is gone (closed with its dialog): nothing else
+        // would tell.
+        if told == Some(false) {
+            tree.state.downcast_mut::<State>().composing = false;
+            COMPOSING.set(false);
+            return;
+        }
+
+        let after = match told {
             // Only the focused input composes.
             Some(true) => Some(focus::is_focus_within(
                 &mut self.content,
@@ -281,9 +292,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::composing_after;
-    use iced::advanced::input_method;
-    use iced::{Event, mouse};
+    use super::*;
 
     #[test]
     fn the_preedit_tells_the_composition() {
@@ -309,5 +318,33 @@ mod tests {
             ))),
             Some(false)
         );
+    }
+
+    #[test]
+    fn the_end_of_a_composition_is_told_by_any_input() {
+        use iced::advanced::clipboard;
+        use iced::widget::Space;
+
+        // The input that composed is gone: another one is told the end.
+        COMPOSING.set(true);
+
+        let mut other: Composition<'static, (), iced::Theme, ()> = composition(Space::new());
+        let mut tree = Tree::new(&other as &dyn Widget<(), iced::Theme, ()>);
+        let node = other.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, Size::ZERO));
+        let mut messages = Vec::new();
+        let mut shell = Shell::new(&mut messages);
+
+        other.update(
+            &mut tree,
+            &Event::InputMethod(input_method::Event::Closed),
+            Layout::new(&node),
+            mouse::Cursor::Unavailable,
+            &(),
+            &mut clipboard::Null,
+            &mut shell,
+            &Rectangle::default(),
+        );
+
+        assert!(!is_composing());
     }
 }

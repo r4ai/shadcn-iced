@@ -490,12 +490,13 @@ pub fn next_match<'t>(
     let first = search.chars().next()?;
 
     let repeated = search.chars().count() > 1 && search.chars().all(|c| c == first);
+    // One character typed, before it is lowercased: `İ` lowercases to two.
+    let exclude_current = repeated || search.chars().count() == 1;
     let search = if repeated {
         first.to_lowercase().collect::<String>()
     } else {
         search.to_lowercase()
     };
-    let exclude_current = search.chars().count() == 1;
 
     let start = current
         .and_then(|current| items.iter().position(|(index, _)| *index == current))
@@ -1633,6 +1634,11 @@ mod tests {
         assert_eq!(next_match("a", FRUITS, Some(0)), None);
         // A longer search keeps the current item when it still matches.
         assert_eq!(next_match("ba", FRUITS, Some(1)), None);
+
+        // A character that lowercases to two (`İ` to `i̇`) is one typed.
+        let cities = [(0, "İstanbul"), (1, "İzmir")];
+        assert_eq!(next_match("İ", cities, Some(0)), Some(1));
+        assert_eq!(next_match("İİ", cities, Some(1)), Some(0));
     }
 
     #[test]

@@ -168,6 +168,12 @@ fn handled<T>(handled: Handled, f: impl FnOnce() -> T) -> T {
     result
 }
 
+/// Whether the pointer is still where a scroll started, give or take the
+/// wobble of a hand on the mouse ([`pointer::SLOP`]).
+fn is_same_place(position: Option<Point>, start: Point) -> bool {
+    position.is_some_and(|position| position.distance(start) <= pointer::SLOP)
+}
+
 /// A smooth scroll in progress: a segment from where the content was when
 /// it started (or was retargeted) to `delta` further.
 #[derive(Debug, Clone, Copy)]
@@ -608,9 +614,10 @@ where
         let smooth = self.smooth.unwrap_or_else(smooth) && notch && animation::enabled();
 
         // A new scroll somewhere else (or not smooth) ends the one in
-        // progress.
+        // progress: not the pointer of a hand spinning the wheel, which
+        // wobbles a little.
         if let Some(scroll) = state.scroll
-            && (!smooth || cursor.position() != Some(scroll.position))
+            && (!smooth || !is_same_place(cursor.position(), scroll.position))
         {
             state.scroll = None;
 
@@ -1106,5 +1113,15 @@ mod tests {
         let sent = sent(Vector::new(0.0, -3.0), Duration::from_millis(1));
 
         assert!((sent.y + 3.0).abs() < 1e-3, "{sent:?}");
+    }
+
+    #[test]
+    fn a_wobble_of_the_pointer_keeps_the_scroll() {
+        let start = Point::new(100.0, 100.0);
+
+        assert!(is_same_place(Some(start), start));
+        assert!(is_same_place(Some(Point::new(101.0, 99.0)), start));
+        assert!(!is_same_place(Some(Point::new(100.0, 140.0)), start));
+        assert!(!is_same_place(None, start));
     }
 }

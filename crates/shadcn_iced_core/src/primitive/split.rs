@@ -263,19 +263,22 @@ where
         let (first, second, offset) = match self.axis {
             // The ratio is the share of the first pane in the space left by
             // the 1px divider, like the percentages of react-resizable-panels.
+            // Without room for the divider, the panes are empty.
             Axis::Horizontal => {
-                let first = (size.width - 1.0) * ratio;
+                let space = (size.width - 1.0).max(0.0);
+                let first = space * ratio;
                 (
                     Size::new(first, size.height),
-                    Size::new(size.width - first - 1.0, size.height),
+                    Size::new(space - first, size.height),
                     Vector::new(first + 1.0, 0.0),
                 )
             }
             Axis::Vertical => {
-                let first = (size.height - 1.0) * ratio;
+                let space = (size.height - 1.0).max(0.0);
+                let first = space * ratio;
                 (
                     Size::new(size.width, first),
-                    Size::new(size.width, size.height - first - 1.0),
+                    Size::new(size.width, space - first),
                     Vector::new(0.0, first + 1.0),
                 )
             }
@@ -751,5 +754,31 @@ mod tests {
         assert_eq!(split(-1.0, 2.0).clamp(-0.5), 0.0);
         assert_eq!(split(-1.0, 2.0).clamp(1.5), 1.0);
         assert_eq!(split(-1.0, 2.0).bounds(), (0.0, 1.0));
+    }
+
+    #[test]
+    fn panes_without_room_for_the_divider_are_empty() {
+        for (width, ratio) in [(0.0, 0.5), (0.5, 0.5), (1.0, 0.3), (0.5, 1.0)] {
+            let mut split: Split<'static, (), iced::Theme, ()> =
+                Split::new(space(), space(), |_: &iced::Theme| Style {
+                    divider: Color::BLACK,
+                    divider_active: Color::BLACK,
+                    grip: Color::BLACK,
+                    grip_border: Color::BLACK,
+                    focus_ring: None,
+                })
+                .ratio(ratio);
+            let mut tree = Tree::new(&split as &dyn Widget<(), iced::Theme, ()>);
+            let size = Size::new(width, 100.0);
+            let node = split.layout(&mut tree, &(), &layout::Limits::new(size, size));
+
+            for pane in node.children() {
+                assert!(
+                    pane.size().width >= 0.0,
+                    "{width} {ratio}: {:?}",
+                    pane.size()
+                );
+            }
+        }
     }
 }
