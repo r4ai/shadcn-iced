@@ -1029,10 +1029,17 @@ where
             shell.request_redraw();
         }
 
-        // A closing layer is only a picture of what it was.
+        // A closing layer is only a picture of what it was. A modal one
+        // still covers the page until it is gone, like the body of Radix
+        // without pointer events until the exit animation ends.
         if self.closing {
             self.state.drag = None;
             self.state.backdrop = None;
+
+            if self.modal && matches!(event, Event::Mouse(_) | Event::Touch(_)) {
+                shell.capture_event();
+            }
+
             return;
         }
 
@@ -1165,7 +1172,9 @@ where
                     shell.publish(message.clone());
                 }
             }
-            Event::Window(window::Event::RedrawRequested(_)) => {}
+            // The page keeps up with the window and the modifiers (a text
+            // input behind would take Shift for held after the layer).
+            Event::Window(_) | Event::Keyboard(keyboard::Event::ModifiersChanged(_)) => {}
             _ if self.modal => {
                 shell.capture_event();
             }
@@ -1841,5 +1850,81 @@ where
 {
     fn from(auto_focus: AutoFocus<'a, Message, Theme, Renderer>) -> Self {
         Element::new(auto_focus)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use iced::advanced::clipboard;
+    use iced::widget::Space;
+
+    type Modal = Layer<'static, (), iced::Theme, ()>;
+
+    fn modal(open: bool) -> Modal {
+        Layer::new(
+            Space::new().width(Length::Fill).height(Length::Fill),
+            Space::new().width(100.0).height(100.0),
+            open,
+        )
+    }
+
+    /// Whether the layer, opened then `open`, captures `event`.
+    fn captures(open: bool, event: Event) -> bool {
+        let size = Size::new(800.0, 600.0);
+        let viewport = Rectangle::with_size(size);
+        let mut tree = Tree::new(&modal(true) as &dyn Widget<(), iced::Theme, ()>);
+        let mut layer = modal(true);
+
+        let mut frame = |layer: &mut Modal, tree: &mut Tree, event: Option<&Event>| {
+            layer.diff(tree);
+            let node = layer.layout(tree, &(), &layout::Limits::new(Size::ZERO, size));
+            let mut overlay = layer
+                .overlay(tree, Layout::new(&node), &(), &viewport, Vector::ZERO)
+                .expect("a layer shown");
+            let overlay = overlay.as_overlay_mut();
+            let node = overlay.layout(&(), size);
+            let mut messages = Vec::new();
+            let mut shell = Shell::new(&mut messages);
+
+            if let Some(event) = event {
+                overlay.update(
+                    event,
+                    Layout::new(&node),
+                    mouse::Cursor::Available(Point::new(10.0, 10.0)),
+                    &(),
+                    &mut clipboard::Null,
+                    &mut shell,
+                );
+            }
+
+            shell.is_event_captured()
+        };
+
+        frame(&mut layer, &mut tree, None);
+
+        // Closed: it animates out.
+        let mut layer = modal(open);
+        frame(&mut layer, &mut tree, Some(&event))
+    }
+
+    #[test]
+    fn a_closing_modal_layer_still_covers_the_page() {
+        let press = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
+
+        assert!(captures(true, press.clone()));
+        assert!(captures(false, press));
+    }
+
+    #[test]
+    fn the_page_behind_a_modal_layer_keeps_up_with_the_modifiers_and_the_window() {
+        let modifiers = Event::Keyboard(keyboard::Event::ModifiersChanged(
+            keyboard::Modifiers::SHIFT,
+        ));
+        let resized = Event::Window(window::Event::Resized(Size::new(400.0, 300.0)));
+
+        assert!(!captures(true, modifiers));
+        assert!(!captures(true, resized));
     }
 }
