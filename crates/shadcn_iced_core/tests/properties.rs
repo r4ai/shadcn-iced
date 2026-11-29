@@ -1036,6 +1036,9 @@ fn plot_ticks_known_values() {
     assert_eq!(plot::ticks(-1e-3, 3e-3, 4), [-0.002, 0.0, 0.002, 0.004]);
     // The ticks left over go below a domain that ends at 0, above one
     // that starts there.
-    assert_eq!(plot::ticks(-41.0, 0.0, 5), [-60.0, -45.0, -30.0, -15.0, 0.0]);
+    assert_eq!(
+        plot::ticks(-41.0, 0.0, 5),
+        [-60.0, -45.0, -30.0, -15.0, 0.0]
+    );
     assert_eq!(plot::ticks(0.0, 41.0, 5), [0.0, 15.0, 30.0, 45.0, 60.0]);
 }

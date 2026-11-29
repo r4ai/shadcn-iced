@@ -1,7 +1,7 @@
 //! The focus of the trigger of a controlled disclosure
 //! (`shadcn_iced::collapsible`), across rebuilds of the view.
 use iced::keyboard::{self, Key, key::Named};
-use iced::{Element, Event, Size, Theme, mouse, window};
+use iced::{Element, Event, Size, mouse, window};
 use iced_test::core::clipboard;
 use iced_test::core::renderer::Headless;
 use iced_test::core::widget::operation::{self, Operation};
