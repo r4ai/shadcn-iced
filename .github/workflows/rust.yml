@@ -166,15 +166,27 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Property tests with many more cases than `test` runs, in release.
+  # Property tests with many more cases than `test` runs, in release, in
+  # parallel: the packages without `iced` (the CLI and `crates/verify`)
+  # build in seconds, so they get more cases.
   properties:
-    name: Property tests
+    name: Property tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: libraries
+            packages: -p shadcn_iced_core -p shadcn-iced
+            cases: "4096"
+          - name: cli and math
+            packages: -p cargo-shadcn-iced -p shadcn_iced_verify
+            cases: "65536"
     env:
-      PROPTEST_CASES: "4096"
+      PROPTEST_CASES: ${{ matrix.cases }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -182,11 +194,13 @@ jobs:
       - uses: ./.github/actions/setup-rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: properties
+          key: properties-${{ strategy.job-index }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: >-
-          cargo test --release --locked
-          -p shadcn_iced_core -p shadcn-iced -p cargo-shadcn-iced -p shadcn_iced_verify
+      - env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          read -ra packages <<< "$PACKAGES"
+          cargo test --release --locked "${packages[@]}"
 
   # The proofs of Kani (`crates/verify`): the arithmetic of `math.rs`, for
   # every input, in a few minutes.
@@ -220,9 +234,11 @@ jobs:
 
   # cargo-mutants (`.cargo/mutants.toml`): the tests must catch a change of
   # every function of the CLI, of the arithmetic of `math.rs` (tested through
-  # `crates/verify`, which builds without `iced`, in seconds) and of the
-  # functions of the components that compute. The mutants of the components
-  # are shared among parallel jobs (`--shard`): each one builds `iced`.
+  # `crates/verify`, which builds without `iced`, in seconds), of the ticks
+  # of the charts and the colors of the themes (`core`), and of the
+  # functions of the components that compute. The mutants of `core` and of
+  # the components are shared among parallel jobs (`--shard`): each one
+  # builds `iced`.
   mutants:
     name: Mutation tests (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -235,46 +251,76 @@ jobs:
         include:
           - name: cli
             shard: 0/1
+            cache: cli
             args: -p cargo-shadcn-iced
           - name: math
             shard: 0/1
+            cache: math
             args: -p shadcn_iced_verify
+          - name: core 1/2
+            shard: 0/2
+            cache: core
+            args: >-
+              -p shadcn_iced_core
+              -f crates/shadcn_iced_core/src/primitive/plot.rs
+              -f crates/shadcn_iced_core/src/theme/mod.rs
+            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu)$'
+          - name: core 2/2
+            shard: 1/2
+            cache: core
+            args: >-
+              -p shadcn_iced_core
+              -f crates/shadcn_iced_core/src/primitive/plot.rs
+              -f crates/shadcn_iced_core/src/theme/mod.rs
+            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu)$'
           - name: components 1/4
             shard: 0/4
+            cache: components
             args: >-
               -p shadcn-iced
               -f crates/shadcn_iced/src/components/calendar.rs
+              -f crates/shadcn_iced/src/components/code_block.rs
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
+              -f crates/shadcn_iced/src/components/table.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
           - name: components 2/4
             shard: 1/4
+            cache: components
             args: >-
               -p shadcn-iced
               -f crates/shadcn_iced/src/components/calendar.rs
+              -f crates/shadcn_iced/src/components/code_block.rs
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
+              -f crates/shadcn_iced/src/components/table.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
           - name: components 3/4
             shard: 2/4
+            cache: components
             args: >-
               -p shadcn-iced
               -f crates/shadcn_iced/src/components/calendar.rs
+              -f crates/shadcn_iced/src/components/code_block.rs
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
+              -f crates/shadcn_iced/src/components/table.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
           - name: components 4/4
             shard: 3/4
+            cache: components
             args: >-
               -p shadcn-iced
               -f crates/shadcn_iced/src/components/calendar.rs
+              -f crates/shadcn_iced/src/components/code_block.rs
               -f crates/shadcn_iced/src/components/date_picker.rs
               -f crates/shadcn_iced/src/components/slider.rs
+              -f crates/shadcn_iced/src/components/table.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio))$'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -285,7 +331,7 @@ jobs:
           tool: cargo-mutants
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: mutants-${{ matrix.shard == '0/1' && matrix.name || 'components' }}
+          key: mutants-${{ matrix.cache }}
           save-if: ${{ github.ref == 'refs/heads/main' && startsWith(matrix.shard, '0/') }}
       # cargo-mutants exits with 2 for missed mutants, 3 for timeouts (a
       # mutant that loops forever, caught by its timeout): the missed ones
