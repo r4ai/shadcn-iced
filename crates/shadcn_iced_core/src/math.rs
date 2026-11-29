@@ -233,31 +233,42 @@ pub fn thumb(
     let size = (inner * ratio).max(min);
     let range = (content - viewport).max(0.0);
     let room = (length - size - padding * 2.0).max(0.0);
-    let offset = if range > 0.0 {
-        clamp(scroll, 0.0, range) / range * room
-    } else {
-        0.0
-    };
 
     Thumb {
         size,
-        offset: padding + offset,
+        offset: padding + along(scroll, range, room),
         travel: length.round() - size.round() - padding * 2.0,
         range,
     }
 }
 
+/// How far along `room` a `scroll` out of `range` is: from 0 to `room`
+/// (0 for a `NaN` scroll or no range).
+pub fn along(scroll: f32, range: f32, room: f32) -> f32 {
+    if range > 0.0 && range < f32::INFINITY && room > 0.0 && room < f32::INFINITY {
+        clamp(clamp(scroll, 0.0, range) / range * room, 0.0, room)
+    } else {
+        0.0
+    }
+}
+
 /// The scroll, from 0 to `range`, for a thumb moved by `delta` pixels from
 /// where it shows `scroll`, `travel` pixels standing for the whole range.
-/// A thumb that cannot move (`travel` not positive) keeps the scroll.
+/// A thumb that cannot move (`travel` not positive) keeps the scroll, as
+/// does a move that is not finite.
 pub fn scroll_by(scroll: f32, delta: f32, travel: f32, range: f32) -> f32 {
-    let range = range.max(0.0);
+    // A `NaN` range is none, an infinite one the largest.
+    let range = clamp(range, 0.0, f32::MAX);
+    let scroll = clamp(scroll, 0.0, range);
 
-    if travel > 0.0 {
-        clamp(scroll + delta / travel * range, 0.0, range)
-    } else {
-        clamp(scroll, 0.0, range)
+    if !(travel > 0.0 && travel < f32::INFINITY && delta.is_finite()) || range == 0.0 {
+        return scroll;
     }
+
+    // A move of the whole travel, or more, scrolls the whole range.
+    let moved = clamp(delta / travel, -1.0, 1.0);
+
+    clamp(scroll + moved * range, 0.0, range)
 }
 
 #[cfg(test)]
@@ -599,15 +610,15 @@ mod verification {
     use super::*;
 
     /// Bounded like a scroll area: lengths of up to a million pixels.
-    fn length() -> f32 {
+    fn any_length() -> f32 {
         kani::any_where(|length: &f32| (0.0..=1e6).contains(length))
     }
 
     #[kani::proof]
     fn thumb_stays_in_its_track() {
-        let length = length();
-        let viewport = length();
-        let content = length();
+        let length = any_length();
+        let viewport = any_length();
+        let content = any_length();
         let padding = kani::any_where(|padding: &f32| (0.0..=100.0).contains(padding));
         let min = kani::any_where(|min: &f32| (0.0..=100.0).contains(min));
         let scroll: f32 = kani::any();
@@ -616,19 +627,36 @@ mod verification {
 
         assert!(thumb.size.is_finite() && thumb.size >= min);
         assert!(thumb.range >= 0.0 && thumb.range <= content);
-        assert!(thumb.offset >= padding);
+        assert!(thumb.offset >= padding && thumb.offset.is_finite());
         assert!(thumb.travel.is_finite());
+    }
 
-        // The thumb ends in the track when the track has room for it.
-        if thumb.size + padding * 2.0 <= length {
-            assert!(thumb.offset + thumb.size <= length + length * 1e-6);
-            assert!(thumb.size <= length);
+    /// With [`along`], the thumb ends in its track when it has room.
+    #[kani::proof]
+    fn along_stays_in_its_room() {
+        let scroll: f32 = kani::any();
+        let range: f32 = kani::any();
+        let room: f32 = kani::any();
+
+        let out = along(scroll, range, room);
+
+        assert!(out >= 0.0);
+        if room >= 0.0 {
+            assert!(out <= room);
+        }
+        if range > 0.0 && range < f32::INFINITY && room > 0.0 && room < f32::INFINITY {
+            if scroll >= range {
+                assert!(out == room);
+            }
+            if !(scroll > 0.0) {
+                assert!(out == 0.0);
+            }
         }
     }
 
     #[kani::proof]
     fn scroll_by_stays_in_its_range() {
-        let range = length();
+        let range = any_length();
         let scroll: f32 = kani::any();
         let delta: f32 = kani::any();
         let travel: f32 = kani::any();
