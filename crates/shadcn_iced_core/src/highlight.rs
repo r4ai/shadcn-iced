@@ -228,7 +228,10 @@ impl Language {
 enum State {
     #[default]
     Code,
-    BlockComment,
+    /// A block comment, with its depth (Rust comments nest).
+    BlockComment(u32),
+    /// A Rust raw string, with the number of `#` that close it.
+    RawString(u32),
     String {
         quote: char,
         triple: bool,
@@ -390,9 +393,15 @@ impl<'a> Lexer<'a> {
     fn run(&mut self, state: State) -> State {
         match state {
             State::Code => {}
-            State::BlockComment => {
-                if !self.block_comment(0) {
-                    return State::BlockComment;
+            State::BlockComment(depth) => {
+                let depth = self.block_comment(0, depth);
+                if depth > 0 {
+                    return State::BlockComment(depth);
+                }
+            }
+            State::RawString(hashes) => {
+                if !self.raw_string_body(0, hashes) {
+                    return state;
                 }
             }
             State::String { quote, triple } => {
@@ -424,9 +433,19 @@ impl<'a> Lexer<'a> {
 
             if self.language.block_comments() && self.rest().starts_with("/*") {
                 self.position += 2;
-                if !self.block_comment(start) {
-                    return State::BlockComment;
+                let depth = self.block_comment(start, 1);
+                if depth > 0 {
+                    return State::BlockComment(depth);
                 }
+                continue;
+            }
+
+            if let Some((prefix, hashes)) = self.raw_string_start() {
+                self.position += prefix + hashes as usize + 1;
+                if !self.raw_string_body(start, hashes) {
+                    return State::RawString(hashes);
+                }
+                self.command = false;
                 continue;
             }
 
@@ -484,18 +503,88 @@ impl<'a> Lexer<'a> {
         )
     }
 
-    /// Consumes a block comment up to its end, returning whether it ends on
-    /// this line.
-    fn block_comment(&mut self, start: usize) -> bool {
-        match self.rest().find("*/") {
+    /// Consumes a block comment, which is `depth` levels deep, returning the
+    /// depth at the end of the line (`0` if it closed). Only Rust comments
+    /// nest.
+    fn block_comment(&mut self, start: usize, mut depth: u32) -> u32 {
+        let nests = self.language == Language::Rust;
+
+        while depth > 0 {
+            let rest = self.rest();
+            let close = rest.find("*/");
+            let open = if nests { rest.find("/*") } else { None };
+
+            match (open, close) {
+                (Some(open), Some(close)) if open < close => {
+                    depth += 1;
+                    self.position += open + 2;
+                }
+                (_, Some(close)) => {
+                    depth -= 1;
+                    self.position += close + 2;
+                }
+                (Some(open), None) => {
+                    depth += 1;
+                    self.position += open + 2;
+                }
+                (None, None) => {
+                    self.position = self.line.len();
+                    break;
+                }
+            }
+        }
+
+        self.push(start, Token::Comment);
+        depth
+    }
+
+    /// If a Rust raw string (`r"`, `r#"`, `br"`, `cr##"`...) starts here,
+    /// the length of its prefix and its number of `#`.
+    fn raw_string_start(&self) -> Option<(usize, u32)> {
+        if self.language != Language::Rust {
+            return None;
+        }
+
+        if self.line[..self.position]
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        {
+            return None;
+        }
+
+        let rest = self.rest();
+        let prefix = if rest.starts_with("br") || rest.starts_with("cr") {
+            2
+        } else if rest.starts_with('r') {
+            1
+        } else {
+            return None;
+        };
+
+        let after = &rest[prefix..];
+        let hashes = after.bytes().take_while(|b| *b == b'#').count();
+
+        after[hashes..]
+            .starts_with('"')
+            .then_some((prefix, hashes as u32))
+    }
+
+    /// Consumes a raw string up to its closing `"` and `hashes` `#`,
+    /// returning whether it closes on this line.
+    fn raw_string_body(&mut self, start: usize, hashes: u32) -> bool {
+        let rest = self.rest();
+        let closing = format!("\"{}", "#".repeat(hashes as usize));
+
+        match rest.find(&closing) {
             Some(end) => {
-                self.position += end + 2;
-                self.push(start, Token::Comment);
+                self.position += end + closing.len();
+                self.push(start, Token::String);
                 true
             }
             None => {
                 self.position = self.line.len();
-                self.push(start, Token::Comment);
+                self.push(start, Token::String);
                 false
             }
         }
@@ -595,7 +684,10 @@ impl<'a> Lexer<'a> {
                 Token::Constant
             } else if language.types().contains(&word) {
                 Token::Type
-            } else if language == Language::Rust && self.rest().starts_with('!') {
+            } else if language == Language::Rust
+                && self.rest().starts_with('!')
+                && !self.rest().starts_with("!=")
+            {
                 // A macro.
                 self.position += 1;
                 Token::Function
@@ -627,13 +719,30 @@ impl<'a> Lexer<'a> {
             .trim_end_matches(|c: char| c.is_alphanumeric() || c == '_' || c == '$')
             .trim_end();
 
-        before.is_empty() || before.ends_with('{') || before.ends_with(',')
+        if before.ends_with(',') {
+            // Parameters of a function are not properties.
+            let mut open = Vec::new();
+
+            for c in before.chars() {
+                match c {
+                    '(' | '{' | '[' => open.push(c),
+                    ')' | '}' | ']' => {
+                        let _ = open.pop();
+                    }
+                    _ => {}
+                }
+            }
+
+            return open.last() != Some(&'(');
+        }
+
+        before.is_empty() || before.ends_with('{')
     }
 
     fn toml(&mut self, c: char, start: usize) {
         let first = self.line[..start].trim().is_empty();
 
-        if c == '[' && first {
+        if c == '[' && first && self.is_table_header() {
             // A table header, `[package]` or `[[bin]]`.
             self.position = self
                 .rest()
@@ -672,6 +781,29 @@ impl<'a> Lexer<'a> {
         }
 
         self.position += c.len_utf8();
+    }
+
+    /// Whether the rest of the line is a table header (`[a."b"]`) rather
+    /// than an array in a multi-line array: it has no `,` outside quotes.
+    fn is_table_header(&self) -> bool {
+        let mut quote = None;
+        let mut chars = self.rest().chars();
+
+        while let Some(c) = chars.next() {
+            match (quote, c) {
+                (Some('"'), '\\') => {
+                    let _ = chars.next();
+                }
+                (Some(q), c) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'') => quote = Some(c),
+                (None, ',') => return false,
+                (None, '#') => break,
+                _ => {}
+            }
+        }
+
+        true
     }
 
     /// Whether an `=` comes before `position` on the line (outside of
@@ -730,13 +862,22 @@ impl<'a> Lexer<'a> {
             return;
         }
 
-        if matches!(c, ')' | '<' | '>' | '\\' | '{' | '}') {
+        if matches!(c, ')' | '<' | '>' | '{' | '}') {
             self.position += c.len_utf8();
             return;
         }
 
         // A word: everything up to a space or an operator.
         while let Some(c) = self.peek() {
+            if c == '\\' {
+                // A backslash escapes the next character.
+                self.position += 1;
+                if let Some(next) = self.peek() {
+                    self.position += next.len_utf8();
+                }
+                continue;
+            }
+
             if c.is_whitespace()
                 || matches!(
                     c,
@@ -843,6 +984,96 @@ mod tests {
                 ("// print", Comment)
             ])
         );
+    }
+
+    #[test]
+    fn rust_raw_strings() {
+        use Token::*;
+
+        let lines = tokens(Language::Rust, "let p = r\"C:\\\";\nlet q = 1;");
+        assert_eq!(lines[0], of(&[("let", Keyword), ("r\"C:\\\"", String)]));
+        assert_eq!(lines[1], of(&[("let", Keyword), ("1", Number)]));
+
+        let lines = tokens(Language::Rust, "r#\"a\\\"# x\nr#\" \" \"# y\nbr\"z\" 2");
+        assert_eq!(lines[0], of(&[("r#\"a\\\"#", String)]));
+        assert_eq!(lines[1], of(&[("r#\" \" \"#", String)]));
+        assert_eq!(lines[2], of(&[("br\"z\"", String), ("2", Number)]));
+
+        let lines = tokens(Language::Rust, "r##\"a\n\"# b\"## 1\n2");
+        assert_eq!(lines[0], of(&[("r##\"a", String)]));
+        assert_eq!(lines[1], of(&[("\"# b\"##", String), ("1", Number)]));
+        assert_eq!(lines[2], of(&[("2", Number)]));
+
+        // Not a raw string.
+        let lines = tokens(Language::Rust, "bar\"x\" r");
+        assert_eq!(lines[0], of(&[("\"x\"", String)]));
+    }
+
+    #[test]
+    fn rust_nested_comments() {
+        use Token::*;
+
+        let lines = tokens(Language::Rust, "/* a /* b */ c */ 1\n/* /*\n*/ 2\n*/ 3");
+        assert_eq!(
+            lines[0],
+            of(&[("/* a /* b */ c */", Comment), ("1", Number)])
+        );
+        assert_eq!(lines[1], of(&[("/* /*", Comment)]));
+        assert_eq!(lines[2], of(&[("*/ 2", Comment)]));
+        assert_eq!(lines[3], of(&[("*/", Comment), ("3", Number)]));
+    }
+
+    #[test]
+    fn rust_not_equal_is_not_a_macro() {
+        use Token::*;
+
+        let lines = tokens(Language::Rust, "x!= y; vec![1]");
+        assert_eq!(lines[0], of(&[("vec!", Function), ("1", Number)]));
+    }
+
+    #[test]
+    fn shell_backslash_escapes_quotes() {
+        use Token::*;
+
+        let lines = tokens(Language::Shell, "echo \\'hi\necho 2");
+        assert_eq!(lines[0], of(&[("echo", Function)]));
+        assert_eq!(lines[1], of(&[("echo", Function)]));
+    }
+
+    #[test]
+    fn javascript_parameters_are_not_properties() {
+        use Token::*;
+
+        let lines = tokens(Language::JavaScript, "function f(a, b: number) {}");
+        assert_eq!(
+            lines[0],
+            of(&[("function", Keyword), ("f", Function), ("number", Type)])
+        );
+        let lines = tokens(Language::JavaScript, "f({ a: 1, b: 2 })");
+        assert_eq!(
+            lines[0],
+            of(&[
+                ("f", Function),
+                ("a", Property),
+                ("1", Number),
+                ("b", Property),
+                ("2", Number)
+            ])
+        );
+    }
+
+    #[test]
+    fn toml_array_lines_are_not_tables() {
+        use Token::*;
+
+        let lines = tokens(
+            Language::Toml,
+            "a = [\n    [\"a\", \"b\"],\n    [1, 2],\n]\n  [[bin]]\n[a.\"b c\"]",
+        );
+        assert_eq!(lines[1], of(&[("\"a\"", String), ("\"b\"", String)]));
+        assert_eq!(lines[2], of(&[("1", Number), ("2", Number)]));
+        assert_eq!(lines[4], of(&[("[[bin]]", Type)]));
+        assert_eq!(lines[5], of(&[("[a.\"b c\"]", Type)]));
     }
 
     #[test]

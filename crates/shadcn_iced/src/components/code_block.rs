@@ -107,14 +107,29 @@ pub struct CodeBlock<'a, Message> {
     language: Option<Language>,
 }
 
+/// Splits `code` into lines, treating `\r\n` like `\n` and ignoring the
+/// trailing line breaks.
+fn split_lines(code: &str) -> Vec<String> {
+    code.trim_end_matches(['\r', '\n'])
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned())
+        .collect()
+}
+
+/// The number of digits of the largest line number.
+fn gutter_digits(start_line: usize, count: usize) -> usize {
+    start_line
+        .saturating_add(count.saturating_sub(1))
+        .to_string()
+        .len()
+}
+
 /// Creates a [`CodeBlock`] showing `code` (`CodeBlockContent`).
 pub fn code_block<'a, Message: Clone + 'a>(code: impl AsRef<str>) -> CodeBlock<'a, Message> {
     CodeBlock {
-        lines: code
-            .as_ref()
-            .trim_end_matches('\n')
-            .split('\n')
-            .map(|line| (line.to_owned(), Line::Default))
+        lines: split_lines(code.as_ref())
+            .into_iter()
+            .map(|line| (line, Line::Default))
             .collect(),
         title: None,
         title_icon: None,
@@ -429,7 +444,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
         let has_header = block.title.is_some() || (!block.actions.is_empty() && !block.floating);
         let has_footer = block.footer.is_some();
         let numbers = block.line_numbers;
-        let digits = (block.start_line + block.lines.len()).to_string().len();
+        let digits = gutter_digits(block.start_line, block.lines.len());
 
         let number = move |index: usize| {
             // `before:min-w-6 before:text-end before:text-muted-foreground`
@@ -718,6 +733,45 @@ pub fn style(theme: &Theme, variant: Variant) -> container::Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crlf_is_like_lf() {
+        assert_eq!(split_lines("a\r\n\r\n"), split_lines("a\n\n"));
+        assert_eq!(split_lines("a\r\nb\r\n"), ["a", "b"]);
+        assert_eq!(split_lines(""), [""]);
+    }
+
+    #[test]
+    fn gutter_fits_the_largest_label() {
+        assert_eq!(gutter_digits(1, 999), 3);
+        assert_eq!(gutter_digits(1, 1000), 4);
+        assert_eq!(gutter_digits(1, 0), 1);
+        assert_eq!(gutter_digits(0, 0), 1);
+        assert_eq!(gutter_digits(10, 1), 2);
+    }
+
+    #[test]
+    fn crlf_line_count_matches_lf() {
+        for lines in [vec![], vec!["a"], vec!["a", "", "b"], vec!["", ""]] {
+            for end in 0..3 {
+                let lf = lines.join("\n") + &"\n".repeat(end);
+                let crlf = lines.join("\r\n") + &"\r\n".repeat(end);
+
+                assert_eq!(split_lines(&lf), split_lines(&crlf));
+                assert!(split_lines(&crlf).iter().all(|line| !line.contains('\r')));
+            }
+        }
+    }
+
+    #[test]
+    fn gutter_is_as_wide_as_the_largest_label() {
+        for start in [0, 1, 9, 10, 98, 99, 100, 999] {
+            for count in 1..1200 {
+                let last = (start + count - 1).to_string();
+                assert_eq!(gutter_digits(start, count), last.len());
+            }
+        }
+    }
 
     #[test]
     fn reads_diffs() {

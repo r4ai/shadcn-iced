@@ -93,6 +93,55 @@ proptest! {
         prop_assert_eq!(batch, incremental);
     }
 
+    #[test]
+    fn highlight_prefix_is_stable(
+        lang in arb_language(),
+        code in "([a-zA-Z0-9_ '\"`/#*$!=\\r{}\\[\\]():,.\n]{0,80})",
+        cut in 0usize..8,
+    ) {
+        let full = highlight(lang, &code);
+        let lines: Vec<&str> = code.split('\n').collect();
+        let k = cut.min(lines.len());
+        let prefix = lines[..k].join("\n");
+        if k > 0 {
+            let part = highlight(lang, &prefix);
+            prop_assert_eq!(&part[..], &full[..k]);
+        }
+    }
+
+    #[test]
+    fn highlight_rust_raw_strings_close_correctly(
+        hashes in 0usize..4,
+        body in "[a-z \\\\\"]{0,20}",
+    ) {
+        let h = "#".repeat(hashes);
+        let closing = format!("\"{h}");
+        prop_assume!(!body.contains(&closing));
+        // The body must not end with a quote that would merge into the closing.
+        let code = format!("r{h}\"{body}\"{h} 1\n2");
+        let first = code.split('\n').next().unwrap();
+        let lines = highlight(Language::Rust, &code);
+
+        let string_end = first.len() - 2;
+        prop_assert_eq!(&lines[0][0], &(0..string_end, Token::String));
+        prop_assert_eq!(&lines[1], &vec![(0..1, Token::Number)]);
+    }
+
+    #[test]
+    fn highlight_rust_nested_comments_balance(depth in 1usize..5, split in any::<bool>()) {
+        let open = "/* ".repeat(depth);
+        let close = "*/ ".repeat(depth);
+        let code = if split {
+            format!("{open}\n{close}1")
+        } else {
+            format!("{open}{close}1")
+        };
+        let lines = highlight(Language::Rust, &code);
+        let last = lines.last().unwrap();
+        prop_assert_eq!(last.last().unwrap().1, Token::Number);
+        prop_assert_eq!(last[0].1, Token::Comment);
+    }
+
     // -------------------------------------------------------------------------
     // theme
     // -------------------------------------------------------------------------
