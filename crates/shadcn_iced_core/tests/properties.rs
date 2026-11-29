@@ -116,7 +116,8 @@ proptest! {
     ) {
         let h = "#".repeat(hashes);
         let closing = format!("\"{h}");
-        prop_assume!(!body.contains(&closing));
+        // A body that would close the string has no quotes.
+        let body = if body.contains(&closing) { body.replace('"', "'") } else { body };
         // The body must not end with a quote that would merge into the closing.
         let code = format!("r{h}\"{body}\"{h} 1\n2");
         let first = code.split('\n').next().unwrap();

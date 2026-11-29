@@ -243,13 +243,18 @@ pub fn thumb(
 }
 
 /// How far along `room` a `scroll` out of `range` is: from 0 to `room`
-/// (0 for a `NaN` scroll or no range).
+/// (0 for a `NaN` scroll or no range). An infinite (or `NaN`) range or
+/// room is the largest (or none).
 pub fn along(scroll: f32, range: f32, room: f32) -> f32 {
-    if range > 0.0 && range < f32::INFINITY && room > 0.0 && room < f32::INFINITY {
-        clamp(clamp(scroll, 0.0, range) / range * room, 0.0, room)
-    } else {
-        0.0
+    let range = clamp(range, 0.0, f32::MAX);
+    let room = clamp(room, 0.0, f32::MAX);
+
+    if range == 0.0 {
+        return 0.0;
     }
+
+    // From 0 to 1, rounded down at most: never past the room.
+    clamp(scroll, 0.0, range) / range * room
 }
 
 /// The scroll, from 0 to `range`, for a thumb moved by `delta` pixels from
@@ -257,11 +262,12 @@ pub fn along(scroll: f32, range: f32, room: f32) -> f32 {
 /// A thumb that cannot move (`travel` not positive) keeps the scroll, as
 /// does a move that is not finite.
 pub fn scroll_by(scroll: f32, delta: f32, travel: f32, range: f32) -> f32 {
-    // A `NaN` range is none, an infinite one the largest.
+    // A `NaN` range or travel is none, an infinite one the largest.
     let range = clamp(range, 0.0, f32::MAX);
+    let travel = clamp(travel, 0.0, f32::MAX);
     let scroll = clamp(scroll, 0.0, range);
 
-    if !(travel > 0.0 && travel < f32::INFINITY && delta.is_finite()) || range == 0.0 {
+    if !(travel > 0.0) || !delta.is_finite() {
         return scroll;
     }
 
@@ -313,6 +319,8 @@ mod tests {
         assert_eq!((fits.size, fits.range, fits.offset), (196.0, 0.0, 2.0));
         let empty = super::thumb(200.0, 100.0, 0.0, 10.0, 2.0, 16.0);
         assert_eq!((empty.size, empty.range), (196.0, 0.0));
+        let nothing = super::thumb(200.0, 0.0, 0.0, 10.0, 2.0, 16.0);
+        assert_eq!((nothing.size, nothing.range), (196.0, 0.0));
         assert_eq!(super::thumb(1.0, 100.0, 400.0, 0.0, 2.0, 0.0).size, 0.0);
     }
 
@@ -327,6 +335,24 @@ mod tests {
         assert_eq!(scroll_by(100.0, 10.0, -2.0, 300.0), 100.0);
         assert_eq!(scroll_by(500.0, 10.0, f32::NAN, 300.0), 300.0);
         assert_eq!(scroll_by(100.0, 10.0, 50.0, -1.0), 0.0);
+        assert_eq!(scroll_by(100.0, 0.0, 0.0, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, f32::INFINITY, 50.0, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, 1e30, f32::INFINITY, 300.0), 100.0);
+        assert_eq!(scroll_by(100.0, 10.0, 50.0, f32::NAN), 0.0);
+    }
+
+    #[test]
+    fn along_known_values() {
+        assert_eq!(along(5.0, 10.0, 100.0), 50.0);
+        assert_eq!(along(-5.0, 10.0, 100.0), 0.0);
+        assert_eq!(along(50.0, 10.0, 100.0), 100.0);
+        assert_eq!(along(f32::NAN, 10.0, 100.0), 0.0);
+        assert_eq!(along(5.0, 0.0, 100.0), 0.0);
+        assert_eq!(along(5.0, -10.0, 100.0), 0.0);
+        assert_eq!(along(5.0, f32::NAN, 100.0), 0.0);
+        assert_eq!(along(5.0, 10.0, -100.0), 0.0);
+        assert_eq!(along(5.0, 10.0, f32::INFINITY), f32::MAX / 2.0);
+        assert_eq!(along(f32::INFINITY, f32::INFINITY, 100.0), 100.0);
     }
 
     #[test]
