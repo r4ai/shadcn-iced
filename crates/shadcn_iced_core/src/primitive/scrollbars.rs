@@ -154,8 +154,14 @@ struct Drag {
     /// The pointer that pressed the scrollbar.
     pointer: Pointer,
     axis: Axis,
+    /// Where the pointer pressed, along the axis, in the coordinates of the
+    /// cursor (translated by the scrollables around).
     start: f32,
     scroll: f32,
+    /// How far the positions of `CursorMoved` (in the window) are from the
+    /// cursor, once known: the cursor is unavailable out of a scrollable
+    /// around, where the positions still move the thumb.
+    shift: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -430,12 +436,18 @@ where
         // scrollables around, unlike the positions of touch events.
         let moved = state.drag.and_then(|drag| match (drag.pointer, event) {
             (Pointer::Mouse, Event::Mouse(mouse::Event::CursorMoved { position })) => {
-                Some((drag, *position))
+                let raw = drag.axis.of(*position);
+                let shift = cursor
+                    .position()
+                    .map(|cursor| raw - drag.axis.of(cursor))
+                    .or(drag.shift);
+
+                Some((Drag { shift, ..drag }, raw - shift.unwrap_or(0.0)))
             }
             (Pointer::Finger(finger), Event::Touch(touch::Event::FingerMoved { id, .. }))
                 if *id == finger =>
             {
-                Some((drag, cursor.position()?))
+                Some((drag, drag.axis.of(cursor.position()?)))
             }
             _ => None,
         });
@@ -461,9 +473,11 @@ where
             _ => None,
         };
 
-        if let Some((drag, position)) = moved {
+        if let Some((drag, at)) = moved {
+            tree.state.downcast_mut::<State>().drag = Some(drag);
+
             if let Some(bar) = bar(drag.axis) {
-                let scroll = bar.scroll(drag.scroll, drag.axis.of(position) - drag.start);
+                let scroll = bar.scroll(drag.scroll, at - drag.start);
 
                 if scroll != bar.scroll {
                     self.scroll_to(tree, content, renderer, drag.axis.offset(scroll));
@@ -516,7 +530,8 @@ where
                     Axis::Vertical => (bar.track.y, bar.thumb.height),
                     Axis::Horizontal => (bar.track.x, bar.thumb.width),
                 };
-                let click = at - start - length / 2.0 - self.padding * 2.0;
+                // The thumb is `padding` from the start of its track.
+                let click = at - start - length / 2.0 - self.padding;
                 let scroll = bar.scroll(0.0, click);
 
                 self.scroll_to(tree, content, renderer, axis.offset(scroll));
@@ -529,6 +544,7 @@ where
                 axis,
                 start: at,
                 scroll,
+                shift: None,
             });
 
             shell.capture_event();
@@ -654,5 +670,121 @@ where
 {
     fn from(scrollbars: Scrollbars<'a, Message, Theme, Renderer>) -> Self {
         Element::new(scrollbars)
+    }
+}
+
+// The null renderer of iced (`()`) is only built with debug assertions.
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+
+    use iced::advanced::clipboard;
+    use iced::widget::scrollable::{Direction, Scrollbar};
+    use iced::widget::{Space, scrollable};
+
+    type Bars = Scrollbars<'static, (), iced::Theme, ()>;
+
+    /// Scrollbars of 200px (`p-px`) over a content of 1000px.
+    fn bars() -> (Bars, Tree, layout::Node) {
+        let list = scrollable(Space::new().height(1000.0))
+            .height(200.0)
+            .direction(Direction::Vertical(Scrollbar::hidden()));
+        let mut bars: Bars = scrollbars(list).vertical(true).padding(1.0);
+        let mut tree = Tree::new(&bars as &dyn Widget<(), iced::Theme, ()>);
+        let limits = layout::Limits::new(Size::ZERO, Size::new(100.0, 200.0));
+        let node = bars.layout(&mut tree, &(), &limits);
+
+        (bars, tree, node)
+    }
+
+    fn send(
+        bars: &mut Bars,
+        tree: &mut Tree,
+        node: &layout::Node,
+        event: Event,
+        cursor: mouse::Cursor,
+    ) {
+        let mut messages = Vec::new();
+        let mut shell = Shell::new(&mut messages);
+        let viewport = Rectangle::with_size(Size::new(100.0, 200.0));
+
+        bars.update(
+            tree,
+            &event,
+            Layout::new(node),
+            cursor,
+            &(),
+            &mut clipboard::Null,
+            &mut shell,
+            &viewport,
+        );
+    }
+
+    /// The vertical bar, laid out again.
+    fn bar(bars: &mut Bars, tree: &mut Tree) -> Bar {
+        let limits = layout::Limits::new(Size::ZERO, Size::new(100.0, 200.0));
+        let node = bars.layout(tree, &(), &limits);
+        let metrics = tree.state.downcast_ref::<State>().metrics.unwrap();
+
+        bars.bars(node.bounds(), metrics)[0].expect("a vertical bar")
+    }
+
+    fn press() -> Event {
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+    }
+
+    fn moved(x: f32, y: f32) -> Event {
+        Event::Mouse(mouse::Event::CursorMoved {
+            position: Point::new(x, y),
+        })
+    }
+
+    #[test]
+    fn a_press_on_the_track_centers_the_thumb_under_the_pointer() {
+        let (mut bars, mut tree, node) = bars();
+        let x = bar(&mut bars, &mut tree).track.center_x();
+
+        let cursor = mouse::Cursor::Available(Point::new(x, 120.0));
+        send(&mut bars, &mut tree, &node, press(), cursor);
+
+        let thumb = bar(&mut bars, &mut tree).thumb;
+        assert!(
+            (thumb.center_y() - 120.0).abs() < 0.5,
+            "the center of the thumb is at {}",
+            thumb.center_y()
+        );
+    }
+
+    #[test]
+    fn a_drag_in_a_scrolled_scrollable_moves_by_the_pointer() {
+        let (mut bars, mut tree, node) = bars();
+        let x = bar(&mut bars, &mut tree).track.center_x();
+
+        // On the thumb, with the cursor translated by 300px (a scrollable
+        // around, scrolled), unlike the positions of the moves.
+        let cursor = |y: f32| mouse::Cursor::Available(Point::new(x, y));
+        send(&mut bars, &mut tree, &node, press(), cursor(10.0));
+        let before = bar(&mut bars, &mut tree);
+        assert_eq!(before.scroll, 0.0);
+
+        send(&mut bars, &mut tree, &node, moved(x, 320.0), cursor(20.0));
+        let after = bar(&mut bars, &mut tree);
+        let expected = math::scroll_by(0.0, 10.0, before.travel, before.range);
+        assert!(
+            (after.scroll - expected).abs() <= 1.0,
+            "{} {expected}",
+            after.scroll
+        );
+
+        // Out of the scrollable around, where the cursor is unavailable.
+        let away = mouse::Cursor::Levitating(Point::new(x, 30.0));
+        send(&mut bars, &mut tree, &node, moved(x, 330.0), away);
+        let away = bar(&mut bars, &mut tree);
+        let expected = math::scroll_by(0.0, 20.0, before.travel, before.range);
+        assert!(
+            (away.scroll - expected).abs() <= 1.0,
+            "{} {expected}",
+            away.scroll
+        );
     }
 }

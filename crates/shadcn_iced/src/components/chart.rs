@@ -785,6 +785,35 @@ impl Chart {
     }
 }
 
+/// The runs of consecutive points that are not missing (`NaN`), drawn
+/// as separate curves.
+fn runs(points: &[Point]) -> Vec<std::ops::Range<usize>> {
+    let mut runs = Vec::new();
+    let mut start = None;
+
+    for (i, point) in points.iter().enumerate() {
+        match (is_finite(*point), start) {
+            (true, None) => start = Some(i),
+            (false, Some(from)) => {
+                runs.push(from..i);
+                start = None;
+            }
+            _ => {}
+        }
+    }
+
+    if let Some(from) = start {
+        runs.push(from..points.len());
+    }
+
+    runs
+}
+
+/// Whether a point is somewhere (not at a missing value).
+fn is_finite(point: Point) -> bool {
+    point.x.is_finite() && point.y.is_finite()
+}
+
 /// Formats a value like `toLocaleString()` does in English.
 fn round_millis(value: f32) -> f64 {
     let rounded = (f64::from(value) * 1000.0).round() / 1000.0;
@@ -1658,31 +1687,40 @@ impl Chart {
                 |i: usize, value: f32| Point::new(categories.position(i), scale.position(value));
 
             let points: Vec<Point> = (0..count).map(|i| position(i, ranges[i][1])).collect();
+            // A missing value (`NaN`) is a gap in the line, like
+            // `connectNulls={false}`: each run of the other values is a
+            // curve of its own (one `NaN` would make every control point of
+            // a natural spline `NaN`).
+            let runs = runs(&points);
 
             if self.kind == Kind::Area {
-                let lower: Vec<Point> = (0..count)
-                    .rev()
-                    .map(|i| position(i, ranges[i][0]))
-                    .collect();
-
-                // `fillOpacity={0.4}`, down to the series below.
                 let fill = Path::new(|builder| {
-                    plot::curve(builder, &points, self.curve, true);
-                    plot::curve(builder, &lower, self.curve, false);
-                    builder.close();
+                    for run in &runs {
+                        let lower: Vec<Point> = run
+                            .clone()
+                            .rev()
+                            .map(|i| position(i, ranges[i][0]))
+                            .collect();
+
+                        // `fillOpacity={0.4}`, down to the series below.
+                        plot::curve(builder, &points[run.clone()], self.curve, true);
+                        plot::curve(builder, &lower, self.curve, false);
+                        builder.close();
+                    }
                 });
                 let opacity = self.opacity_of(index);
 
                 if self.gradient {
                     // `<linearGradient x1="0" y1="0" x2="0" y2="1">` over
                     // the bounds of the area, from 80% at 5% to 10% at 95%.
-                    let (top, bottom) = points
+                    let (top, bottom) = runs
                         .iter()
-                        .chain(&lower)
+                        .flat_map(|run| run.clone())
+                        .flat_map(|i| [points[i], position(i, ranges[i][0])])
                         .fold((f32::MAX, f32::MIN), |(top, bottom), point| {
                             (top.min(point.y), bottom.max(point.y))
                         });
-                    let x = points.first().map_or(0.0, |point| point.x);
+                    let x = runs.first().map_or(0.0, |run| points[run.start].x);
                     let gradient = gradient::Linear::new(Point::new(x, top), Point::new(x, bottom))
                         .add_stop(0.05, alpha(color, 0.8 * opacity))
                         .add_stop(0.95, alpha(color, 0.1 * opacity));
@@ -1702,12 +1740,20 @@ impl Chart {
             // `type="natural"`, `strokeWidth={2}` for lines.
             if stroke > 0.0 {
                 frame.stroke(
-                    &Path::new(|builder| plot::curve(builder, &points, self.curve, true)),
+                    &Path::new(|builder| {
+                        for run in &runs {
+                            plot::curve(builder, &points[run.clone()], self.curve, true);
+                        }
+                    }),
                     Stroke::default().with_color(color).with_width(stroke),
                 );
             }
 
             for (i, point) in points.iter().enumerate() {
+                if !is_finite(*point) {
+                    continue;
+                }
+
                 let cell = self.color(t, index, Some(i));
 
                 // `dot`: a circle of radius 3 stroked with the line.
@@ -1734,7 +1780,7 @@ impl Chart {
                 }
             }
 
-            if let Some(hovered) = hovered {
+            if let Some(hovered) = hovered.filter(|&hovered| is_finite(points[hovered])) {
                 active.push((points[hovered], self.color(t, index, Some(hovered))));
             }
         }
@@ -2420,14 +2466,25 @@ impl Chart {
 
             lines.push(RowLine {
                 start,
-                end: value_text(self.format(*value)),
+                // A missing value (`NaN`) shows none, like
+                // `{item.value && ..}` of `ChartTooltipContent`.
+                end: if value.is_finite() {
+                    value_text(self.format(*value))
+                } else {
+                    Column::new().into()
+                },
                 rule: false,
                 align_end: nested,
             });
         }
 
         if self.tooltip_total {
-            let total: f32 = rows.iter().map(|(_, value, ..)| value).sum();
+            // Of the values that are not missing.
+            let total: f32 = rows
+                .iter()
+                .map(|(_, value, ..)| *value)
+                .filter(|value| value.is_finite())
+                .sum();
 
             // `mt-1.5 border-t pt-1.5 font-medium`
             lines.push(RowLine {
@@ -2927,7 +2984,12 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
                 use keyboard::key::Named;
 
                 let last = targets - 1;
-                let current = state.hovered.unwrap_or(0).min(last);
+                // From the category the tooltip shows.
+                let current = state
+                    .hovered
+                    .or(self.chart.default_index)
+                    .unwrap_or(0)
+                    .min(last);
 
                 let target = match key {
                     Named::ArrowLeft => current.saturating_sub(1),
@@ -3248,7 +3310,49 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_tick, format_value};
+    use super::{format_tick, format_value, runs};
+
+    use iced::Point;
+    use proptest::prelude::*;
+
+    #[test]
+    fn missing_values_are_gaps() {
+        let at = |y: f32| Point::new(0.0, y);
+        let points = [at(1.0), at(f32::NAN), at(2.0), at(3.0), at(f32::INFINITY)];
+
+        assert_eq!(runs(&points), [0..1, 2..4]);
+        assert_eq!(runs(&[]), []);
+        assert_eq!(runs(&[at(f32::NAN)]), []);
+        assert_eq!(
+            runs(&[at(1.0), at(2.0)]),
+            std::iter::once(0..2).collect::<Vec<_>>()
+        );
+    }
+
+    proptest! {
+        // The runs are the points that are somewhere, in order, each run
+        // as long as it can be.
+        #[test]
+        fn runs_cover_the_points_that_are_somewhere(
+            missing in prop::collection::vec(any::<bool>(), 0..40),
+        ) {
+            let points: Vec<Point> = missing
+                .iter()
+                .map(|&missing| Point::new(1.0, if missing { f32::NAN } else { 2.0 }))
+                .collect();
+            let runs = runs(&points);
+
+            let covered: Vec<usize> = runs.iter().flat_map(|run| run.clone()).collect();
+            let present: Vec<usize> = (0..points.len()).filter(|&i| !missing[i]).collect();
+            prop_assert_eq!(covered, present);
+
+            for run in &runs {
+                prop_assert!(!run.is_empty());
+                prop_assert!(run.start == 0 || missing[run.start - 1]);
+                prop_assert!(run.end == points.len() || missing[run.end]);
+            }
+        }
+    }
 
     #[test]
     fn values_are_grouped() {

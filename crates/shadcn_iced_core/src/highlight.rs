@@ -262,10 +262,14 @@ impl Highlighter {
     /// Splits the next line into contiguous ranges of bytes with their
     /// [`Token`]. The ranges cover the whole line.
     pub fn line(&mut self, line: &str) -> Vec<(Range<usize>, Token)> {
-        if self.language == Language::Shell && self.state == State::Code {
+        if self.language == Language::Shell {
             if line.trim_start().starts_with("$ ") {
+                // A prompt ends whatever the previous lines left open.
                 self.session = true;
+                self.state = State::Code;
             } else if self.session {
+                // Output: no code, and no string spans it.
+                self.state = State::Code;
                 let mut spans = Vec::new();
                 fill(&mut spans, line.len());
                 return spans;
@@ -481,10 +485,9 @@ impl<'a> Lexer<'a> {
     /// comment at the start of a word.
     fn comment_allowed(&self) -> bool {
         match self.language {
-            Language::Shell => self.line[..self.position]
-                .chars()
-                .last()
-                .is_none_or(char::is_whitespace),
+            Language::Shell => self.line[..self.position].chars().last().is_none_or(|c| {
+                c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>')
+            }),
             _ => true,
         }
     }
@@ -647,12 +650,28 @@ impl<'a> Lexer<'a> {
         while let Some(c) = self.peek() {
             if c.is_alphanumeric() || c == '_' || c == '.' && self.after_dot_is_digit() {
                 self.position += c.len_utf8();
+            } else if matches!(c, '+' | '-') && self.is_exponent(start) {
+                self.position += 1;
             } else {
                 break;
             }
         }
 
         self.push(start, Token::Number);
+    }
+
+    /// Whether the sign at the current position belongs to the exponent of
+    /// the decimal number that starts at `start` (`1e-5`, not `0x1e-5`).
+    fn is_exponent(&self, start: usize) -> bool {
+        let Some(mantissa) = self.line[start..self.position].strip_suffix(['e', 'E']) else {
+            return false;
+        };
+
+        mantissa.starts_with(|c: char| c.is_ascii_digit())
+            && mantissa
+                .chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, '_' | '.'))
+            && self.rest()[1..].starts_with(|c: char| c.is_ascii_digit())
     }
 
     fn after_dot_is_digit(&self) -> bool {
@@ -744,10 +763,7 @@ impl<'a> Lexer<'a> {
 
         if c == '[' && first && self.is_table_header() {
             // A table header, `[package]` or `[[bin]]`.
-            self.position = self
-                .rest()
-                .rfind(']')
-                .map_or(self.line.len(), |end| self.position + end + 1);
+            self.position += self.table_header_len();
             self.push(start, Token::Type);
             return;
         }
@@ -781,6 +797,35 @@ impl<'a> Lexer<'a> {
         }
 
         self.position += c.len_utf8();
+    }
+
+    /// The length of the table header at the start of the rest of the line:
+    /// up to its closing `]` (or `]]`), outside quotes.
+    fn table_header_len(&self) -> usize {
+        let rest = self.rest();
+        let mut open = rest.chars().take_while(|&c| c == '[').count().min(2);
+        let mut quote = None;
+        let mut chars = rest.char_indices().skip(open);
+
+        while let Some((i, c)) = chars.next() {
+            match (quote, c) {
+                (Some('"'), '\\') => {
+                    let _ = chars.next();
+                }
+                (Some(q), c) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'') => quote = Some(c),
+                (None, ']') => {
+                    open -= 1;
+                    if open == 0 {
+                        return i + 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        rest.len()
     }
 
     /// Whether the rest of the line is a table header (`[a."b"]`) rather
@@ -1038,6 +1083,65 @@ mod tests {
         let lines = tokens(Language::Shell, "echo \\'hi\necho 2");
         assert_eq!(lines[0], of(&[("echo", Function)]));
         assert_eq!(lines[1], of(&[("echo", Function)]));
+    }
+
+    #[test]
+    fn toml_table_header_ends_at_first_bracket() {
+        use Token::*;
+
+        let lines = tokens(
+            Language::Toml,
+            "[package] # see [docs]\n[[bin]] # [x]\n[\"a]b\"] # c",
+        );
+        assert_eq!(
+            lines[0],
+            of(&[("[package]", Type), ("# see [docs]", Comment)])
+        );
+        assert_eq!(lines[1], of(&[("[[bin]]", Type), ("# [x]", Comment)]));
+        assert_eq!(lines[2], of(&[("[\"a]b\"]", Type), ("# c", Comment)]));
+    }
+
+    #[test]
+    fn number_exponent_sign() {
+        use Token::*;
+
+        let lines = tokens(Language::JavaScript, "a = 1e-5 + 1.5e+3 - 2E-10");
+        assert_eq!(
+            lines[0],
+            of(&[("1e-5", Number), ("1.5e+3", Number), ("2E-10", Number)])
+        );
+        // The sign after a hex digit is an operator.
+        let lines = tokens(Language::Rust, "0x1e-5");
+        assert_eq!(lines[0], of(&[("0x1e", Number), ("5", Number)]));
+    }
+
+    #[test]
+    fn shell_comment_after_operator() {
+        use Token::*;
+
+        let lines = tokens(Language::Shell, "echo a;# note\nls|#x\necho a#b");
+        assert_eq!(lines[0], of(&[("echo", Function), ("# note", Comment)]));
+        assert_eq!(lines[1], of(&[("ls", Function), ("#x", Comment)]));
+        assert_eq!(lines[2], of(&[("echo", Function)]));
+    }
+
+    #[test]
+    fn shell_session_output_does_not_leak_strings() {
+        use Token::*;
+
+        // Output before the first prompt.
+        let lines = tokens(Language::Shell, "Can't connect\n$ cargo run\n$ cargo run");
+        assert_eq!(lines[1], of(&[("cargo", Function)]));
+        assert_eq!(lines[2], of(&[("cargo", Function)]));
+
+        // An unmatched quote in a command does not reach the output.
+        let lines = tokens(Language::Shell, "$ echo 'a\nout\n$ cargo run");
+        assert_eq!(lines[1], of(&[]));
+        assert_eq!(lines[2], of(&[("cargo", Function)]));
+
+        // In a script, a quote still spans lines.
+        let lines = tokens(Language::Shell, "echo 'a\nb'\necho 2");
+        assert_eq!(lines[1], of(&[("b'", String)]));
     }
 
     #[test]

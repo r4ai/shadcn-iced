@@ -695,12 +695,18 @@ impl Config {
 
     /// Takes the chart colors from another theme (`chartColor`). By
     /// default, they come from the accent color or the base color.
+    ///
+    /// Like the other color settings, this recomputes the palette: call
+    /// [`Config::palette`] last.
     pub fn chart_color(mut self, color: impl Into<ThemeColor>) -> Self {
         self.chart = Some(color.into());
         self.recompute()
     }
 
     /// Sets how menu items are highlighted (`menuAccent`).
+    ///
+    /// Like the other color settings, this recomputes the palette: call
+    /// [`Config::palette`] last.
     pub fn menu_accent(mut self, accent: MenuAccent) -> Self {
         self.menu_accent = accent;
         self.recompute()
@@ -767,6 +773,10 @@ impl Config {
     }
 
     /// Customizes the palette.
+    ///
+    /// Call it after the color settings ([`Config::accent`],
+    /// [`Config::chart_color`], [`Config::menu_accent`]): they recompute the
+    /// palette, without its changes.
     pub fn palette(mut self, f: impl FnOnce(&mut Palette)) -> Self {
         let before = self.tokens.palette;
         f(&mut self.tokens.palette);

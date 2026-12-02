@@ -203,8 +203,13 @@ impl State {
             .collect()
     }
 
-    fn is_answered(&self, question: usize) -> bool {
-        !self.selected(question).is_empty() || !self.input(question).trim().is_empty()
+    /// Whether a question has a choice (one of its own) or a freeform
+    /// answer.
+    fn is_answered(&self, index: usize, question: &Question) -> bool {
+        self.selected(index)
+            .iter()
+            .any(|choice| *choice < question.choices.len())
+            || !self.input(index).trim().is_empty()
     }
 
     fn ensure(&mut self, count: usize) {
@@ -218,12 +223,16 @@ impl State {
     /// submitted.
     pub fn update(&mut self, questions: &[Question], event: Event) -> bool {
         self.ensure(questions.len());
+        // The question the view shows when the questions became fewer.
+        self.current = self.current.min(questions.len().saturating_sub(1));
         let Some(question) = questions.get(self.current) else {
             return false;
         };
         let last = self.current + 1 >= questions.len();
 
         match event {
+            // Not a choice of the question.
+            Event::Toggle(choice) if choice >= question.choices.len() => {}
             Event::Toggle(choice) => {
                 let selected = &mut self.selected[self.current];
 
@@ -267,7 +276,7 @@ impl State {
                 }
             }
             Event::Next | Event::Submit => {
-                if question.required && !self.is_answered(self.current) {
+                if question.required && !self.is_answered(self.current, question) {
                     self.invalid = true;
                     return false;
                 }
@@ -346,5 +355,91 @@ mod tests {
         state.update(&questions, Event::Input("Other".to_owned()));
         state.update(&questions, Event::Next);
         assert!(state.update(&questions, Event::Skip));
+    }
+
+    #[test]
+    fn ignores_choices_out_of_the_question() {
+        let questions = questions();
+        let mut state = State::new();
+
+        state.update(&questions, Event::Toggle(5));
+        assert_eq!(state.selected(0), [] as [usize; 0]);
+        assert!(!state.update(&questions, Event::Next));
+        assert!(state.is_invalid());
+        assert_eq!(state.current(), 0);
+    }
+
+    #[test]
+    fn follows_the_questions_when_they_become_fewer() {
+        let questions = questions();
+        let mut state = State::new();
+
+        state.update(&questions, Event::Toggle(0));
+        state.update(&questions, Event::Next);
+        assert_eq!(state.current(), 1);
+
+        // The view shows the last question: its events apply to it.
+        let fewer = &questions[..1];
+        state.update(fewer, Event::Toggle(1));
+        assert_eq!(state.current(), 0);
+        assert_eq!(state.selected(0), [1]);
+        assert!(state.update(fewer, Event::Submit));
+
+        assert!(!state.update(&[], Event::Submit));
+        assert_eq!(state.current(), 0);
+    }
+
+    #[test]
+    fn a_freeform_answer_replaces_the_choice_of_a_single_choice_question() {
+        let questions = questions();
+        let mut state = State::new();
+
+        state.update(&questions, Event::Toggle(0));
+        state.update(&questions, Event::Input(String::new()));
+        assert_eq!(state.selected(0), [0], "an empty answer keeps the choice");
+
+        state.update(&questions, Event::Input("Other".to_owned()));
+        assert_eq!(state.selected(0), [] as [usize; 0]);
+        assert_eq!(state.input(0), "Other");
+
+        // Toggling a choice clears the freeform answer.
+        state.update(&questions, Event::Toggle(1));
+        assert_eq!(state.input(0), "");
+        state.update(&questions, Event::Next);
+
+        // Both in a multiple choice question.
+        state.update(&questions, Event::Toggle(0));
+        state.update(&questions, Event::Input("More".to_owned()));
+        assert_eq!(state.selected(1), [0]);
+        assert_eq!(state.input(1), "More");
+    }
+
+    #[test]
+    fn skipping_moves_to_the_next_question() {
+        let questions = vec![
+            Question::new("One").choice("A").required(false),
+            Question::new("Two").choice("B"),
+        ];
+        let mut state = State::new();
+
+        state.update(&questions, Event::Toggle(0));
+        assert!(!state.update(&questions, Event::Skip));
+        assert_eq!(state.current(), 1);
+        assert_eq!(
+            state.selected(0),
+            [] as [usize; 0],
+            "a skipped question has no answer"
+        );
+    }
+
+    #[test]
+    fn a_choice_the_question_lost_is_no_answer() {
+        let mut state = State::new();
+        state.update(&questions(), Event::Toggle(1));
+
+        // The question has one choice left: `B` is gone.
+        let fewer = vec![Question::new("One").choice("A")];
+        assert!(!state.update(&fewer, Event::Submit));
+        assert!(state.is_invalid());
     }
 }

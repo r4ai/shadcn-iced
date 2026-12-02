@@ -90,8 +90,16 @@ pub fn range_slider<'a, Message: Clone + 'a>(
 
 impl<'a, Message: Clone + 'a> Slider<'a, Message> {
     /// Creates a read-only slider with one thumb per value; see
-    /// [`Slider::on_change`].
+    /// [`Slider::on_change`]. A range out of order (`10.0..=0.0`) is the
+    /// one in order.
     pub fn new(range: RangeInclusive<f32>, values: Vec<f32>) -> Self {
+        let (start, end) = range.into_inner();
+        let range = if start > end {
+            end..=start
+        } else {
+            start..=end
+        };
+
         Self {
             range,
             values,
@@ -734,6 +742,16 @@ mod tests {
     use super::Slider;
 
     #[test]
+    fn a_range_out_of_order_is_the_one_in_order() {
+        let slider = Slider::<()>::new(10.0..=0.0, vec![5.0]);
+
+        assert_eq!(slider.ratio(5.0), 0.5);
+        assert_eq!(slider.snap(12.0), 10.0);
+        let bounds = iced::Rectangle::new(iced::Point::ORIGIN, iced::Size::new(116.0, 16.0));
+        assert_eq!(slider.value_at(bounds, iced::Point::new(108.0, 8.0)), 10.0);
+    }
+
+    #[test]
     fn steps_do_not_drift() {
         let slider = Slider::<()>::new(0.0..=1.0, vec![0.3]).step(0.1);
 
@@ -811,7 +829,8 @@ mod tests {
         assert_eq!(slider.ratio(30.0), 1.0);
         assert_eq!(slider.ratio(40.0), 1.0);
         assert_eq!(slider.ratio(0.0), 0.0);
-        assert_eq!(Slider::<()>::new(30.0..=10.0, vec![15.0]).ratio(15.0), 0.0);
+        // A range out of order is the one in order.
+        assert_eq!(Slider::<()>::new(30.0..=10.0, vec![15.0]).ratio(15.0), 0.25);
     }
 
     #[test]

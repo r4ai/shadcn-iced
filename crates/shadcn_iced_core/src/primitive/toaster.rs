@@ -1069,6 +1069,17 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
         }
 
         if !state.focused {
+            // Toasts expanded by the hotkey without a control to focus: like
+            // the list focused by sonner, Escape (`setExpanded(false)`) and
+            // Tab (a blur) collapse them, unless hovered, and their timers
+            // resume.
+            if state.expanded
+                && (key == &keyboard::Key::Named(keyboard::key::Named::Escape)
+                    || tab::tab_pressed(event).is_some())
+            {
+                self.hover(state, layout, pointer::hover(cursor), now, shell);
+            }
+
             return;
         }
 
@@ -1871,5 +1882,89 @@ mod tests {
         // Replaced by a success with the same id.
         state.tick(start + Duration::from_millis(5016));
         assert_eq!(state.entries[&1].elapsed, Duration::from_millis(16));
+    }
+
+    // The null renderer of iced (`()`) is only built with debug assertions.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_hotkey_without_controls_lets_the_keyboard_collapse_the_toasts() {
+        use iced::advanced::clipboard;
+        use iced::widget::Space;
+
+        type Toasts = Toaster<'static, (), iced::Theme, ()>;
+
+        let toasts = (1..=2)
+            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)))
+            .collect();
+        let mut toaster: Toasts = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
+            keyboard::Key::Character("t".into()),
+            keyboard::Modifiers::ALT,
+        ));
+        let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
+        let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
+        let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+
+        let send = |toaster: &mut Toasts, tree: &mut Tree, event: Event| {
+            let node = toaster.layout(tree, &(), &limits);
+            let mut messages = Vec::new();
+            let mut shell = Shell::new(&mut messages);
+
+            toaster.update(
+                tree,
+                &event,
+                Layout::new(&node),
+                mouse::Cursor::Unavailable,
+                &(),
+                &mut clipboard::Null,
+                &mut shell,
+                &viewport,
+            );
+        };
+        let key = |key: keyboard::Key, modifiers| {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                modified_key: key.clone(),
+                key,
+                physical_key: keyboard::key::Physical::Unidentified(
+                    keyboard::key::NativeCode::Unidentified,
+                ),
+                location: keyboard::Location::Standard,
+                modifiers,
+                text: None,
+                repeat: false,
+            })
+        };
+
+        let start = Instant::now();
+        for frame in 0..30 {
+            let now = start + Duration::from_millis(frame * 16);
+            send(
+                &mut toaster,
+                &mut tree,
+                Event::Window(window::Event::RedrawRequested(now)),
+            );
+        }
+
+        send(
+            &mut toaster,
+            &mut tree,
+            key(
+                keyboard::Key::Character("t".into()),
+                keyboard::Modifiers::ALT,
+            ),
+        );
+        let state = tree.state.downcast_ref::<State>();
+        assert!(state.expanded && state.paused());
+        assert!(!state.focused, "no control to focus");
+
+        send(
+            &mut toaster,
+            &mut tree,
+            key(
+                keyboard::Key::Named(keyboard::key::Named::Escape),
+                keyboard::Modifiers::empty(),
+            ),
+        );
+        let state = tree.state.downcast_ref::<State>();
+        assert!(!state.expanded && !state.paused());
     }
 }

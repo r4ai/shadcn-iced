@@ -14,6 +14,7 @@
 //! The index lives in your state, like the value of any other control.
 use super::pointer::{self, Pointer};
 use crate::animation::{self, Transition};
+use crate::math;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -459,18 +460,8 @@ where
                         && drag.dragging
                     {
                         let moved = offset - drag.offset;
-                        let item = (state.start(1) - state.start(0)).max(1.0);
                         let from = state.index.unwrap_or(index);
-
-                        // At least one item when the drag covers a part of it.
-                        let steps = (moved / item).round() as isize;
-                        let steps = if steps == 0 && moved.abs() >= item * SWIPE {
-                            moved.signum() as isize
-                        } else {
-                            steps
-                        };
-
-                        let next = (from as isize + steps).clamp(0, last as isize) as usize;
+                        let next = math::settle(&state.starts, from, last, offset, moved, SWIPE);
 
                         // Slides from where the drag left it; back to the
                         // current item if the index does not change.
