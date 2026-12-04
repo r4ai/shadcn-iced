@@ -203,7 +203,10 @@ async function waitForVisible(
   }
 }
 
-async function locate(page: Page, locator: Locator) {
+async function locate(
+  page: Page,
+  locator: Locator
+): Promise<{ x: number; y: number; target?: PwLocator }> {
   if (typeof locator === "object" && "at" in locator) {
     return { x: locator.at[0], y: locator.at[1] }
   }
@@ -233,7 +236,35 @@ async function locate(page: Page, locator: Locator) {
     throw new Error(`${description} not found`)
   }
 
-  return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  return {
+    x: rect.x + rect.width / 2,
+    y: rect.y + rect.height / 2,
+    target: elements.nth(nth),
+  }
+}
+
+/**
+ * Waits up to 2 seconds for a press at (`x`, `y`) to reach `target`, then
+ * goes on either way. A popup can disappear before the rest of its overlay
+ * (e.g. the backdrop of a closing dialog), which would swallow the press while
+ * its target is already visible. Some scenarios press a covered element on
+ * purpose (e.g. outside clicks on a backdrop), hence no failure.
+ */
+async function waitForHit(target: PwLocator, x: number, y: number) {
+  const deadline = Date.now() + 2000
+  while (Date.now() <= deadline) {
+    const hit = await target
+      .evaluate(
+        (element, [x, y]) => {
+          const hit = document.elementFromPoint(x, y)
+          return !!hit && (element.contains(hit) || hit.contains(element))
+        },
+        [x, y] as const
+      )
+      .catch(() => false)
+    if (hit) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 }
 
 for (const file of readScenarios()) {
@@ -336,12 +367,14 @@ for (const file of readScenarios()) {
                 const { x, y } = await locate(page, step.hover)
                 await page.mouse.move(x, y, { steps: step.steps ?? 1 })
               } else if ("rightClick" in step) {
-                const { x, y } = await locate(page, step.rightClick)
+                const { x, y, target } = await locate(page, step.rightClick)
+                if (target) await waitForHit(target, x, y)
                 await page.mouse.move(x, y)
                 await page.mouse.down({ button: "right" })
                 await page.mouse.up({ button: "right" })
               } else if ("click" in step) {
-                const { x, y } = await locate(page, step.click)
+                const { x, y, target } = await locate(page, step.click)
+                if (target) await waitForHit(target, x, y)
                 await page.mouse.move(x, y)
                 await page.mouse.down()
                 await page.mouse.up()
