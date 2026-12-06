@@ -35,7 +35,7 @@
     "@types/node": "^26.6.6",
     "binaryen": "^132.0.0",
     "chrome-launcher": "^1.2.3",
-    "lighthouse": "13.3.0",
+    "lighthouse": "13.6.0",
     "oxfmt": "^0.78.0",
     "oxlint": "^1.93.0",
     "shiki": "^4.6.0",
