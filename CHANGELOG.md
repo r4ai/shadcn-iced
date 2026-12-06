@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/r4ai/shadcn-iced/compare/v0.3.1...v0.3.2) - 2026-12-06
+
+### Added
+
+- *(shadcn_iced_core)* update the Lucide icons to 1.83.0, and follow shadcn 4.23.1 ([#110](https://github.com/r4ai/shadcn-iced/pull/110))
+
+### Fixed
+
+- bugs found by audits, property/mutation tests and Kani across the primitives, components, highlighter and CLI ([#104](https://github.com/r4ai/shadcn-iced/pull/104))
+- bugs found by audits, property/mutation tests and Kani; more mutation tests and parallel CI ([#103](https://github.com/r4ai/shadcn-iced/pull/103))
+- make the arithmetic total, prove it with Kani, and fix the bugs found by property/mutation tests and audits ([#102](https://github.com/r4ai/shadcn-iced/pull/102))
+
+### Other
+
+- allocate less in the highlighter and lay out fewer texts in code blocks ([#99](https://github.com/r4ai/shadcn-iced/pull/99))
+- add property-based & mutation-tested suites and fix discovered bugs ([#97](https://github.com/r4ai/shadcn-iced/pull/97))
+- *(deps)* bump the conformance group across 1 directory with 2 updates ([#94](https://github.com/r4ai/shadcn-iced/pull/94))
+
 ## [0.3.1](https://github.com/r4ai/shadcn-iced/compare/v0.3.0...v0.3.1) - 2026-11-22
 
 ### Added
