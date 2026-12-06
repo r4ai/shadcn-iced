@@ -314,7 +314,7 @@ The Python dependencies are locked in `scripts/uv.lock` (`scripts/pyproject.toml
 - **Rust** is installed with the rustup of the runner (`.github/actions/setup-rust`), not a third-party action.
 - **pnpm** (`site/` and `conformance/`, `pnpm-workspace.yaml`): `minimumReleaseAge` of 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`, and `strictDepBuilds` with an explicit `allowBuilds`. pnpm 12 also checks the lockfile against these policies on every install.
 - **uv** (`scripts/`): `exclude-newer = "7 days"`.
-- **Dependabot** waits 7 days (`cooldown`) before proposing an update; the tools of `mise.toml` are updated by hand (`mise lock`).
+- **Dependabot** waits 7 days (`cooldown`) before proposing an update; the tools of `mise.toml` are updated by hand (`mise lock`). It runs on Sunday evening (JST), and a scheduled Claude Code task reviews its pull requests and the open security alerts on Monday early morning: it checks each update for signs of a compromised release and for breaking changes, adapts the code, and merges once CI passes. An exception to a policy (such as `trustPolicyExclude`) names its exact version and says why it was judged safe.
 
 ---
 

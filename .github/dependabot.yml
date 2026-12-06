@@ -2,6 +2,10 @@
 # week after a release so that compromised versions are likely yanked first,
 # like `minimumReleaseAge` of pnpm and `exclude-newer` of uv. The tools of
 # `mise.toml` are updated by hand (`mise lock`).
+#
+# Every update runs on Sunday evening (JST), so that its pull requests are
+# open when the weekly dependency maintenance (a scheduled Claude Code task,
+# Monday early morning JST) reviews, fixes and merges them.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,6 +13,9 @@ updates:
     directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
+      day: sunday
+      time: "21:00"
+      timezone: Asia/Tokyo
     cooldown:
       default-days: 7
     groups:
@@ -19,6 +26,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: sunday
+      time: "21:00"
+      timezone: Asia/Tokyo
     cooldown:
       default-days: 7
     groups:
@@ -29,6 +39,9 @@ updates:
     directory: /site
     schedule:
       interval: weekly
+      day: sunday
+      time: "21:00"
+      timezone: Asia/Tokyo
     cooldown:
       default-days: 7
     groups:
@@ -42,17 +55,31 @@ updates:
     directory: /conformance
     schedule:
       interval: weekly
+      day: sunday
+      time: "21:00"
+      timezone: Asia/Tokyo
     cooldown:
       default-days: 7
     groups:
       conformance:
         update-types: [minor, patch]
+    ignore:
+      # The registry of shadcn/ui pins recharts@3.8.0. From 3.11, recharts
+      # paints labels with an inline themed fill (#808080) that overrides
+      # the `fill-foreground` of shadcn/ui's charts, and outlines the bar
+      # cursor, so the reference would no longer look like shadcn/ui. Lift
+      # this once the registry moves to recharts 3.11 or later.
+      - dependency-name: recharts
+        versions: [">=3.11.0"]
 
   # The Python scripts (`scripts/pyproject.toml`).
   - package-ecosystem: uv
     directory: /scripts
     schedule:
       interval: weekly
+      day: sunday
+      time: "21:00"
+      timezone: Asia/Tokyo
     cooldown:
       default-days: 7
     groups:

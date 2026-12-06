@@ -13,6 +13,13 @@ trustPolicyExclude:
   # A security backport to the 6.x line, published after 7.x releases that
   # had provenance: older line, not a takeover.
   - semver@6.3.1
+  # A dependency of puppeteer-core (lighthouse). Since 157.0.8080-0
+  # (2026-09-30) every release is published by the `chrome-devtools-npm`
+  # maintainer account of Google without provenance, rather than by GitHub
+  # Actions; puppeteer-core pins this exact version in its source
+  # (packages/puppeteer-core/package.json): a change of publishing, not a
+  # takeover.
+  - chromium-bidi@157.0.8090-0
 
 # Transitive dependencies may only come from the registry, not from git
 # repositories or tarball URLs.
