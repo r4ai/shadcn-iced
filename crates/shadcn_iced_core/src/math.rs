@@ -129,6 +129,18 @@ pub const fn weekday(days: i64) -> u32 {
     ((days % 7 + 7 + 4) % 7) as u32
 }
 
+/// The day (since 1970-01-01) of the cell `index` of the grid of a month,
+/// from 0, a week per 7 cells, starting on the Sunday on or before the
+/// first day of the month (`year`, `month`, from 1 to 12): `None` before
+/// the first date of an `i32` year or after the last one, where
+/// [`civil_from_days`] would repeat them.
+pub fn month_grid_day(year: i32, month: u32, index: i64) -> Option<i64> {
+    let first = days_from_civil(year, month, 1);
+    let day = (first - i64::from(weekday(first))).checked_add(index)?;
+
+    (MIN_DAYS..=MAX_DAYS).contains(&day).then_some(day)
+}
+
 /// The month (`year`, `month`) `months` months after `month` of `year`
 /// (possibly negative), from 1 to 12. A month out of `1..=12` counts from
 /// January: 0 is the December before, 13 the January after. Past the years
@@ -733,6 +745,36 @@ mod tests {
             prop_assert_eq!(add_months(y, m, -a), (year, month));
         }
 
+        // The grid of a month shows it whole, from a Sunday, and only
+        // dates: at the ends of the `i32` years, its cells past them are
+        // none.
+        #[test]
+        fn month_grids_show_their_month_from_a_sunday(
+            year in prop_oneof![
+                -1_000_000i32..1_000_000,
+                Just(i32::MIN),
+                Just(i32::MAX),
+            ],
+            month in 1u32..=12,
+        ) {
+            let days: Vec<Option<i64>> =
+                (0..42).map(|index| month_grid_day(year, month, index)).collect();
+            let dated: Vec<i64> = days.iter().flatten().copied().collect();
+
+            prop_assert!(dated.windows(2).all(|pair| pair[1] == pair[0] + 1));
+            for day in 1..=days_in_month(year, month) {
+                prop_assert!(dated.contains(&days_from_civil(year, month, day)));
+            }
+            if let Some(first) = days[0] {
+                prop_assert_eq!(weekday(first), 0);
+            } else {
+                prop_assert_eq!((year, month), (i32::MIN, 1));
+            }
+            if days[41].is_none() {
+                prop_assert_eq!((year, month), (i32::MAX, 12));
+            }
+        }
+
         #[test]
         fn pages_are_increasing_and_complete(
             current in prop_oneof![0usize..=60, Just(usize::MAX)],
@@ -1007,6 +1049,29 @@ mod verification {
         if days < i64::MAX {
             assert!(weekday(days + 1) == (day + 1) % 7);
         }
+    }
+
+    /// The cells of the grid of a month are consecutive days, from a
+    /// Sunday, and none is out of the dates of the `i32` years.
+    #[kani::proof]
+    fn month_grid_days_are_consecutive_and_dated() {
+        let year: i32 = kani::any();
+        let month: u32 = kani::any_where(|month| (1..=12).contains(month));
+        let index: i64 = kani::any_where(|index| (0..42).contains(index));
+
+        let first = days_from_civil(year, month, 1);
+        let start = first - i64::from(weekday(first));
+
+        match month_grid_day(year, month, index) {
+            Some(day) => {
+                assert!(day == start + index);
+                assert!((MIN_DAYS..=MAX_DAYS).contains(&day));
+            }
+            None => assert!(start + index < MIN_DAYS || start + index > MAX_DAYS),
+        }
+
+        // The first day of the month is always in its grid, at its weekday.
+        assert!(month_grid_day(year, month, i64::from(weekday(first))) == Some(first));
     }
 
     #[kani::proof]

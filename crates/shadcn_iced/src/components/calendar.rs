@@ -480,12 +480,7 @@ pub(crate) fn ordered(start: Option<Date>, end: Option<Date>) -> (Option<Date>, 
 /// of `month`, which starts on the Sunday before its first day: none past
 /// the dates of an `i32` year.
 fn grid_date(month: Month, index: i64) -> Option<Date> {
-    let first = month.first();
-    let days = first.to_days() - i64::from(first.weekday()) + index;
-
-    (math::MIN_DAYS..=math::MAX_DAYS)
-        .contains(&days)
-        .then(|| Date::from_days(days))
+    math::month_grid_day(month.year, month.month, index).map(Date::from_days)
 }
 
 /// The week number of the week ending with `saturday`: the week holding
