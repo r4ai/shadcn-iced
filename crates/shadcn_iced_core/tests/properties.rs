@@ -1165,8 +1165,8 @@ proptest! {
         };
         let tolerance = |a: f32, b: f32| (a - b).abs() <= 1e-2 * (1.0 + a.abs().max(b.abs()));
 
-        for i in 0..cubics.len() {
-            prop_assert_eq!(cubics[i].2, at(i + 1));
+        for (i, cubic) in cubics.iter().enumerate() {
+            prop_assert_eq!(cubic.2, at(i + 1));
         }
 
         for i in 1..cubics.len() {
