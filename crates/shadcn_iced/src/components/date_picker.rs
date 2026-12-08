@@ -20,8 +20,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
 use iced::widget::{container, text};
 use iced::{Event, Length, Rectangle, Size, Theme, Vector, mouse, touch};
@@ -214,6 +214,7 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
                 .wrapping(text::Wrapping::None)
                 .style(move |theme: &Theme| text::Style {
                     color: empty.then(|| tokens(theme).palette.muted_foreground),
+        selection: None,
                 }),
         )
         .variant(Variant::Outline)
@@ -246,9 +247,11 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
         }
 
         // `PopoverContent className="w-auto p-0"`
-        let content = super::popover::shadow(container(calendar).style(super::popover::style));
+        let content = super::popover::shadow(
+            container(Element::from(calendar)).style(super::popover::style),
+        );
 
-        let anchored = Anchored::new(trigger, content)
+        let anchored = Anchored::new(Element::from(trigger), content)
             .side(Side::Bottom)
             .align(Align::Start)
             .offset(4.0)
@@ -264,7 +267,7 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
             None => anchored.into(),
         };
 
-        Element::new(FocusOnOpen { content: anchored })
+        FocusOnOpen { content: anchored }._boxed()
     }
 }
 
@@ -276,60 +279,52 @@ struct FocusOnOpen<'a, Message> {
     content: Element<'a, Message>,
 }
 
+impl<Message> Meta for FocusOnOpen<'_, Message> {
+    fn is_void(&self) -> bool {
+        self.content.is_void()
+    }
+}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for FocusOnOpen<'_, Message> {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -348,18 +343,18 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for FocusOnOpen<'_, Message
                     && !modifiers.alt()
                     && !modifiers.logo() =>
             {
-                let content = self.content.as_widget_mut();
-
-                if tab::has_focus(|operation| content.operate(tree, layout, renderer, operation)) {
+                if tab::has_focus(|operation| {
+                    self.content
+                        .operate(tree, layout, viewport, renderer, operation)
+                }) {
                     focus_grid::focus_when_shown();
                 }
             }
             _ => {}
         }
 
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -368,39 +363,37 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for FocusOnOpen<'_, Message
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
         self.content
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 

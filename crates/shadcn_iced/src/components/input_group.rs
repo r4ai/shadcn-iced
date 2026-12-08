@@ -11,7 +11,7 @@
 //! input_group(input("Search...", query).on_input(Message::Search))
 //!     .leading_icon(lucide::SEARCH)
 //!     .trailing_text("12 results")
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 use super::button::{self as button, Button};
@@ -23,6 +23,8 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::widget::{Row, container, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Background, Border, Color, Length, Padding, Theme, border};
 
 /// What an addon holds, which adjusts its padding.
@@ -79,8 +81,9 @@ fn muted_text<'a, Message: 'a>(content: String) -> Element<'a, Message> {
         .font(font::medium())
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.muted_foreground),
-        })
-        .into()
+        selection: None,
+    })
+        ._boxed()
 }
 
 /// A muted `size-4` icon.
@@ -88,8 +91,9 @@ fn muted_icon<'a, Message: 'a>(icon: Icon) -> Element<'a, Message> {
     icon.sized(16)
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.muted_foreground),
-        })
-        .into()
+        selection: None,
+    })
+        ._boxed()
 }
 
 /// Creates an `InputGroupButton`: a ghost `h-6 px-1.5 text-sm` button.
@@ -111,14 +115,14 @@ pub fn group_icon_button<'a, Message: Clone + 'a>(icon: Icon) -> Button<'a, Mess
 
 impl<'a, Message: Clone + 'a> InputGroup<'a, Message> {
     /// Adds an element before the input (`align="inline-start"`).
-    pub fn leading(mut self, addon: impl Into<Element<'a, Message>>) -> Self {
-        self.leading.push(addon.into());
+    pub fn leading(mut self, addon: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.leading.push(addon._boxed());
         self
     }
 
     /// Adds an element after the input (`align="inline-end"`).
-    pub fn trailing(mut self, addon: impl Into<Element<'a, Message>>) -> Self {
-        self.trailing.push(addon.into());
+    pub fn trailing(mut self, addon: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.trailing.push(addon._boxed());
         self
     }
 
@@ -146,14 +150,14 @@ impl<'a, Message: Clone + 'a> InputGroup<'a, Message> {
     /// (`has-[>button]:ml-[-0.3rem]`). See [`group_button`].
     pub fn leading_button(mut self, button: Button<'a, Message>) -> Self {
         self.leading_kind = Kind::Button;
-        self.leading(button)
+        self.leading(Element::from(button))
     }
 
     /// Adds a button after the input, pulled towards the edge
     /// (`has-[>button]:mr-[-0.3rem]`). See [`group_button`].
     pub fn trailing_button(mut self, button: Button<'a, Message>) -> Self {
         self.trailing_kind = Kind::Button;
-        self.trailing(button)
+        self.trailing(Element::from(button))
     }
 
     /// Adds a key after the input (`has-[>kbd]:mr-[-0.15rem]`).
@@ -215,16 +219,21 @@ impl<'a, Message: Clone + 'a> From<InputGroup<'a, Message>> for Element<'a, Mess
             })
         };
 
-        let row = Row::new()
-            .push(addons(
-                group.leading,
-                Padding::ZERO.left(group.leading_kind.padding()),
-            ))
-            .push(input)
-            .push(addons(
-                group.trailing,
-                Padding::ZERO.right(group.trailing_kind.padding()),
-            ))
+        let mut children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(addon) = addons(
+            group.leading,
+            Padding::ZERO.left(group.leading_kind.padding()),
+        ) {
+            children.push(addon._boxed());
+        }
+        children.push(Element::from(input));
+        if let Some(addon) = addons(
+            group.trailing,
+            Padding::ZERO.right(group.trailing_kind.padding()),
+        ) {
+            children.push(addon._boxed());
+        }
+        let row = Row::with_children(children)
             .align_y(Alignment::Center)
             .height(30);
 
@@ -233,7 +242,7 @@ impl<'a, Message: Clone + 'a> From<InputGroup<'a, Message>> for Element<'a, Mess
         })
         .padding(1)
         .width(group.width)
-        .into()
+        ._boxed()
     }
 }
 

@@ -12,7 +12,7 @@
 //! # use shadcn_iced::button::{button, Variant};
 //! # use shadcn_iced::tooltip::tooltip;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! tooltip(button("Hover").variant(Variant::Outline), "Add to library").into()
+//! tooltip(button("Hover").variant(Variant::Outline), "Add to library")._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::anchored::AnchorTracker;
@@ -22,6 +22,7 @@ use shadcn_iced_core::{Element, style, tokens};
 use iced::time::Duration;
 use iced::widget::canvas::{self, Canvas, Frame, Path};
 use iced::widget::{Column, Row, container, text};
+use iced::advanced::Widget as _;
 use iced::{Alignment, Background, Length, Point, Rectangle, Renderer, Theme, border, mouse};
 
 /// The width of the visible part of the arrow: a `size-2.5` square turned
@@ -45,7 +46,7 @@ pub struct Tooltip<'a, Message> {
 
 /// Shows `content` above `trigger` while it is hovered.
 pub fn tooltip<'a, Message: Clone + 'a>(
-    trigger: impl Into<Element<'a, Message>>,
+    trigger: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     content: impl text::IntoFragment<'a>,
 ) -> Tooltip<'a, Message> {
     custom(
@@ -59,12 +60,12 @@ pub fn tooltip<'a, Message: Clone + 'a>(
 /// Shows any element as a tooltip, e.g. a label and a
 /// [`kbd`](super::kbd::kbd).
 pub fn custom<'a, Message: Clone + 'a>(
-    trigger: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
+    trigger: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Tooltip<'a, Message> {
     Tooltip {
-        trigger: trigger.into(),
-        content: content.into(),
+        trigger: trigger._boxed(),
+        content: content._boxed(),
         side: Side::Top,
         align: Align::Center,
         offset: 4.0,
@@ -198,7 +199,7 @@ impl<'a, Message: Clone + 'a> From<Tooltip<'a, Message>> for Element<'a, Message
         // `px-3 py-1.5 text-xs`
         let bubble = container(tooltip.content)
             .padding([6, 12])
-            .max_width(320)
+            .width(Length::Fit.max(320.0))
             .style(self::style);
 
         let side = tooltip.side;
@@ -222,34 +223,26 @@ impl<'a, Message: Clone + 'a> From<Tooltip<'a, Message>> for Element<'a, Message
         });
 
         let content: Element<'a, Message> = match side {
-            Side::Top => Column::new()
-                .push(bubble)
-                .push(arrow)
+            Side::Top => Column::with_children(vec![bubble._boxed(), arrow._boxed()])
                 .align_x(Alignment::Center)
                 // The arrow fills the side of the bubble only.
                 .width(Length::Shrink)
-                .into(),
-            Side::Bottom => Column::new()
-                .push(arrow)
-                .push(bubble)
+                ._boxed(),
+            Side::Bottom => Column::with_children(vec![arrow._boxed(), bubble._boxed()])
                 .align_x(Alignment::Center)
                 // The arrow fills the side of the bubble only.
                 .width(Length::Shrink)
-                .into(),
-            Side::Left => Row::new()
-                .push(bubble)
-                .push(arrow)
+                ._boxed(),
+            Side::Left => Row::with_children(vec![bubble._boxed(), arrow._boxed()])
                 .align_y(Alignment::Center)
                 // The arrow fills the side of the bubble only.
                 .height(Length::Shrink)
-                .into(),
-            Side::Right => Row::new()
-                .push(arrow)
-                .push(bubble)
+                ._boxed(),
+            Side::Right => Row::with_children(vec![arrow._boxed(), bubble._boxed()])
                 .align_y(Alignment::Center)
                 // The arrow fills the side of the bubble only.
                 .height(Length::Shrink)
-                .into(),
+                ._boxed(),
         };
 
         Anchored::new(tooltip.trigger, content)
@@ -261,6 +254,6 @@ impl<'a, Message: Clone + 'a> From<Tooltip<'a, Message>> for Element<'a, Message
             .offset(tooltip.offset - ARROW_HEIGHT)
             // Base UI keeps popups 5px away from the edges of the window.
             .collision_padding(5.0)
-            .into()
+            ._boxed()
     }
 }

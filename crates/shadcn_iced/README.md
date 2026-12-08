@@ -50,7 +50,7 @@ fn view(_state: &()) -> iced::Element<'_, Message> {
             .footer(button("Deploy").on_press(Message::Save))
             .width(350),
     ))
-    .into()
+    ._boxed()
 }
 
 fn main() -> iced::Result {

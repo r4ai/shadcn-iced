@@ -34,6 +34,7 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
 use iced::widget::{Row, container, scrollable, text};
+use iced::advanced::Widget as _;
 use iced::{Alignment, Length, Padding, Theme};
 
 /// A combobox. See the [module documentation](self).
@@ -139,7 +140,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
         let disabled = combobox.disabled;
         let invalid = combobox.invalid;
 
-        let mut input = super::input::input(&combobox.placeholder, &value)
+        let mut input = super::input::input(combobox.placeholder.clone(), value.clone())
             .chromeless(true)
             // `px-2.5`, `pr-1.5` before the addon; less the 1px border.
             .padding(Padding {
@@ -169,7 +170,8 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                             .sized(16)
                             .style(|theme: &Theme| text::Style {
                                 color: Some(tokens(theme).palette.muted_foreground),
-                            }),
+                            selection: None,
+    }),
                     )
                     .align_y(Alignment::Center)
                     .height(Length::Fill),
@@ -193,12 +195,17 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
         // `InputGroup`: `h-8 rounded-lg border border-input dark:bg-input/30`.
         // `InputGroup`: `h-8 rounded-lg border border-input dark:bg-input/30`,
         // with `border-ring ring-3 ring-ring/50` while the input is focused.
+        let input: Element<'a, Message> = input.into();
+
         let field = FocusWithin::new(
-            Row::new()
-                .push(input)
+            Row::with_children([
+                input,
                 // Only the trigger opens and closes the list on click.
-                .push(container(toggle(trigger)).padding(Padding::ZERO.right(3)))
-                .align_y(Alignment::Center),
+                container(toggle(trigger))
+                    .padding(Padding::ZERO.right(3))
+                    ._boxed(),
+            ])
+            .align_y(Alignment::Center),
             move |theme: &Theme, status| focus::Style {
                 text_color: disabled
                     .then(|| alpha(tokens(theme).palette.foreground, style::DISABLED_OPACITY)),
@@ -232,7 +239,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             // `absolute right-2 size-4`
             let check = container(is_selected.then(|| lucide::CHECK.sized(16)))
                 .width(16)
-                .into();
+                ._boxed();
 
             // `gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm`
             list = list.item(
@@ -257,11 +264,12 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                     .line_height(iced::Pixels(20.0))
                     .style(|theme: &Theme| text::Style {
                         color: Some(menu_tokens(theme).palette.muted_foreground),
-                    }),
+                    selection: None,
+    }),
             )
             .padding([8, 0])
             .center_x(Length::Fill)
-            .into()
+            ._boxed()
         } else {
             // `max-h-72 p-1`, no scrollbar.
             listbox::region(scrollable(list.padding(4).width(Length::Fill)).direction(
@@ -269,7 +277,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                     scrollable::Scrollbar::new().width(0).scroller_width(0),
                 ),
             ))
-            .into()
+            ._boxed()
         };
 
         // `min-w-[calc(var(--anchor-width)+--spacing(7))] rounded-lg
@@ -281,7 +289,9 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             container(body)
                 .padding(1)
                 .width(anchor_width + 28.0 + 2.0)
-                .max_height(288)
+                // TODO(port): Container::max_height is gone in HEAD; Fit.max
+                // caps the height of this fixed-width container (guessed).
+                .height(Length::Fit.max(288.0))
                 .style(menu::panel),
             false,
         );
@@ -298,6 +308,6 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             .align(Align::Start)
             .offset(6.0)
             .close_on_select(true)
-            .into()
+            ._boxed()
     }
 }

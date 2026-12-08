@@ -15,7 +15,7 @@
 //!
 //! fn view(_: &()) -> iced::Element<'_, Message> {
 //!     // `tab_order` moves the focus on Tab (iced leaves it to applications).
-//!     tab_order(button("Save").on_press(Message::Save)).into()
+//!     tab_order(button("Save").on_press(Message::Save))._boxed()
 //! }
 //!
 //! fn main() -> iced::Result {

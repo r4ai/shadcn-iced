@@ -19,6 +19,8 @@ use shadcn_iced_core::{Element, font, style};
 
 use iced::widget::button;
 use iced::widget::{Row, container, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Background, Border, Color, Padding, Theme, border, mouse};
 
 /// The visual style of a [`Badge`].
@@ -64,9 +66,9 @@ pub fn badge<'a, Message: 'a>(label: impl text::IntoFragment<'a>) -> Badge<'a, M
 
 impl<'a, Message: 'a> Badge<'a, Message> {
     /// Creates a [`Badge`] with arbitrary content.
-    pub fn new(content: impl Into<Element<'a, Message>>) -> Self {
+    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
         Self {
-            content: content.into(),
+            content: content._boxed(),
             leading: None,
             trailing: None,
             variant: Variant::Default,
@@ -91,14 +93,14 @@ impl<'a, Message: 'a> Badge<'a, Message> {
     }
 
     /// Adds a leading element, e.g. a 12px [`spinner`](super::spinner).
-    pub fn leading(mut self, element: impl Into<Element<'a, Message>>) -> Self {
-        self.leading = Some(element.into());
+    pub fn leading(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.leading = Some(element._boxed());
         self
     }
 
     /// Adds a trailing element, e.g. a 12px [`spinner`](super::spinner).
-    pub fn trailing(mut self, element: impl Into<Element<'a, Message>>) -> Self {
-        self.trailing = Some(element.into());
+    pub fn trailing(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.trailing = Some(element._boxed());
         self
     }
 
@@ -120,10 +122,15 @@ impl<'a, Message: Clone + 'a> From<Badge<'a, Message>> for Element<'a, Message> 
             ..Padding::ZERO
         };
 
-        let content = Row::new()
-            .push(badge.leading)
-            .push(badge.content)
-            .push(badge.trailing)
+        let mut content_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(leading) = badge.leading {
+            content_children.push(leading);
+        }
+        content_children.push(badge.content);
+        if let Some(trailing) = badge.trailing {
+            content_children.push(trailing);
+        }
+        let content = Row::with_children(content_children)
             .spacing(4)
             .align_y(Alignment::Center);
 
@@ -154,14 +161,14 @@ impl<'a, Message: Clone + 'a> From<Badge<'a, Message>> for Element<'a, Message> 
                             ..button::Style::default()
                         }
                     })
-                    .into()
+                    ._boxed()
             }
             _ => container(content)
                 .height(HEIGHT)
                 .center_y(HEIGHT)
                 .padding(padding)
                 .style(move |theme| self::style(theme, variant))
-                .into(),
+                ._boxed(),
         }
     }
 }

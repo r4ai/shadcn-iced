@@ -12,7 +12,7 @@
 //!     .header("shadcn")
 //!     .bubble(bubble("Hello there!").variant(Variant::Muted))
 //!     .footer("Read 2m ago")
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 use super::bubble::{Align, Bubble};
@@ -20,6 +20,8 @@ use super::bubble::{Align, Bubble};
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::widget::{Column, Row, container, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Length, Padding, Theme};
 
 /// A chat message. See the [module documentation](self).
@@ -50,12 +52,13 @@ fn caption<'a, M: 'a>(content: String) -> Element<'a, M> {
         .size(style::text::XS)
         .font(font::medium())
         .style(muted)
-        .into()
+        ._boxed()
 }
 
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+    selection: None,
     }
 }
 
@@ -133,10 +136,15 @@ impl<'a, M: 'a> From<Message<'a, M>> for Element<'a, M> {
         };
 
         // `gap-2.5`
-        let content = Column::new()
-            .push(message.header.map(slot))
-            .extend(message.content)
-            .push(message.footer.map(slot))
+        let mut content_children: Vec<Element<'a, M>> = Vec::new();
+        if let Some(header) = message.header.map(slot) {
+            content_children.push(header._boxed());
+        }
+        content_children.extend(message.content);
+        if let Some(footer) = message.footer.map(slot) {
+            content_children.push(footer._boxed());
+        }
+        let content = Column::with_children(content_children)
             .spacing(10)
             .width(Length::Fill)
             .align_x(match align {
@@ -149,16 +157,28 @@ impl<'a, M: 'a> From<Message<'a, M>> for Element<'a, M> {
             container(avatar).padding(Padding::ZERO.bottom(if has_footer { 32 } else { 0 }))
         });
 
-        let row = match align {
-            Align::Start => Row::new().push(avatar).push(content),
-            Align::End => Row::new().push(content).push(avatar),
-        };
+        let mut row_children: Vec<Element<'a, M>> = Vec::new();
+        match align {
+            Align::Start => {
+                if let Some(avatar) = avatar {
+                    row_children.push(avatar._boxed());
+                }
+                row_children.push(content._boxed());
+            }
+            Align::End => {
+                row_children.push(content._boxed());
+                if let Some(avatar) = avatar {
+                    row_children.push(avatar._boxed());
+                }
+            }
+        }
+        let row = Row::with_children(row_children);
 
         // `gap-2`
         row.spacing(8)
             .align_y(Alignment::End)
             .width(Length::Fill)
-            .into()
+            ._boxed()
     }
 }
 
@@ -169,5 +189,5 @@ pub fn message_group<'a, M: 'a>(
     Column::with_children(messages)
         .spacing(8)
         .width(Length::Fill)
-        .into()
+        ._boxed()
 }

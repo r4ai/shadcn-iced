@@ -1,16 +1,16 @@
 [package]
 name = "shadcn-iced"
+version = "0.3.2"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/r4ai/shadcn-iced"
+rust-version = "1.93"
 description = "shadcn/ui components for iced"
 readme = "README.md"
 keywords = ["shadcn", "iced", "gui", "ui", "components"]
 categories = ["gui"]
 homepage = "https://shadcn-iced.r4ai.dev"
 documentation = "https://docs.rs/shadcn-iced"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
-rust-version.workspace = true
 
 [features]
 default = ["lucide", "geist", "symbols"]
@@ -21,11 +21,16 @@ inter = ["shadcn_iced_core/inter"]
 symbols = ["shadcn_iced_core/symbols"]
 
 [dependencies]
-iced.workspace = true
-shadcn_iced_core = { path = "../shadcn_iced_core", version = "0.3.2", default-features = false }
+iced = { git = "https://github.com/iced-rs/iced", rev = "82c1e9ef77dd14182945b6872ab9d92cc447e901", default-features = false, features = ["advanced", "svg", "canvas", "image", "tokio", "vello-cpu"] }
+shadcn_iced_core = { path = "../shadcn_iced_core", version = "0.3.2" }
 
 [dev-dependencies]
-proptest.workspace = true
+proptest = "1"
 
-[lints]
-workspace = true
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+large_enum_variant = "allow"

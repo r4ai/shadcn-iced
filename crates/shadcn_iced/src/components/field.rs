@@ -8,7 +8,7 @@
 //! # use shadcn_iced::input::input;
 //! # #[derive(Clone)] enum Message { Name(String) }
 //! # fn view(name: &str) -> iced::Element<'_, Message> {
-//! field("Name", input("Evil Rabbit", name).on_input(Message::Name))
+//! field("Name", iced::Element::from(input("Evil Rabbit", name).on_input(Message::Name)))
 //!     .description("Choose a unique name for your account.")
 //!     .into()
 //! # }
@@ -19,10 +19,11 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Tree, Widget};
+use iced::advanced::widget::{Meta, Tree, Widget};
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
-use iced::{Alignment, Background, Font, Length, Padding, Theme};
+use iced::Renderer;
+use iced::{Alignment, Background, Font, Length, Padding, Size, Theme, Vector};
 
 /// The layout of a [`Field`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -53,11 +54,11 @@ pub struct Field<'a, Message> {
 /// Creates a [`Field`] with a label and a control.
 pub fn field<'a, Message: 'a>(
     label: impl Into<String>,
-    control: impl Into<Element<'a, Message>>,
+    control: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Field<'a, Message> {
     Field {
         label: Some(label.into()),
-        control: control.into(),
+        control: control._boxed(),
         description: None,
         error: None,
         orientation: Orientation::Vertical,
@@ -68,7 +69,7 @@ pub fn field<'a, Message: 'a>(
 }
 
 /// Creates a [`Field`] without a label.
-pub fn unlabeled<'a, Message: 'a>(control: impl Into<Element<'a, Message>>) -> Field<'a, Message> {
+pub fn unlabeled<'a, Message: 'a>(control: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Field<'a, Message> {
     Field {
         label: None,
         ..field(String::new(), control)
@@ -125,6 +126,7 @@ impl<'a, Message: 'a> Field<'a, Message> {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+    selection: None,
     }
 }
 
@@ -134,7 +136,7 @@ fn description<'a, Message: 'a>(content: String) -> Element<'a, Message> {
         .size(style::text::SM)
         .line_height(1.5)
         .style(muted)
-        .into()
+        ._boxed()
 }
 
 impl<'a, Message: 'a> From<Field<'a, Message>> for Element<'a, Message> {
@@ -160,8 +162,10 @@ impl<'a, Message: 'a> From<Field<'a, Message>> for Element<'a, Message> {
                                 1.0
                             },
                         )),
+                        selection: None,
                     }
                 })
+                ._boxed()
         });
 
         let description = field.description.map(description);
@@ -173,15 +177,26 @@ impl<'a, Message: 'a> From<Field<'a, Message>> for Element<'a, Message> {
                 .line_height(1.5)
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.destructive),
+                    selection: None,
                 })
+                ._boxed()
         });
 
         // `FieldContent`: `flex-1 gap-0.5`
-        let content = |label, description, error| {
-            Column::new()
-                .push(label)
-                .push(description)
-                .push(error)
+        let content = |label: Option<Element<'a, Message>>,
+                       description: Option<Element<'a, Message>>,
+                       error: Option<Element<'a, Message>>| {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(label) = label {
+                children.push(label);
+            }
+            if let Some(description) = description {
+                children.push(description);
+            }
+            if let Some(error) = error {
+                children.push(error);
+            }
+            Column::with_children(children)
                 .spacing(2)
                 .width(Length::Fill)
         };
@@ -204,30 +219,41 @@ impl<'a, Message: 'a> From<Field<'a, Message>> for Element<'a, Message> {
 
         // `gap-2`
         let field: Element<'a, Message> = match field.orientation {
-            Orientation::Vertical => Column::new()
-                .push(label)
-                .push(field.control)
-                .push(description)
-                .push(error)
-                .spacing(8)
-                .width(Length::Fill)
-                .into(),
-            Orientation::Horizontal => Row::new()
-                .push(control(field.control, true))
-                .push(content(label, description, error))
-                .spacing(8)
-                .align_y(align)
-                .into(),
-            Orientation::Responsive => Row::new()
-                .push(content(label, description, error))
-                .push(control(field.control, false))
-                .spacing(8)
-                .align_y(align)
-                .into(),
+            Orientation::Vertical => {
+                let mut children: Vec<Element<'a, Message>> = Vec::new();
+                if let Some(label) = label {
+                    children.push(label);
+                }
+                children.push(field.control);
+                if let Some(description) = description {
+                    children.push(description);
+                }
+                if let Some(error) = error {
+                    children.push(error);
+                }
+                Column::with_children(children)
+                    .spacing(8)
+                    .width(Length::Fill)
+                    ._boxed()
+            }
+            Orientation::Horizontal => Row::with_children([
+                control(field.control, true)._boxed(),
+                content(label, description, error)._boxed(),
+            ])
+            .spacing(8)
+            .align_y(align)
+            ._boxed(),
+            Orientation::Responsive => Row::with_children([
+                content(label, description, error)._boxed(),
+                control(field.control, false)._boxed(),
+            ])
+            .spacing(8)
+            .align_y(align)
+            ._boxed(),
         };
 
         // The label focuses (or toggles) the control (`htmlFor`).
-        Labelled::new(field).into()
+        Labelled::new(field)._boxed()
     }
 }
 
@@ -282,8 +308,8 @@ impl<'a, Message: 'a> FieldSet<'a, Message> {
     }
 
     /// Appends a field (or any element).
-    pub fn push(mut self, field: impl Into<Element<'a, Message>>) -> Self {
-        self.fields.push(field.into());
+    pub fn push(mut self, field: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.fields.push(field._boxed());
         self
     }
 
@@ -301,23 +327,28 @@ impl<'a, Message: 'a> From<FieldSet<'a, Message>> for Element<'a, Message> {
 
         // `mb-1.5 font-medium`; the description follows a `legend` with
         // `-mt-1.5`.
-        let header = Column::new()
-            .push(set.legend.map(|legend| {
-                let size = match variant {
-                    LegendVariant::Legend => style::text::BASE,
-                    LegendVariant::Label => style::text::SM,
-                };
+        let mut header_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(legend) = set.legend {
+            let size = match variant {
+                LegendVariant::Legend => style::text::BASE,
+                LegendVariant::Label => style::text::SM,
+            };
 
+            header_children.push(
                 text(legend)
                     .size(size)
                     .line_height(style::text::leading(size))
                     .font(font::medium())
-            }))
-            .push(set.description.map(description))
-            .spacing(match variant {
-                LegendVariant::Legend => 0,
-                LegendVariant::Label => 6,
-            });
+                    ._boxed(),
+            );
+        }
+        if let Some(desc) = set.description {
+            header_children.push(description(desc));
+        }
+        let header = Column::with_children(header_children).spacing(match variant {
+            LegendVariant::Legend => 0,
+            LegendVariant::Label => 6,
+        });
 
         // `gap-4` (`gap-3` around checkbox and radio groups).
         Column::new()
@@ -325,14 +356,14 @@ impl<'a, Message: 'a> From<FieldSet<'a, Message>> for Element<'a, Message> {
             .push(field_group(set.fields).spacing(set.spacing))
             .spacing(if set.spacing < 20.0 { 12 } else { 16 })
             .width(Length::Fill)
-            .into()
+            ._boxed()
     }
 }
 
 /// A stack of fields (`FieldGroup`: `flex-col gap-5`).
 pub fn field_group<'a, Message: 'a>(
     fields: impl IntoIterator<Item = Element<'a, Message>>,
-) -> Column<'a, Message> {
+) -> Column<Element<'a, Message>> {
     Column::with_children(fields)
         .spacing(20)
         .width(Length::Fill)
@@ -344,32 +375,33 @@ pub fn field_separator<'a, Message: 'a>(label: Option<&str>) -> Element<'a, Mess
     // The negative margins eat into the gaps around the separator; the
     // 20px tall content overflows its 4px slot.
     let content: Element<'a, Message> = match label {
-        None => super::separator::separator().into(),
-        Some(label) => Row::new()
-            .push(super::separator::separator())
-            .push(
-                // `text-muted-foreground px-2 bg-background`
-                container(
-                    text(label.to_owned())
-                        .size(style::text::SM)
-                        .line_height(iced::Pixels(20.0))
-                        .style(muted),
-                )
-                .padding([0, 8])
-                .style(|theme: &Theme| container::Style {
-                    background: Some(Background::Color(tokens(theme).palette.background)),
-                    ..container::Style::default()
-                }),
+        None => super::separator::separator()._boxed(),
+        Some(label) => Row::with_children([
+            super::separator::separator()._boxed(),
+            // `text-muted-foreground px-2 bg-background`
+            container(
+                text(label.to_owned())
+                    .size(style::text::SM)
+                    .line_height(iced::Pixels(20.0))
+                    .style(muted),
             )
-            .push(super::separator::separator())
-            .align_y(Alignment::Center)
-            .into(),
+            .padding([0, 8])
+            .style(|theme: &Theme| container::Style {
+                background: Some(Background::Color(tokens(theme).palette.background)),
+                ..container::Style::default()
+            })
+            ._boxed(),
+            super::separator::separator()._boxed(),
+        ])
+        .align_y(Alignment::Center)
+        ._boxed(),
     };
 
-    Element::new(Overflow {
+    Overflow {
         content,
         height: 4.0,
-    })
+    }
+    ._boxed()
 }
 
 /// Lays out its content at its natural height, centered on a slot of the
@@ -379,37 +411,30 @@ struct Overflow<'a, Message> {
     height: f32,
 }
 
+impl<Message> Meta for Overflow<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Overflow<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(self.height))
     }
 
-    fn size(&self) -> iced::Size<Length> {
-        iced::Size::new(Length::Fill, Length::Fixed(self.height))
-    }
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        let width = limits.max.width;
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let width = limits.max().width;
-        let content = self.content.as_widget_mut().layout(
+        self.content.layout(
             &mut tree.children[0],
             renderer,
-            &layout::Limits::new(iced::Size::ZERO, iced::Size::new(width, f32::INFINITY)),
+            &layout::Limits::new(Size::ZERO, Size::new(width, f32::INFINITY)),
         );
-        let offset = (self.height - content.size().height) / 2.0;
 
-        layout::Node::with_children(
-            iced::Size::new(width, self.height),
-            vec![content.move_to(iced::Point::new(0.0, offset))],
-        )
+        let offset = (self.height - tree.children[0].size.height) / 2.0;
+
+        tree.size = Size::new(width, self.height);
+        tree.children[0].translation = Vector::new(0.0, offset);
     }
 
     fn draw(
@@ -418,16 +443,18 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Overflow<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: iced::mouse::Cursor,
         viewport: &iced::Rectangle,
     ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
+        let (content_layout, content_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content.draw(
+            content_tree,
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            content_layout,
             cursor,
             viewport,
         );
@@ -436,16 +463,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Overflow<'_, Message> {
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &iced::Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn iced::advanced::widget::Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let (content_layout, content_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .operate(content_tree, content_layout, viewport, renderer, operation);
     }
 }
 
@@ -455,7 +481,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Overflow<'_, Message> {
 ///
 /// The whole card is pressable: pass the message of its control.
 pub fn choice_card<'a, Message: Clone + 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     checked: bool,
     on_press: Option<Message>,
 ) -> Element<'a, Message> {
@@ -481,9 +507,9 @@ pub fn choice_card<'a, Message: Clone + 'a>(
     // a checkbox or a switch here. A card around a mere indicator takes it
     // instead, with the ring of the controls (`focus-visible:ring-3`).
     if interactive {
-        super::button::focus_ring(card.yield_focus(true), |t| t.radius_lg()).into()
+        super::button::focus_ring(card.yield_focus(true), |t| t.radius_lg())._boxed()
     } else {
-        card.into()
+        card._boxed()
     }
 }
 

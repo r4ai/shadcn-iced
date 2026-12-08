@@ -24,7 +24,7 @@
 //! # fn view<'a>(fruit: Option<&'static str>) -> iced::Element<'a, Message> {
 //! native_select(&["Apple", "Banana", "Blueberry"][..], fruit, Message::Fruit)
 //!     .placeholder("Select a fruit")
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::icon::lucide;
@@ -33,13 +33,15 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
-use iced::advanced::widget::{Operation, Tree, operation, tree};
-use iced::advanced::{Clipboard, Shell, Widget, overlay, renderer};
+use iced::advanced::shell::Bus;
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, operation, tree};
+use iced::advanced::{Shell, overlay, renderer};
 use iced::keyboard::{self, key};
 use iced::overlay::menu;
 use iced::time::Instant;
 use iced::widget::pick_list::{Handle, Icon, PickList, Status, Style};
 use iced::widget::text;
+use iced::Renderer;
 use iced::{
     Background, Border, Color, Event, Length, Padding, Pixels, Rectangle, Size as Dimensions,
     Theme, Vector, border, mouse, touch,
@@ -227,9 +229,13 @@ where
         let pick = {
             let on_select = on_select.clone();
 
-            PickList::new(options.clone(), selected.clone(), move |option| {
-                on_select(option)
+            // TODO(port): HEAD `PickList::new(selected, options, to_string)`
+            // takes the label function third; the message comes from
+            // `.on_select(..)`.
+            PickList::new(selected.clone(), options.clone(), |option: &T| {
+                option.to_string()
             })
+            .on_select(move |option| on_select(option))
         };
 
         let pick = match placeholder {
@@ -240,7 +246,7 @@ where
         let pick = pick
             .width(width)
             .text_size(style::text::SM)
-            .text_line_height(text::LineHeight::Absolute(Pixels(20.0)))
+            .line_height(text::LineHeight::Absolute(Pixels(20.0)))
             // `h-8 py-1` (`h-7 py-0.5`), `pl-2.5` and `pr-8` inside the
             // border, the chevron at `right-2.5`.
             .padding(Padding {
@@ -260,21 +266,22 @@ where
                 font: font::ICONS,
                 code_point: lucide::CHEVRON_DOWN.codepoint(),
                 size: Some(Pixels(16.0)),
-                line_height: text::LineHeight::Relative(1.0),
+                line_height: Some(text::LineHeight::Relative(1.0)),
                 shaping: text::Shaping::Basic,
             }))
             .style(move |theme, status| field_style(theme, status, size, invalid, disabled))
             .menu_style(menu_style);
 
-        Element::new(Field {
-            pick: pick.into(),
+        Field {
+            pick: pick._boxed(),
             options,
             selected,
             on_select,
             size,
             disabled,
             invalid,
-        })
+        }
+        ._boxed()
     }
 }
 
@@ -298,6 +305,9 @@ struct State {
     /// The option picked with the keyboard while the list is open: once it
     /// is selected, the list opens again to highlight it.
     picked: Option<usize>,
+    /// The window size last seen in `overlay`, for probing the `PickList`
+    /// overlay from `update` (see `is_open`).
+    window: Option<Dimensions>,
 }
 
 impl operation::Focusable for State {
@@ -325,20 +335,31 @@ where
     fn is_open(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
     ) -> bool {
-        self.pick
-            .as_widget_mut()
+        // TODO(port): HEAD `Widget::overlay` needs the window size, which
+        // `update` does not have: the last one seen in `overlay`, or the
+        // viewport size as an approximation. The overlay built here is
+        // only probed for emptiness and then dropped.
+        let window = tree
+            .state
+            .downcast_ref::<State>()
+            .window
+            .unwrap_or_else(|| Dimensions::new(viewport.width, viewport.height));
+
+        !self
+            .pick
             .overlay(
                 &mut tree.children[0],
                 layout,
                 renderer,
                 viewport,
                 Vector::ZERO,
+                window,
             )
-            .is_some()
+            .is_empty()
     }
 
     /// Opens or closes the list, by clicking the [`PickList`] where the
@@ -346,9 +367,9 @@ where
     fn toggle(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
         open: bool,
     ) {
@@ -356,20 +377,24 @@ where
             return;
         }
 
-        // The click is for the pick list alone: its own shell.
-        let mut messages = Vec::new();
-        let mut shell = Shell::new(&mut messages);
+        // The click is for the pick list alone: its own shell, derived
+        // from the current one as HEAD has no free-standing `Shell::new`
+        // with just a message buffer. Its messages, capture, redraw and
+        // clipboard requests are dropped, as before.
+        let mut bus = Bus::new();
+        let mut inner = shell.local(&mut bus);
 
-        self.pick.as_widget_mut().update(
+        self.pick.update(
             &mut tree.children[0],
             &Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
             layout,
             mouse::Cursor::Available(layout.bounds().center()),
             renderer,
-            clipboard,
-            &mut shell,
+            &mut inner,
             viewport,
         );
+
+        drop(inner);
     }
 
     /// Adds `text` to the search typed ahead, and returns the option it
@@ -398,25 +423,25 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.pick.as_widget_mut().update(
+        self.pick.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
     }
 }
+
+impl<T, Message> Meta for Field<'_, T, Message> {}
 
 impl<'a, T, Message> Widget<Message, Theme, iced::Renderer> for Field<'a, T, Message>
 where
@@ -431,33 +456,26 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.pick)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.pick));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.pick));
     }
 
     fn size(&self) -> Dimensions<Length> {
-        self.pick.as_widget().size()
+        self.pick.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.pick
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.pick.layout(&mut tree.children[0], renderer, limits);
+
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        _viewport: &Rectangle,
         _renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -470,10 +488,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -495,8 +512,8 @@ where
             && Some(picked) == current
         {
             tree.state.downcast_mut::<State>().picked = None;
-            self.toggle(tree, layout, renderer, clipboard, viewport, false);
-            self.toggle(tree, layout, renderer, clipboard, viewport, true);
+            self.toggle(tree, layout, renderer, shell, viewport, false);
+            self.toggle(tree, layout, renderer, shell, viewport, true);
             shell.request_redraw();
         }
 
@@ -526,19 +543,19 @@ where
                     keyboard::Key::Named(key::Named::ArrowDown | key::Named::ArrowUp)
                         if modifiers.alt() =>
                     {
-                        self.toggle(tree, layout, renderer, clipboard, viewport, !is_open);
+                        self.toggle(tree, layout, renderer, shell, viewport, !is_open);
                         None
                     }
                     keyboard::Key::Named(key::Named::F4 | key::Named::Enter) => {
-                        self.toggle(tree, layout, renderer, clipboard, viewport, !is_open);
+                        self.toggle(tree, layout, renderer, shell, viewport, !is_open);
                         None
                     }
                     keyboard::Key::Named(key::Named::Space) if !typing => {
-                        self.toggle(tree, layout, renderer, clipboard, viewport, !is_open);
+                        self.toggle(tree, layout, renderer, shell, viewport, !is_open);
                         None
                     }
                     keyboard::Key::Named(key::Named::Escape) if is_open => {
-                        self.toggle(tree, layout, renderer, clipboard, viewport, false);
+                        self.toggle(tree, layout, renderer, shell, viewport, false);
                         None
                     }
                     // Like a closed native `<select>`: the next or previous
@@ -561,7 +578,7 @@ where
                     keyboard::Key::Character(c) if plain => self.type_ahead(tree, c, now, current),
                     _ => {
                         self.forward(
-                            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+                            tree, event, layout, cursor, renderer, shell, viewport,
                         );
                         return;
                     }
@@ -586,7 +603,7 @@ where
         }
 
         self.forward(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+            tree, event, layout, cursor, renderer, shell, viewport,
         );
     }
 
@@ -596,7 +613,7 @@ where
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -638,7 +655,7 @@ where
             );
         }
 
-        self.pick.as_widget().draw(
+        self.pick.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -666,7 +683,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
@@ -679,7 +696,7 @@ where
             };
         }
 
-        self.pick.as_widget().mouse_interaction(
+        self.pick.mouse_interaction(
             &tree.children[0],
             layout,
             cursor,
@@ -691,17 +708,21 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        self.pick.as_widget_mut().overlay(
+        window: Dimensions,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        tree.state.downcast_mut::<State>().window = Some(window);
+
+        self.pick.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }

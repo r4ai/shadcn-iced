@@ -7,6 +7,8 @@ use shadcn_iced_core::{Element, style, tokens};
 
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Theme};
 
 enum Item<'a, Message> {
@@ -50,8 +52,8 @@ impl<'a, Message: Clone + 'a> Breadcrumb<'a, Message> {
     }
 
     /// Appends a custom item, e.g. a dropdown menu.
-    pub fn item(mut self, element: impl Into<Element<'a, Message>>) -> Self {
-        self.items.push(Item::Custom(element.into()));
+    pub fn item(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.items.push(Item::Custom(element._boxed()));
         self
     }
 
@@ -78,7 +80,7 @@ fn link_style(theme: &Theme, status: Status) -> Style {
 impl<'a, Message: Clone + 'a> From<Breadcrumb<'a, Message>> for Element<'a, Message> {
     fn from(breadcrumb: Breadcrumb<'a, Message>) -> Self {
         // `flex items-center gap-1.5 text-sm text-muted-foreground`
-        let mut row = Row::new().spacing(6).align_y(Alignment::Center);
+        let mut children: Vec<Element<'a, Message>> = Vec::new();
         let count = breadcrumb.items.len();
 
         for (index, item) in breadcrumb.items.into_iter().enumerate() {
@@ -97,9 +99,9 @@ impl<'a, Message: Clone + 'a> From<Breadcrumb<'a, Message>> for Element<'a, Mess
                     // Like an `<a href>`, Tab reaches a link; it shows the
                     // focus ring of the other controls.
                     if interactive {
-                        super::button::focus_ring(link, |t| t.radius_sm()).into()
+                        super::button::focus_ring(link, |t| t.radius_sm())._boxed()
                     } else {
-                        link.into()
+                        link._boxed()
                     }
                 }
                 // `text-foreground font-normal`
@@ -108,30 +110,37 @@ impl<'a, Message: Clone + 'a> From<Breadcrumb<'a, Message>> for Element<'a, Mess
                     .line_height(style::text::leading(style::text::SM))
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.foreground),
-                    })
-                    .into(),
+                    selection: None,
+    })
+                    ._boxed(),
                 Item::Ellipsis => iced::widget::container(lucide::ELLIPSIS.sized(16).style(muted))
                     // `size-5 [&>svg]:size-4`
                     .center(20)
-                    .into(),
+                    ._boxed(),
                 Item::Custom(element) => element,
             };
 
-            row = row.push(element);
+            children.push(element);
 
             if index + 1 < count {
                 // `[&>svg]:size-3.5`
-                row = row.push(breadcrumb.separator.sized(14).style(muted));
+                children.push(breadcrumb.separator.sized(14).style(muted)._boxed());
             }
         }
 
         // `flex-wrap`
-        row.wrap().vertical_spacing(6).into()
+        Row::with_children(children)
+            .spacing(6)
+            .align_y(Alignment::Center)
+            .wrap()
+            .vertical_spacing(6)
+            ._boxed()
     }
 }
 
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+    selection: None,
     }
 }

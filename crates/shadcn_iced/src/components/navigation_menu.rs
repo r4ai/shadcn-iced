@@ -17,7 +17,7 @@
 //! navigation_menu()
 //!     .menu("Getting started", link("Introduction", "Re-usable components.", Message::Intro))
 //!     .link("Docs", Message::Docs)
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::icon::{Icon, lucide};
@@ -30,6 +30,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 use iced::time::Duration;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Background, Length, Padding, Theme, border};
 
 enum Entry<'a, Message> {
@@ -55,9 +57,9 @@ impl<'a, Message: Clone + 'a> NavigationMenu<'a, Message> {
     pub fn menu(
         mut self,
         label: impl Into<String>,
-        content: impl Into<Element<'a, Message>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Self {
-        self.entries.push(Entry::Menu(label.into(), content.into()));
+        self.entries.push(Entry::Menu(label.into(), content._boxed()));
         self
     }
 
@@ -119,27 +121,27 @@ pub fn link<'a, Message: Clone + 'a>(
     on_press: Message,
 ) -> Element<'a, Message> {
     Pressable::new(
-        Column::new()
-            .push(
-                text(title.into())
+        Column::with_children(vec![
+            text(title.into())
+                .size(style::text::SM)
+                .font(font::medium())
+                .line_height(1.0)
+                ._boxed(),
+            // `line-clamp-2`, without the ellipsis iced cannot draw.
+            container(
+                text(description.into())
                     .size(style::text::SM)
-                    .font(font::medium())
-                    .line_height(1.0),
+                    .line_height(iced::Pixels(20.0))
+                    .style(|theme: &Theme| text::Style {
+                        color: Some(tokens(theme).palette.muted_foreground),
+                        selection: None,
+                    }),
             )
-            .push(
-                // `line-clamp-2`, without the ellipsis iced cannot draw.
-                container(
-                    text(description.into())
-                        .size(style::text::SM)
-                        .line_height(iced::Pixels(20.0))
-                        .style(|theme: &Theme| text::Style {
-                            color: Some(tokens(theme).palette.muted_foreground),
-                        }),
-                )
-                .max_height(40)
-                .clip(true),
-            )
-            .spacing(4),
+            .height(Length::Fit.max(40.0))
+            .clip(true)
+            ._boxed(),
+        ])
+        .spacing(4),
     )
     .on_press(on_press)
     .padding(8)
@@ -147,7 +149,7 @@ pub fn link<'a, Message: Clone + 'a>(
     .style(link_style)
     .focusable(true)
     .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_md()))
-    .into()
+    ._boxed()
 }
 
 /// A link with an icon (`NavigationMenuLink` with `flex-row items-center
@@ -174,7 +176,7 @@ pub fn icon_link<'a, Message: Clone + 'a>(
     .style(link_style)
     .focusable(true)
     .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_md()))
-    .into()
+    ._boxed()
 }
 
 /// The style of the popup (`rounded-lg bg-popover shadow ring-1
@@ -204,13 +206,13 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
             Entry::Menu(title, content) => {
                 // `ml-1 size-3 top-px`
                 let trigger = Pressable::new(
-                    Row::new()
-                        .push(label(title))
-                        .push(
-                            container(lucide::CHEVRON_DOWN.sized(12))
-                                .padding(Padding::ZERO.top(1).left(4)),
-                        )
-                        .align_y(Alignment::Center),
+                    Row::with_children(vec![
+                        label(title)._boxed(),
+                        container(lucide::CHEVRON_DOWN.sized(12))
+                            .padding(Padding::ZERO.top(1).left(4))
+                            ._boxed(),
+                    ])
+                    .align_y(Alignment::Center),
                 )
                 .padding([8, 10])
                 .height(36)
@@ -239,7 +241,7 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                             border::rounded(t.radius_lg()),
                         )
                     })
-                    .into()
+                    ._boxed()
             }
             Entry::Link(title, on_press) => Pressable::new(label(title))
                 .on_press(on_press)
@@ -248,10 +250,10 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                 .style(trigger_style)
                 .focusable(true)
                 .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_lg()))
-                .into(),
+                ._boxed(),
         });
 
         // `gap-0`; the arrow keys move the focus between the items.
-        roving(Row::with_children(items).align_y(Alignment::Center)).into()
+        roving(Row::with_children(items).align_y(Alignment::Center))._boxed()
     }
 }

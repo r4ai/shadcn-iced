@@ -6,7 +6,7 @@
 //! # use shadcn_iced::pagination::pagination;
 //! # #[derive(Clone)] enum Message { Page(usize) }
 //! # fn view<'a>(page: usize) -> iced::Element<'a, Message> {
-//! pagination(page, 10, Message::Page).into()
+//! pagination(page, 10, Message::Page)._boxed()
 //! # }
 //! ```
 use super::button::{self, Button, Variant};
@@ -16,6 +16,7 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::{Element, font, math, tokens};
 
 use iced::widget::{Row, container, text};
+use iced::advanced::Widget as _;
 use iced::{Alignment, Length, Padding, Theme};
 
 /// A pagination. See the [module documentation](self).
@@ -123,7 +124,7 @@ fn step<'a, Message: Clone + 'a>(
     });
 
     // A link styled as a button, focusable like one.
-    button::focus_ring(pressable, move |t| size.radius(t)).into()
+    button::focus_ring(pressable, move |t| size.radius(t))._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Message> {
@@ -167,10 +168,11 @@ impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Mess
                     None => container(lucide::ELLIPSIS.sized(16).style(|theme: &Theme| {
                         iced::widget::text::Style {
                             color: Some(tokens(theme).palette.foreground),
-                        }
+                        selection: None,
+    }
                     }))
                     .center(32)
-                    .into(),
+                    ._boxed(),
                 });
             }
         }
@@ -185,7 +187,7 @@ impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Mess
         }
 
         // `mx-auto flex w-full justify-center`
-        container(row).center_x(Length::Fill).into()
+        container(row).center_x(Length::Fill)._boxed()
     }
 }
 

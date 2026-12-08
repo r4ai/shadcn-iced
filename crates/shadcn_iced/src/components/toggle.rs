@@ -7,7 +7,7 @@
 //! # use shadcn_iced_core::icon::lucide;
 //! # #[derive(Clone)] enum Message { Bold(bool) }
 //! # fn view<'a>(bold: bool) -> iced::Element<'a, Message> {
-//! toggle(bold).icon(lucide::BOLD).on_toggle(Message::Bold).into()
+//! toggle(bold).icon(lucide::BOLD).on_toggle(Message::Bold)._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;
@@ -17,6 +17,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Background, Border, Color, Length, Padding, Theme};
 
 /// The visual style of a [`Toggle`].
@@ -200,14 +202,20 @@ impl<'a, Message: Clone + 'a> From<Toggle<'a, Message>> for Element<'a, Message>
         let icon_only = toggle.icon.is_some() && toggle.label.is_none();
 
         // `gap-1`
-        let content = Row::new()
-            .push(toggle.icon.map(|icon| icon.sized(size.icon_size())))
-            .push(toggle.label.map(|label| {
+        let mut content_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(icon) = toggle.icon {
+            content_children.push(icon.sized(size.icon_size())._boxed());
+        }
+        if let Some(label) = toggle.label {
+            content_children.push(
                 text(label)
                     .size(size.text_size())
                     .font(font::medium())
                     .wrapping(text::Wrapping::None)
-            }))
+                    ._boxed(),
+            );
+        }
+        let content = Row::with_children(content_children)
             .spacing(4)
             .align_y(Alignment::Center)
             .height(Length::Fill);
@@ -248,12 +256,12 @@ impl<'a, Message: Clone + 'a> From<Toggle<'a, Message>> for Element<'a, Message>
             iced::widget::container(content)
                 .center_x(Length::Shrink)
                 .height(Length::Fill)
-                .into()
+                ._boxed()
         } else {
             iced::widget::container(content)
                 .center_x(Length::Fill)
                 .height(Length::Fill)
-                .into()
+                ._boxed()
         };
 
         // Joined group items: `first:rounded-l-lg last:rounded-r-lg`
@@ -314,7 +322,7 @@ impl<'a, Message: Clone + 'a> From<Toggle<'a, Message>> for Element<'a, Message>
                     )
                 })
             })
-            .into()
+            ._boxed()
     }
 }
 

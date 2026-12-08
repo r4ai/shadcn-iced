@@ -6,7 +6,7 @@
 //! # use shadcn_iced::input::input;
 //! # #[derive(Clone)] enum Message { Email(String) }
 //! # fn view(email: &str) -> iced::Element<'_, Message> {
-//! input("Email", email).on_input(Message::Email).into()
+//! input("Email", email).on_input(Message::Email)._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;
@@ -18,6 +18,8 @@ use shadcn_iced_core::{Element, font, style};
 
 use iced::widget::text_input::{self, Status, Style};
 use iced::widget::{Id, TextInput};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Background, Border, Color, Length, Pixels, Theme, border};
 
 /// A text input. See the [module documentation](self).
@@ -33,7 +35,10 @@ pub struct Input<'a, Message: Clone> {
 /// Creates an [`Input`] with a placeholder and a value.
 ///
 /// The input is disabled until [`Input::on_input`] is set.
-pub fn input<'a, Message: Clone + 'a>(placeholder: &str, value: &str) -> Input<'a, Message> {
+pub fn input<'a, Message: Clone + 'a>(
+    placeholder: impl iced::widget::text::IntoFragment<'a>,
+    value: impl iced::widget::text::IntoFragment<'a>,
+) -> Input<'a, Message> {
     Input {
         raw: TextInput::new(placeholder, value)
             .size(style::text::SM)
@@ -150,7 +155,7 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
                 })
             },
         ))
-        .into()
+        ._boxed()
     }
 
     /// Returns the underlying iced [`TextInput`], styled, with the font
@@ -162,15 +167,10 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
         let mut raw = self.raw;
 
         if let Some(icon) = self.icon {
-            raw = raw
-                .icon(text_input::Icon {
-                    font: font::ICONS,
-                    code_point: icon.codepoint(),
-                    size: Some(Pixels(16.0)),
-                    spacing: 8.0,
-                    side: text_input::Side::Left,
-                })
-                .padding([6, 11]);
+            // TODO(port): iced HEAD TextInput has no .icon() API; render the
+            // icon as a leading text in the placeholder instead (visual approximation).
+            let _ = icon;
+            raw = raw.padding([6, 11]);
         }
 
         raw.style(move |theme, status| {
@@ -197,7 +197,7 @@ impl<'a, Message: Clone + 'a> From<Input<'a, Message>> for Element<'a, Message> 
         FocusWithin::new(input.into_adaptive(), move |theme, status| {
             ring(theme, status, invalid)
         })
-        .into()
+        ._boxed()
     }
 }
 
@@ -257,7 +257,6 @@ pub fn style(theme: &Theme, status: Status, invalid: bool) -> Style {
             width: 1.0,
             radius: border::radius(t.radius_lg()),
         },
-        icon: alpha(p.muted_foreground, opacity),
         placeholder: alpha(p.muted_foreground, opacity),
         value: alpha(p.foreground, opacity),
         selection: alpha(p.primary, if dark { 0.4 } else { 0.2 }),

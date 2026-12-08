@@ -6,7 +6,7 @@
 //! # use shadcn_iced::slider::slider;
 //! # #[derive(Clone)] enum Message { Volume(f32) }
 //! # fn view<'a>(volume: f32) -> iced::Element<'a, Message> {
-//! slider(0.0..=100.0, volume, Message::Volume).into()
+//! slider(0.0..=100.0, volume, Message::Volume)._boxed()
 //! # }
 //! ```
 //!
@@ -18,9 +18,10 @@ use shadcn_iced_core::{Element, math, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::Shell;
 use iced::keyboard::{self, key::Named};
+use iced::Renderer;
 use iced::{
     Background, Border, Color, Event, Length, Rectangle, Size, Theme, border, mouse, touch,
 };
@@ -309,6 +310,8 @@ impl State {
     }
 }
 
+impl<Message> Meta for Slider<'_, Message> {}
+
 impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -328,10 +331,10 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
 
     fn layout(
         &mut self,
-        _tree: &mut Tree,
+        tree: &mut Tree,
         _renderer: &iced::Renderer,
         limits: &layout::Limits,
-    ) -> layout::Node {
+    ) {
         let size = if self.vertical() {
             // `data-vertical:min-h-40`
             let height = match self.height {
@@ -347,13 +350,14 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             limits.resolve(self.width, TRACK, Size::new(0.0, TRACK))
         };
 
-        layout::Node::new(size)
+        tree.size = size;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        _viewport: &Rectangle,
         _renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -377,10 +381,9 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _renderer: &iced::Renderer,
-        _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -589,7 +592,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
         renderer: &mut iced::Renderer,
         theme: &Theme,
         _style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
     ) {
@@ -708,7 +711,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
         _renderer: &iced::Renderer,
@@ -733,7 +736,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
 
 impl<'a, Message: Clone + 'a> From<Slider<'a, Message>> for Element<'a, Message> {
     fn from(slider: Slider<'a, Message>) -> Self {
-        Element::new(slider)
+        slider._boxed()
     }
 }
 

@@ -17,7 +17,7 @@
 //! # fn view<'a>() -> iced::Element<'a, Message> {
 //! menubar()
 //!     .menu("File", menu().item(item("New Tab").shortcut("⌘T").on_select(Message::New)))
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 use super::menu::{Kind, Menu, menu_tokens};
@@ -28,6 +28,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::widget::button::{Status, Style};
 use iced::widget::{container, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Background, Length, Theme, border};
 
 /// A menubar. See the [module documentation](self).
@@ -105,6 +107,7 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
                 let anchor_width = menu.anchor_min_width();
 
                 // `align="start" alignOffset={-4} sideOffset={8}`
+                let menu: Element<'a, Message> = menu.into();
                 let anchored = Anchored::new(trigger, menu)
                     .side(Side::Bottom)
                     .align(Align::Start)
@@ -146,6 +149,6 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
                     ..container::Style::default()
                 }
             })
-            .into()
+            ._boxed()
     }
 }

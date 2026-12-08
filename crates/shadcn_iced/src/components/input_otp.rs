@@ -6,7 +6,7 @@
 //! # use shadcn_iced::input_otp::input_otp;
 //! # #[derive(Clone)] enum Message { Code(String) }
 //! # fn view(code: &str) -> iced::Element<'_, Message> {
-//! input_otp(6, code, Message::Code).groups(&[3, 3]).into()
+//! input_otp(6, code, Message::Code).groups(&[3, 3])._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::Otp;
@@ -15,8 +15,10 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::Renderer as _;
+use iced::advanced::Widget as _;
 use iced::advanced::renderer;
 use iced::advanced::text::{self as advanced_text, Renderer as _};
+use iced::Renderer;
 use iced::{Background, Border, Color, Pixels, Point, Rectangle, Size, Theme, alignment, border};
 
 /// `size-8`
@@ -151,7 +153,7 @@ impl<'a, Message: Clone + 'a> From<InputOtp<'a, Message>> for Element<'a, Messag
                     disabled,
                 );
             })
-            .into()
+            ._boxed()
     }
 }
 
@@ -308,6 +310,8 @@ fn draw(
                     align_y: alignment::Vertical::Center,
                     shaping: advanced_text::Shaping::Basic,
                     wrapping: advanced_text::Wrapping::None,
+                    ellipsis: advanced_text::Ellipsis::None,
+                    hint_factor: None,
                 },
                 content.center(),
                 p.foreground,

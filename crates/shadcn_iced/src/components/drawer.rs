@@ -8,7 +8,7 @@
 //! # use shadcn_iced::drawer::drawer;
 //! # #[derive(Clone)] enum Message { Open, Close }
 //! # fn view<'a>(open: bool) -> iced::Element<'a, Message> {
-//! drawer(button("Open Drawer").variant(Variant::Outline).on_press(Message::Open), open)
+//! drawer(iced::Element::from(button("Open Drawer").variant(Variant::Outline).on_press(Message::Open)), open)
 //!     .title("Move Goal")
 //!     .description("Set your daily activity goal.")
 //!     .on_close(Message::Close)
@@ -20,6 +20,8 @@ use shadcn_iced_core::primitive::layer::{Animation, Edge};
 use shadcn_iced_core::{Element, tokens};
 
 use iced::widget::{Column, Row, container, space};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Background, Border, Length, Padding, Theme, border};
 
 /// The direction a [`Drawer`] is swiped to close it, i.e. the edge of the
@@ -63,11 +65,11 @@ pub struct Drawer<'a, Message> {
 
 /// Creates a [`Drawer`] shown at the bottom of the window when `open`.
 pub fn drawer<'a, Message: Clone + 'a>(
-    base: impl Into<Element<'a, Message>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     open: bool,
 ) -> Drawer<'a, Message> {
     Drawer {
-        base: base.into(),
+        base: base._boxed(),
         open,
         direction: Direction::Down,
         swipe_handle: false,
@@ -108,14 +110,14 @@ impl<'a, Message: Clone + 'a> Drawer<'a, Message> {
 
     /// Appends content, in a `flex-1 p-4` area between the header and the
     /// footer.
-    pub fn content(mut self, content: impl Into<Element<'a, Message>>) -> Self {
-        self.content.push(content.into());
+    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer (`mt-auto gap-2 p-4 pt-0`).
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -142,12 +144,18 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
         // `gap-0.5 p-4 pb-0`, centered on the y axis.
         let header =
             (drawer.title.is_some() || drawer.description.is_some()).then(|| {
-                Column::new()
-                    .push(drawer.title.map(super::dialog::title_text))
-                    // `text-balance`
-                    .push(drawer.description.map(|description| {
-                        super::dialog::balanced_description(description, vertical)
-                    }))
+                let mut children: Vec<Element<'a, Message>> = Vec::new();
+                if let Some(title) = drawer.title.clone() {
+                    children.push(super::dialog::title_text(title)._boxed());
+                }
+                // `text-balance`
+                if let Some(description) = drawer.description.clone() {
+                    children.push(super::dialog::balanced_description(
+                        description,
+                        vertical,
+                    ));
+                }
+                Column::with_children(children)
                     .spacing(2)
                     .padding(Padding::new(16.0).bottom(0))
                     .align_x(if vertical {
@@ -170,11 +178,20 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
                 .width(Length::Fill)
         });
 
-        let body = Column::new()
-            .push(header)
-            .push(content)
-            .push((!vertical).then(space::vertical))
-            .push(footer)
+        let mut body_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(header) = header {
+            body_children.push(header._boxed());
+        }
+        if let Some(content) = content {
+            body_children.push(content._boxed());
+        }
+        if !vertical {
+            body_children.push(space::vertical()._boxed());
+        }
+        if let Some(footer) = footer {
+            body_children.push(footer._boxed());
+        }
+        let body = Column::with_children(body_children)
             .width(Length::Fill)
             .height(if vertical {
                 Length::Shrink
@@ -183,10 +200,15 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
             });
 
         let body: Element<'a, Message> = match drawer.max_width {
-            Some(max_width) if vertical => container(body.max_width(max_width))
-                .center_x(Length::Fill)
-                .into(),
-            _ => body.into(),
+            // TODO(port): Column/Container max_width is gone in HEAD;
+            // Fit.max on the column width caps it the same way (guessed),
+            // then the outer container centers it.
+            Some(max_width) if vertical => {
+                container(body.width(Length::Fit.max(max_width)))
+                    .center_x(Length::Fill)
+                    ._boxed()
+            }
+            _ => body._boxed(),
         };
 
         // `after:bg-muted`: `h-3 after:h-1 after:w-24` on the y axis,
@@ -214,10 +236,32 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
         });
 
         let content: Element<'a, Message> = match direction {
-            Direction::Down => Column::new().push(handle).push(body).into(),
-            Direction::Up => Column::new().push(body).push(handle).into(),
-            Direction::Right => Row::new().push(handle).push(body).into(),
-            Direction::Left => Row::new().push(body).push(handle).into(),
+            Direction::Down | Direction::Right => {
+                let mut children: Vec<Element<'a, Message>> = Vec::new();
+                if let Some(handle) = handle {
+                    children.push(handle._boxed());
+                }
+                children.push(body);
+                if vertical {
+                    Column::with_children(children)._boxed()
+                } else {
+                    Row::with_children(children)._boxed()
+                }
+            }
+            Direction::Up => {
+                let mut children: Vec<Element<'a, Message>> = vec![body];
+                if let Some(handle) = handle {
+                    children.push(handle._boxed());
+                }
+                Column::with_children(children)._boxed()
+            }
+            Direction::Left => {
+                let mut children: Vec<Element<'a, Message>> = vec![body];
+                if let Some(handle) = handle {
+                    children.push(handle._boxed());
+                }
+                Row::with_children(children)._boxed()
+            }
         };
 
         let radius = move |r: f32| match direction {
@@ -321,6 +365,6 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
             .padding(padding)
             .backdrop_with(super::dialog::backdrop)
             .on_dismiss_maybe(drawer.on_close)
-            .into()
+            ._boxed()
     }
 }

@@ -6,15 +6,15 @@
 //! # use shadcn_iced::button::{button, Variant};
 //! # use shadcn_iced::hover_card::hover_card;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! hover_card(button("@nextjs").variant(Variant::Link), iced::widget::text("The React Framework")).into()
+//! hover_card(button("@nextjs").variant(Variant::Link), iced::widget::text("The React Framework"))._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::Element;
 use shadcn_iced_core::primitive::anchored::TouchOpen;
 use shadcn_iced_core::primitive::{Anchored, Side};
 
-use iced::Length;
 use iced::time::Duration;
+use iced::{Length, Renderer, Theme};
 
 /// Shows `content` (in a `w-64 p-2.5` panel) below `trigger` after hovering
 /// it for 600ms; it closes 300ms after the cursor leaves (Base UI's
@@ -22,8 +22,8 @@ use iced::time::Duration;
 /// keyboard focus, and with a long press on a touch screen, until a tap
 /// outside (a tap on the trigger still presses it).
 pub fn hover_card<'a, Message: Clone + 'a>(
-    trigger: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
+    trigger: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Anchored<'a, Message> {
     Anchored::new(
         trigger,

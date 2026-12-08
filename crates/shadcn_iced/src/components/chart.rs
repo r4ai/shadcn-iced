@@ -41,13 +41,13 @@ use shadcn_iced_core::{Element, Icon, Mode, Tokens, font, style, tokens};
 
 pub use shadcn_iced_core::primitive::plot::Curve;
 
+use iced::advanced::Shell;
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::overlay;
 use iced::advanced::renderer::{self, Renderer as _};
 use iced::advanced::widget::operation::Focusable;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::alignment;
 use iced::border;
 use iced::widget::canvas::{
@@ -2233,8 +2233,9 @@ impl Chart {
                     .sized(12)
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.muted_foreground),
+                        selection: None,
                     })
-                    .into(),
+                    ._boxed(),
                 None => {
                     let paint = self.paint(series, category);
                     swatch(8.0, move |t| paint(t))
@@ -2249,7 +2250,7 @@ impl Chart {
             ]
             .spacing(6)
             .align_y(Alignment::Center)
-            .into()
+            ._boxed()
         });
 
         let padding = match self.legend_position {
@@ -2266,7 +2267,7 @@ impl Chart {
                 .align_x(Alignment::Center),
         )
         .padding(padding)
-        .into()
+        ._boxed()
     }
 
     /// A function resolving the color of a series (or of a category of a
@@ -2379,7 +2380,7 @@ impl Chart {
                     style::text::leading(style::text::XS)
                 })
                 .font(font::medium())
-                .into()
+                ._boxed()
         };
 
         let value_text = |value: String| -> Element<'a, Message> {
@@ -2399,11 +2400,12 @@ impl Chart {
                         .font(font::mono())
                         .style(|theme: &Theme| text::Style {
                             color: Some(tokens(theme).palette.muted_foreground),
+                            selection: None,
                         }),
                 ]
                 .spacing(2)
-                .into(),
-                None => value.into(),
+                ._boxed(),
+                None => value._boxed(),
             }
         };
 
@@ -2425,8 +2427,9 @@ impl Chart {
                     icon.sized(10)
                         .style(|theme: &Theme| text::Style {
                             color: Some(tokens(theme).palette.muted_foreground),
+                            selection: None,
                         })
-                        .into(),
+                        ._boxed(),
                 ),
                 (None, Indicator::Dot) => Some(swatch(10.0, paint)),
                 (None, Indicator::Line) => Some(bar_indicator(4.0, height, paint)),
@@ -2439,15 +2442,16 @@ impl Chart {
                 .line_height(line)
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.muted_foreground),
+                    selection: None,
                 })
-                .into();
+                ._boxed();
 
             let name = match (&label, nested) {
                 (Some(label), true) => Column::new()
                     .push(label_text(label.clone(), true))
                     .push(name)
                     .spacing(6)
-                    .into(),
+                    ._boxed(),
                 _ => name,
             };
 
@@ -2460,7 +2464,7 @@ impl Chart {
                     } else {
                         Alignment::Center
                     })
-                    .into(),
+                    ._boxed(),
                 None => name,
             };
 
@@ -2471,7 +2475,7 @@ impl Chart {
                 end: if value.is_finite() {
                     value_text(self.format(*value))
                 } else {
-                    Column::new().into()
+                    Column::<iced::Element<'_, Message>>::new()._boxed()
                 },
                 rule: false,
                 align_end: nested,
@@ -2502,11 +2506,14 @@ impl Chart {
         }
 
         // `min-w-32` within a 1px border and `px-2.5`.
-        content = content.push(Element::new(Rows {
-            lines,
-            spacing: 6.0,
-            min_width: 128.0 - 2.0 * 11.0,
-        }));
+        content = content.push(
+            Rows {
+                lines,
+                spacing: 6.0,
+                min_width: 128.0 - 2.0 * 11.0,
+            }
+            ._boxed(),
+        );
 
         container(content)
             .padding([7, 11])
@@ -2529,7 +2536,7 @@ impl Chart {
                     ..container::Style::default()
                 }
             })
-            .into()
+            ._boxed()
     }
 }
 
@@ -2553,7 +2560,7 @@ fn bar_indicator<'a, Message: 'a>(
             border: style::rounded(2.0),
             ..container::Style::default()
         })
-        .into()
+        ._boxed()
 }
 
 /// A dashed vertical line, 3 wide (`w-0 border-[1.5px] border-dashed`).
@@ -2572,18 +2579,19 @@ fn dashed_indicator<'a, Message: 'a>(
     }))
     .spacing(DASH)
     .height(height)
-    .into()
+    ._boxed()
 }
 
 impl<'a, Message: 'a> From<Chart> for Element<'a, Message> {
     fn from(chart: Chart) -> Self {
         let legend = chart.legend.then(|| chart.legend_element());
 
-        Element::new(ChartWidget {
+        ChartWidget {
             chart,
             legend,
             tooltip: None,
-        })
+        }
+        ._boxed()
     }
 }
 
@@ -2717,6 +2725,8 @@ impl<'a, Message: 'a> ChartWidget<'a, Message> {
     }
 }
 
+impl<'a, Message: 'a> Meta for ChartWidget<'a, Message> {}
+
 impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -2726,24 +2736,26 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
         tree::State::new(State::default())
     }
 
-    /// The legend, and a slot for the tooltip, which `layout` fills.
-    fn children(&self) -> Vec<Tree> {
-        self.legend
-            .iter()
-            .map(Tree::new)
-            .chain(self.chart.tooltip.then(Tree::empty))
-            .collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
+    fn diff(&mut self, tree: &mut Tree) {
         let len = usize::from(self.legend.is_some()) + usize::from(self.chart.tooltip);
 
+        // The legend (when present), and a slot for the tooltip, which
+        // `layout` fills.
         if tree.children.len() != len {
-            tree.children = Widget::<Message, Theme, iced::Renderer>::children(self);
+            tree.children.clear();
+
+            if let Some(legend) = &self.legend {
+                tree.children.push(Tree::new(legend));
+            }
+
+            if self.chart.tooltip {
+                tree.children.push(Tree::empty());
+            }
+
             return;
         }
 
-        if let Some(legend) = &self.legend {
+        if let Some(legend) = &mut self.legend {
             tree.children[0].diff(legend);
         }
     }
@@ -2752,30 +2764,26 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
         Size::new(Length::Fill, Length::Fixed(self.chart.height))
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
         let size = limits
             .width(Length::Fill)
             .height(self.chart.height)
             .resolve(Length::Fill, self.chart.height, Size::ZERO);
         let margin = self.chart.margin;
 
-        let mut nodes = Vec::new();
-        let mut trees = tree.children.iter_mut();
+        tree.size = size;
         let mut legend_height = 0.0;
 
         if let Some(legend) = &mut self.legend {
             let available = (size.width - margin.left - margin.right).max(0.0);
-            let node = legend.as_widget_mut().layout(
-                trees.next().expect("legend tree"),
+
+            legend.layout(
+                &mut tree.children[0],
                 renderer,
                 &layout::Limits::new(Size::ZERO, Size::new(available, f32::INFINITY)),
             );
-            let legend_size = node.size();
+
+            let legend_size = tree.children[0].size;
             legend_height = legend_size.height;
 
             let y = match self.chart.legend_position {
@@ -2783,10 +2791,8 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
                 LegendPosition::Bottom => size.height - margin.bottom - legend_size.height,
             };
 
-            nodes.push(node.move_to(Point::new(
-                margin.left + (available - legend_size.width) / 2.0,
-                y,
-            )));
+            tree.children[0].translation =
+                Vector::new(margin.left + (available - legend_size.width) / 2.0, y);
         }
 
         let plot = self.chart.plot(size, legend_height);
@@ -2799,7 +2805,9 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
         // Only the shown tooltip is built and laid out: the layout is
         // invalidated whenever the hovered category changes. When only the
         // pointer moves, `draw` moves the tooltip after it.
-        if let Some(tree) = trees.next() {
+        if self.chart.tooltip {
+            let index = self.tooltip_child();
+
             match shown {
                 Some(target) => {
                     if self
@@ -2807,14 +2815,15 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
                         .as_ref()
                         .is_none_or(|(built, _)| *built != target)
                     {
-                        let tooltip = self.chart.tooltip_element(target);
-                        tree.diff(&tooltip);
+                        let mut tooltip = self.chart.tooltip_element(target);
+                        tree.children[index].diff(&mut tooltip);
                         self.tooltip = Some((target, tooltip));
                     }
 
                     let (_, tooltip) = self.tooltip.as_mut().expect("tooltip");
-                    let node = tooltip.as_widget_mut().layout(
-                        tree,
+
+                    tooltip.layout(
+                        &mut tree.children[index],
                         renderer,
                         &layout::Limits::new(Size::ZERO, Size::INFINITE),
                     );
@@ -2824,26 +2833,29 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
                     } else {
                         target % self.chart.count().max(1)
                     };
-                    let position = self
-                        .chart
-                        .tooltip_position(plot, category, cursor, node.size());
+                    let position = self.chart.tooltip_position(
+                        plot,
+                        category,
+                        cursor,
+                        tree.children[index].size,
+                    );
 
-                    nodes.push(node.move_to(position));
+                    tree.children[index].translation = Vector::new(position.x, position.y);
                 }
                 None => {
                     self.tooltip = None;
-                    nodes.push(layout::Node::default());
+                    tree.children[index].size = Size::ZERO;
+                    tree.children[index].translation = Vector::ZERO;
                 }
             }
         }
-
-        layout::Node::with_children(size, nodes)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -2853,23 +2865,19 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
 
         let shown = self.shown_target(tree.state.downcast_ref::<State>());
         let index = self.tooltip_child();
-        let children: Vec<Layout<'_>> = layout.children().collect();
 
         if let Some(legend) = &mut self.legend {
-            legend
-                .as_widget_mut()
-                .operate(&mut tree.children[0], children[0], renderer, operation);
+            let (layout, tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+            legend.operate(tree, layout, viewport, renderer, operation);
         }
 
         if let Some((built, tooltip)) = &mut self.tooltip
             && Some(*built) == shown
         {
-            tooltip.as_widget_mut().operate(
-                &mut tree.children[index],
-                children[index],
-                renderer,
-                operation,
-            );
+            let (layout, tree) = layout.iter_mut(&mut tree.children).nth(index).unwrap();
+
+            tooltip.operate(tree, layout, viewport, renderer, operation);
         }
     }
 
@@ -2877,10 +2885,9 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _renderer: &iced::Renderer,
-        _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -3012,7 +3019,7 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -3040,18 +3047,10 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
             });
         }
 
-        let children: Vec<Layout<'_>> = layout.children().collect();
-
         if let Some(legend) = &self.legend {
-            legend.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                theme,
-                style,
-                children[0],
-                cursor,
-                viewport,
-            );
+            let (layout, tree) = layout.iter(&tree.children).next().unwrap();
+
+            legend.draw(tree, renderer, theme, style, layout, cursor, viewport);
         }
     }
 
@@ -3061,18 +3060,27 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         _renderer: &iced::Renderer,
         _viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        _window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
         let state = tree.state.downcast_ref::<State>();
-        let target = self.shown_target(state)?;
-        self.shown_tooltip(state)?;
+        let Some(target) = self.shown_target(state) else {
+            return Vec::new();
+        };
 
-        let bounds = layout.bounds();
+        if self.shown_tooltip(state).is_none() {
+            return Vec::new();
+        }
+
+        let bounds = layout.bounds() + translation;
         let index = self.tooltip_child();
-        let laid = layout.children().nth(index)?.bounds();
+        let Some(laid) = tree.children.get(index) else {
+            return Vec::new();
+        };
+        let laid_size = laid.size;
 
         // The tooltip was laid out for the pointer of the last layout:
         // follow the pointer since.
@@ -3085,20 +3093,19 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
             self.chart.plot(bounds.size(), state.legend),
             category,
             state.cursor,
-            laid.size(),
+            laid_size,
         );
-        let position = Point::new(
-            bounds.x + position.x + translation.x,
-            bounds.y + position.y + translation.y,
-        );
+        let position = Point::new(bounds.x + position.x, bounds.y + position.y);
 
-        let (_, tooltip) = self.tooltip.as_mut()?;
+        let Some((_, tooltip)) = self.tooltip.as_mut() else {
+            return Vec::new();
+        };
 
-        Some(overlay::Element::new(Box::new(TooltipOverlay {
+        vec![overlay::Element::new(Box::new(TooltipOverlay {
             tooltip,
             tree: &mut tree.children[index],
-            position,
-        })))
+            layout: Layout::new(laid_size).move_to(position),
+        }))]
     }
 }
 
@@ -3106,47 +3113,33 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
 struct TooltipOverlay<'a, 'b, Message> {
     tooltip: &'b mut Element<'a, Message>,
     tree: &'b mut Tree,
-    /// Where the tooltip is shown, in window coordinates.
-    position: Point,
+    /// Where the tooltip is shown, in window coordinates: the layout
+    /// computed in [`ChartWidget::overlay`] from the chart bounds and
+    /// the current pointer. The tooltip itself is laid out by
+    /// [`ChartWidget::layout`] into `tree`.
+    layout: Layout,
 }
 
 impl<Message> overlay::Overlay<Message, Theme, iced::Renderer> for TooltipOverlay<'_, '_, Message> {
-    fn layout(&mut self, renderer: &iced::Renderer, _bounds: Size) -> layout::Node {
-        self.tooltip
-            .as_widget_mut()
-            .layout(
-                self.tree,
-                renderer,
-                &layout::Limits::new(Size::ZERO, Size::INFINITE),
-            )
-            .move_to(self.position)
-    }
-
+    // TODO(port): HEAD overlays have no `layout()`; the tooltip is laid
+    // out by `ChartWidget::layout` and positioned in its `overlay`,
+    // which stores the layout here.
     fn draw(
         &self,
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
-        let bounds = layout.bounds();
-
-        // The layout of an overlay is only redone with the layout of the
-        // interface: the pointer may have moved the tooltip since.
-        let offset = self.position - bounds.position();
-
-        renderer.with_translation(offset, |renderer| {
-            self.tooltip.as_widget().draw(
-                self.tree,
-                renderer,
-                theme,
-                style,
-                layout,
-                cursor,
-                &Rectangle::INFINITE,
-            );
-        });
+        self.tooltip.draw(
+            self.tree,
+            renderer,
+            theme,
+            style,
+            self.layout,
+            cursor,
+            &Rectangle::INFINITE,
+        );
     }
 }
 
@@ -3175,50 +3168,46 @@ impl<Message> Rows<'_, Message> {
     }
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        self.elements().map(Tree::new).collect()
-    }
+impl<Message> Meta for Rows<'_, Message> {}
 
-    fn diff(&self, tree: &mut Tree) {
-        let elements: Vec<_> = self.elements().collect();
-        tree.diff_children(&elements);
+impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
+    fn diff(&mut self, tree: &mut Tree) {
+        let mut elements = self
+            .lines
+            .iter_mut()
+            .flat_map(|line| [&mut line.start, &mut line.end])
+            .collect::<Vec<_>>();
+
+        tree.diff_children(&mut elements);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
         let loose = limits.loose();
-        let mut trees = tree.children.iter_mut();
-        let mut laid = Vec::new();
+        let mut laid = Vec::with_capacity(self.lines.len());
         let mut width = self.min_width;
 
-        for line in &mut self.lines {
-            let start = line.start.as_widget_mut().layout(
-                trees.next().expect("start tree"),
-                renderer,
-                &loose,
-            );
-            let end =
-                line.end
-                    .as_widget_mut()
-                    .layout(trees.next().expect("end tree"), renderer, &loose);
+        for (index, line) in self.lines.iter_mut().enumerate() {
+            line.start
+                .layout(&mut tree.children[2 * index], renderer, &loose);
+            line.end
+                .layout(&mut tree.children[2 * index + 1], renderer, &loose);
 
-            width = width.max(start.size().width + end.size().width);
-            laid.push((start, end, line.rule, line.align_end));
+            let (a, b) = (
+                tree.children[2 * index].size,
+                tree.children[2 * index + 1].size,
+            );
+
+            width = width.max(a.width + b.width);
+            laid.push((a, b, line.rule, line.align_end));
         }
 
-        let mut nodes = Vec::new();
         let mut y = 0.0;
 
-        for (index, (start, end, rule, align_end)) in laid.into_iter().enumerate() {
+        for (index, (a, b, rule, align_end)) in laid.into_iter().enumerate() {
             if index > 0 {
                 y += self.spacing;
             }
@@ -3229,7 +3218,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
                 y += 8.0 + 1.0 + self.spacing;
             }
 
-            let (a, b) = (start.size(), end.size());
             let height = a.height.max(b.height);
             let offset = |size: Size| {
                 if align_end {
@@ -3239,19 +3227,20 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
                 }
             };
 
-            nodes.push(start.move_to(Point::new(0.0, y + offset(a))));
-            nodes.push(end.move_to(Point::new(width - b.width, y + offset(b))));
+            tree.children[2 * index].translation = Vector::new(0.0, y + offset(a));
+            tree.children[2 * index + 1].translation = Vector::new(width - b.width, y + offset(b));
 
             y += height;
         }
 
-        layout::Node::with_children(Size::new(width, y), nodes)
+        tree.size = Size::new(width, y);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -3260,10 +3249,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
             .iter_mut()
             .flat_map(|line| [&mut line.start, &mut line.end]);
 
-        for ((child, tree), layout) in elements.zip(&mut tree.children).zip(layout.children()) {
-            child
-                .as_widget_mut()
-                .operate(tree, layout, renderer, operation);
+        for (child, (layout, tree)) in elements.zip(layout.iter_mut(&mut tree.children)) {
+            child.operate(tree, layout, viewport, renderer, operation);
         }
     }
 
@@ -3273,12 +3260,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
-        let children: Vec<Layout<'_>> = layout.children().collect();
+        let children: Vec<Layout> = layout
+            .iter(&tree.children)
+            .map(|(layout, _)| layout)
+            .collect();
 
         for (index, line) in self.lines.iter().enumerate() {
             if line.rule {
@@ -3301,9 +3291,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
         }
 
         for ((child, tree), layout) in self.elements().zip(&tree.children).zip(children) {
-            child
-                .as_widget()
-                .draw(tree, renderer, theme, style, layout, cursor, viewport);
+            child.draw(tree, renderer, theme, style, layout, cursor, viewport);
         }
     }
 }

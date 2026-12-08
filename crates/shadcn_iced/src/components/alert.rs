@@ -7,7 +7,9 @@ use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, text};
+use iced::Renderer;
 use iced::{Background, Length, Padding, Theme};
 
 /// The visual style of an [`Alert`].
@@ -46,7 +48,7 @@ pub fn alert<'a, Message: 'a>(title: impl text::IntoFragment<'a>) -> Alert<'a, M
                     .font(font::medium())
                     .line_height(style::text::leading(style::text::SM)),
             )
-            .into(),
+            ._boxed(),
         ),
         description: None,
         action: None,
@@ -68,15 +70,15 @@ impl<'a, Message: 'a> Alert<'a, Message> {
     }
 
     /// Sets a custom description element.
-    pub fn description_element(mut self, description: impl Into<Element<'a, Message>>) -> Self {
-        self.description = Some(Description::Element(description.into()));
+    pub fn description_element(mut self, description: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.description = Some(Description::Element(description._boxed()));
         self
     }
 
     /// Sets an action displayed in the top-right corner (`AlertAction`,
     /// `absolute top-2 right-2`), e.g. an extra small button.
-    pub fn action(mut self, action: impl Into<Element<'a, Message>>) -> Self {
-        self.action = Some(action.into());
+    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        self.action = Some(action._boxed());
         self
     }
 
@@ -95,6 +97,7 @@ fn description_style(theme: &Theme, variant: Variant) -> text::Style {
             Variant::Default => p.muted_foreground,
             Variant::Destructive => alpha(p.destructive, 0.9),
         }),
+        selection: None,
     }
 }
 
@@ -110,26 +113,29 @@ impl<'a, Message: 'a> From<Alert<'a, Message>> for Element<'a, Message> {
                     .line_height(style::text::leading(style::text::SM))
                     .style(move |theme: &Theme| description_style(theme, variant)),
             )
-            .into(),
+            ._boxed(),
             Description::Element(element) => element,
         });
 
         // `gap-0.5`
-        let body = Column::new()
-            .push(alert.title)
-            .push(description)
+        let mut body_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(title) = alert.title {
+            body_children.push(title);
+        }
+        if let Some(description) = description {
+            body_children.push(description);
+        }
+        let body = Column::with_children(body_children)
             .spacing(2)
             .width(Length::Fill);
 
         // `has-[>svg]:gap-x-2 *:[svg]:translate-y-0.5 *:[svg]:size-4`
-        let content = Row::new()
-            .push(
-                alert
-                    .icon
-                    .map(|icon| container(icon.sized(16)).padding([2, 0])),
-            )
-            .push(body)
-            .spacing(8);
+        let mut content_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(icon) = alert.icon {
+            content_children.push(container(icon.sized(16)).padding([2, 0])._boxed());
+        }
+        content_children.push(body._boxed());
+        let content = Row::with_children(content_children).spacing(8);
 
         // `px-2.5 py-2`, `has-data-[slot=alert-action]:pr-18`, plus the
         // 1px border.
@@ -144,16 +150,16 @@ impl<'a, Message: 'a> From<Alert<'a, Message>> for Element<'a, Message> {
             .style(move |theme| self::style(theme, variant));
 
         match alert.action {
-            Some(action) => Stack::new()
-                .push(alert_box)
-                .push(
-                    container(action)
-                        .align_right(Length::Fill)
-                        .padding(Padding::ZERO.top(9).right(9)),
-                )
-                .width(Length::Fill)
-                .into(),
-            None => alert_box.into(),
+            Some(action) => Stack::with_children([
+                alert_box._boxed(),
+                container(action)
+                    .align_right(Length::Fill)
+                    .padding(Padding::ZERO.top(9).right(9))
+                    ._boxed(),
+            ])
+            .width(Length::Fill)
+            ._boxed(),
+            None => alert_box._boxed(),
         }
     }
 }

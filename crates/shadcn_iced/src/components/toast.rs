@@ -13,7 +13,7 @@
 //! # use shadcn_iced::toast::{toaster, Toast};
 //! # #[derive(Clone)] enum Message { Close(u64) }
 //! # fn view<'a>(toasts: &'a [Toast<Message>], content: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
-//! toaster(content, toasts, Message::Close).into()
+//! toaster(content, toasts, Message::Close)._boxed()
 //! # }
 //! ```
 //!
@@ -31,6 +31,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 use iced::keyboard::{Modifiers, key::Named};
 use iced::time::Duration;
 use iced::widget::{Column, Row, container, text};
+use iced::advanced::Widget as _;
+use iced::Renderer;
 use iced::{Alignment, Background, Length, Theme};
 
 /// The type of a [`Toast`], which decides its icon (`type`).
@@ -132,12 +134,12 @@ pub struct Toaster<'a, Message> {
 /// Displays `toasts` over `base`, which is usually the root of your view.
 /// The last toast is the newest.
 pub fn toaster<'a, Message: Clone + 'a>(
-    base: impl Into<Element<'a, Message>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     toasts: &[Toast<Message>],
     on_close: impl Fn(u64) -> Message + 'a,
 ) -> Toaster<'a, Message> {
     Toaster {
-        base: base.into(),
+        base: base._boxed(),
         toasts: toasts.to_vec(),
         on_close: Box::new(on_close),
         limit: 3,
@@ -165,6 +167,7 @@ impl<'a, Message: Clone + 'a> Toaster<'a, Message> {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+    selection: None,
     }
 }
 
@@ -175,23 +178,31 @@ fn view<'a, Message: Clone + 'a>(toast: &Toast<Message>) -> Element<'a, Action<M
     let icon = kind.icon().map(|icon| {
         icon.sized(16).style(move |theme: &Theme| text::Style {
             color: (kind == Kind::Error).then(|| tokens(theme).palette.destructive),
+        selection: None,
         })
     });
 
     // `flex min-w-0 flex-1 flex-col gap-1`
-    let body = Column::new()
-        .push((!toast.title.is_empty()).then(|| {
+    let mut body_children: Vec<Element<'a, Action<Message>>> = Vec::new();
+    if !toast.title.is_empty() {
+        body_children.push(
             text(toast.title.clone())
                 .size(style::text::SM)
                 .line_height(style::text::leading(style::text::SM))
                 .font(font::medium())
-        }))
-        .push(toast.description.clone().map(|description| {
+                ._boxed(),
+        );
+    }
+    if let Some(description) = toast.description.clone() {
+        body_children.push(
             text(description)
                 .size(style::text::SM)
                 .line_height(style::text::leading(style::text::SM))
                 .style(muted)
-        }))
+                ._boxed(),
+        );
+    }
+    let body = Column::with_children(body_children)
         .spacing(4)
         .width(Length::Fill);
 
@@ -211,19 +222,24 @@ fn view<'a, Message: Clone + 'a>(toast: &Toast<Message>) -> Element<'a, Action<M
         .on_press(Action::Dismiss);
 
     // `ToastContent`: `flex items-center gap-3 p-4`
+    let mut row_children: Vec<Element<'a, Action<Message>>> = Vec::new();
+    if let Some(icon) = icon {
+        row_children.push(icon._boxed());
+    }
+    row_children.push(body._boxed());
+    if let Some(action) = action {
+        row_children.push(Element::from(action));
+    }
+    row_children.push(Element::from(close));
     container(
-        Row::new()
-            .push(icon)
-            .push(body)
-            .push(action)
-            .push(close)
+        Row::with_children(row_children)
             .spacing(12)
             .align_y(Alignment::Center),
     )
     // Inside the 1px border, drawn by the stack.
     .padding(17)
     .width(Length::Fill)
-    .into()
+    ._boxed()
 }
 
 /// The style of a toast (`rounded-2xl border bg-popover
@@ -294,13 +310,17 @@ impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message
             .shadows(style::SHADOW_LG);
 
         // `fixed bottom-4 right-4 max-w-sm w-full`
-        Layer::new(toaster.base, container(stack).max_width(384), open)
+        Layer::new(
+            toaster.base,
+            container(stack).width(Length::Fill.max(384.0)),
+            open,
+        )
             .backdrop(None)
             .modal(false)
             .animation(shadcn_iced_core::primitive::layer::Animation::None)
             .align_x(iced::alignment::Horizontal::Right)
             .align_y(iced::alignment::Vertical::Bottom)
             .padding(16)
-            .into()
+            ._boxed()
     }
 }

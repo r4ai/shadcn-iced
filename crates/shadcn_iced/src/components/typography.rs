@@ -6,14 +6,16 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::widget::{Column, Row, Text, container, text};
+use iced::Renderer;
 use iced::{Background, Event, Font, Length, Rectangle, Size, Theme, Vector, border, mouse};
 
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+    selection: None,
     }
 }
 
@@ -40,19 +42,19 @@ pub fn h2<'a>(content: impl text::IntoFragment<'a>) -> Typeset<'a> {
 /// A section heading as in the documentation: an [`h2`] above a bottom
 /// border (`border-b pb-2`) that fills the available width.
 pub fn h2_bordered<'a, Message: 'a>(content: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    Column::new()
-        .push(h2(content))
-        .push(
-            container(iced::widget::space().height(1))
-                .width(Length::Fill)
-                .style(|theme: &Theme| container::Style {
-                    background: Some(Background::Color(tokens(theme).palette.border)),
-                    ..container::Style::default()
-                }),
-        )
-        .spacing(8)
-        .width(Length::Fill)
-        .into()
+    Column::with_children(vec![
+        h2(content)._boxed(),
+        container(iced::widget::space().height(1))
+            .width(Length::Fill)
+            .style(|theme: &Theme| container::Style {
+                background: Some(Background::Color(tokens(theme).palette.border)),
+                ..container::Style::default()
+            })
+            ._boxed(),
+    ])
+    .spacing(8)
+    .width(Length::Fill)
+    ._boxed()
 }
 
 /// `text-2xl font-semibold tracking-tight`
@@ -118,7 +120,7 @@ pub fn inline_code<'a, Message: 'a>(content: impl text::IntoFragment<'a>) -> Ele
         border: border::rounded(4),
         ..container::Style::default()
     })
-    .into()
+    ._boxed()
 }
 
 /// `border-l-2 pl-6 italic`, with the line height of the page (24px).
@@ -126,28 +128,27 @@ pub fn inline_code<'a, Message: 'a>(content: impl text::IntoFragment<'a>) -> Ele
 /// Geist has no italic face: unless one is loaded, the text is slanted like
 /// browsers synthesize an oblique face.
 pub fn blockquote<'a, Message: 'a>(content: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    Row::new()
-        .push(
-            container(iced::widget::space())
-                .width(2)
-                .height(Length::Fill)
-                .style(|theme: &Theme| container::Style {
-                    background: Some(Background::Color(tokens(theme).palette.border)),
-                    ..container::Style::default()
-                }),
+    Row::with_children(vec![
+        container(iced::widget::space())
+            .width(2)
+            .height(Length::Fill)
+            .style(|theme: &Theme| container::Style {
+                background: Some(Background::Color(tokens(theme).palette.border)),
+                ..container::Style::default()
+            })
+            ._boxed(),
+        container(
+            typeset(content.into_fragment().into_owned())
+                .size(style::text::BASE)
+                .line_height(style::text::leading(style::text::BASE))
+                .font(font::sans())
+                .italic(true),
         )
-        .push(
-            container(
-                typeset(content.into_fragment().into_owned())
-                    .size(style::text::BASE)
-                    .line_height(style::text::leading(style::text::BASE))
-                    .font(font::sans())
-                    .italic(true),
-            )
-            .padding(iced::Padding::ZERO.left(24)),
-        )
-        .height(Length::Shrink)
-        .into()
+        .padding(iced::Padding::ZERO.left(24))
+        ._boxed(),
+    ])
+    .height(Length::Shrink)
+    ._boxed()
 }
 
 /// A bulleted list (`ml-6 list-disc [&>li]:mt-2`).
@@ -169,16 +170,20 @@ pub fn list<'a, Message: 'a>(
         ))
         .center_y(24);
 
-        Row::new()
-            .push(disc)
-            .push(text(item).size(style::text::BASE).line_height(line_height))
-            .spacing(11.75)
-            .into()
+        Row::with_children(vec![
+            disc._boxed(),
+            text(item)
+                .size(style::text::BASE)
+                .line_height(line_height)
+                ._boxed(),
+        ])
+        .spacing(11.75)
+        ._boxed()
     }))
     // `[&>li]:mt-2`, the first item included.
     .spacing(8)
     .padding(iced::Padding::ZERO.top(8).left(7.25))
-    .into()
+    ._boxed()
 }
 
 /// Balances the lines of wrapped text (`text-balance`): lays out `content`
@@ -188,12 +193,12 @@ pub fn list<'a, Message: 'a>(
 /// ```no_run
 /// # use shadcn_iced::typography::balance;
 /// # fn view<'a>() -> iced::Element<'a, ()> {
-/// balance(iced::widget::text("A heading long enough to wrap")).into()
+/// balance(iced::widget::text("A heading long enough to wrap"))._boxed()
 /// # }
 /// ```
-pub fn balance<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Balance<'a, Message> {
+pub fn balance<'a, Message: 'a>(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Balance<'a, Message> {
     Balance {
-        content: content.into(),
+        content: content._boxed(),
     }
 }
 
@@ -202,99 +207,98 @@ pub struct Balance<'a, Message> {
     content: Element<'a, Message>,
 }
 
+impl<Message> Meta for Balance<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Balance<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
+    fn tag(&self) -> tree::Tag {
+        self.content.tag()
     }
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn state(&self) -> tree::State {
+        self.content.state()
+    }
+
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let tree = &mut tree.children[0];
-        let content = self.content.as_widget_mut();
-        let node = content.layout(tree, renderer, limits);
-        let height = node.size().height;
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        // `Limits::max_width` is gone in HEAD: cap the maximum directly,
+        // and stop treating it as a hint when the cap bites.
+        let capped = |width: f32| {
+            let mut limits = *limits;
 
-        let mut fits = node.size().width.min(limits.max().width);
-        let mut narrow = limits.min().width;
+            if width < limits.max.width {
+                limits.infinite.width = false;
+            }
+
+            limits.max.width = limits.max.width.min(width).max(limits.min.width);
+            limits
+        };
+
+        self.content.layout(tree, renderer, limits);
+        let height = tree.size.height;
+
+        let mut fits = tree.size.width.min(limits.max.width);
+        let mut narrow = limits.min.width;
 
         if !fits.is_finite() {
-            return layout::Node::with_children(node.size(), vec![node]);
+            return;
         }
 
         // Content that does not wrap even at the narrowest width (a single
         // word) keeps its width: narrower, it would overflow its node.
-        let narrowest = content.layout(tree, renderer, &limits.max_width(narrow));
-        if narrowest.size().height <= height + 0.01 {
-            let node = content.layout(tree, renderer, limits);
+        self.content.layout(tree, renderer, &capped(narrow));
+        if tree.size.height <= height + 0.01 {
+            self.content.layout(tree, renderer, limits);
 
-            return layout::Node::with_children(node.size(), vec![node]);
+            return;
         }
 
         // Like browsers, bisect the width while the height does not change.
         while fits - narrow > 0.5 {
             let width = (fits + narrow) / 2.0;
-            let candidate = content.layout(tree, renderer, &limits.max_width(width));
 
-            if candidate.size().height > height + 0.01 {
+            self.content.layout(tree, renderer, &capped(width));
+
+            if tree.size.height > height + 0.01 {
                 narrow = width;
             } else {
                 fits = width;
             }
         }
 
-        let node = content.layout(tree, renderer, &limits.max_width(fits));
-
-        layout::Node::with_children(node.size(), vec![node])
+        self.content.layout(tree, renderer, &capped(fits));
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        self.content
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout.children().next().unwrap(),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -303,58 +307,42 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Balance<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
-            renderer,
-            theme,
-            style,
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-        );
+        self.content
+            .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            viewport,
-            translation,
-        )
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        self.content
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
 impl<'a, Message: 'a> From<Balance<'a, Message>> for Element<'a, Message> {
     fn from(balance: Balance<'a, Message>) -> Self {
-        Element::new(balance)
+        balance._boxed()
     }
 }

@@ -6,7 +6,7 @@
 //! # use shadcn_iced::switch::switch;
 //! # #[derive(Clone)] enum Message { Airplane(bool) }
 //! # fn view<'a>(on: bool) -> iced::Element<'a, Message> {
-//! switch(on).label("Airplane Mode").on_toggle(Message::Airplane).into()
+//! switch(on).label("Airplane Mode").on_toggle(Message::Airplane)._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::animation::{self, Transition};
@@ -16,10 +16,11 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::widget::{Meta, Tree, Widget, tree};
+use iced::advanced::Shell;
 use iced::time::Instant;
 use iced::widget::{Row, container, text};
+use iced::Renderer;
 use iced::{Alignment, Background, Color, Event, Length, Rectangle, Theme, border, mouse, window};
 
 /// The size of a [`Switch`].
@@ -124,6 +125,7 @@ impl<'a, Message: Clone + 'a> From<Switch<'a, Message>> for Element<'a, Message>
                                 1.0
                             },
                         )),
+        selection: None,
                     }
                 })
         });
@@ -150,15 +152,17 @@ impl<'a, Message: Clone + 'a> From<Switch<'a, Message>> for Element<'a, Message>
             });
 
         // The label toggles the switch (`htmlFor`).
+        let mut row_children: Vec<Element<'a, Message>> = vec![control._boxed()];
+        if let Some(label) = label {
+            row_children.push(label._boxed());
+        }
         Labelled::new(
-            Row::new()
-                .push(control)
-                .push(label)
+            Row::with_children(row_children)
                 .spacing(8)
                 .align_y(Alignment::Center),
         )
         .width(Length::Shrink)
-        .into()
+        ._boxed()
     }
 }
 
@@ -228,6 +232,8 @@ struct TrackState {
     position: Transition,
 }
 
+impl Meta for Track {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Track {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<TrackState>()
@@ -246,7 +252,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Track {
         )
     }
 
-    fn diff(&self, tree: &mut Tree) {
+    fn diff(&mut self, tree: &mut Tree) {
         let state = tree.state.downcast_mut::<TrackState>();
 
         state.position.go(
@@ -257,23 +263,17 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Track {
         );
     }
 
-    fn layout(
-        &mut self,
-        _tree: &mut Tree,
-        _renderer: &iced::Renderer,
-        _limits: &layout::Limits,
-    ) -> layout::Node {
-        layout::Node::new(self.size)
+    fn layout(&mut self, tree: &mut Tree, _renderer: &iced::Renderer, _limits: &layout::Limits) {
+        tree.size = self.size;
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        _layout: Layout<'_>,
+        _layout: Layout,
         _cursor: mouse::Cursor,
         _renderer: &iced::Renderer,
-        _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -294,7 +294,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Track {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         _cursor: mouse::Cursor,
         _viewport: &Rectangle,
     ) {
@@ -386,6 +386,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Track {
 
 impl<'a, Message: 'a> From<Track> for Element<'a, Message> {
     fn from(track: Track) -> Self {
-        Element::new(track)
+        track._boxed()
     }
 }

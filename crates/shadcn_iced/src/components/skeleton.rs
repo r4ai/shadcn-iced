@@ -7,9 +7,10 @@ use shadcn_iced_core::{Element, animation};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Tree, Widget};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::widget::{Meta, Tree, Widget};
+use iced::advanced::Shell;
 use iced::time::Instant;
+use iced::Renderer;
 use iced::{Background, Event, Length, Rectangle, Size, Theme, border, mouse, window};
 
 use std::sync::LazyLock;
@@ -46,6 +47,8 @@ impl Skeleton {
     }
 }
 
+impl Meta for Skeleton {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Skeleton {
     fn size(&self) -> Size<Length> {
         Size::new(self.width, self.height)
@@ -53,21 +56,20 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Skeleton {
 
     fn layout(
         &mut self,
-        _tree: &mut Tree,
+        tree: &mut Tree,
         _renderer: &iced::Renderer,
         limits: &layout::Limits,
-    ) -> layout::Node {
-        layout::atomic(limits, self.width, self.height)
+    ) {
+        tree.size = layout::atomic(limits, self.width, self.height);
     }
 
     fn update(
         &mut self,
         _tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         _cursor: mouse::Cursor,
         _renderer: &iced::Renderer,
-        _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -87,7 +89,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Skeleton {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         _style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         _cursor: mouse::Cursor,
         _viewport: &Rectangle,
     ) {
@@ -117,6 +119,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Skeleton {
 
 impl<'a, Message: 'a> From<Skeleton> for Element<'a, Message> {
     fn from(skeleton: Skeleton) -> Self {
-        Element::new(skeleton)
+        skeleton._boxed()
     }
 }
