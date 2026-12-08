@@ -81,7 +81,9 @@ impl<Message> canvas::Program<Message> for Spinner {
         // `animate-spin`: a turn per second, at rest when animations are
         // disabled (like `prefers-reduced-motion`).
         let rotation = if animation::enabled() {
-            START.elapsed().as_secs_f32() * std::f32::consts::TAU
+            // The turn in `f64`: the seconds since the start lose the
+            // precision of an `f32` after days.
+            (START.elapsed().as_secs_f64().fract() as f32) * std::f32::consts::TAU
         } else {
             0.0
         };

@@ -202,7 +202,8 @@ impl Settings {
         match message {
             Message::Section(section) => self.section = section,
             Message::Save => {
-                if self.username_error().is_none() {
+                // The username is only on the profile form.
+                if self.section != Section::Profile || self.username_error().is_none() {
                     self.saved = Some(self.section);
                     if self.section == Section::Appearance {
                         self.applied_mode = self.mode;
@@ -626,5 +627,25 @@ fn theme_card<'a>(mode: Mode, selected: Mode) -> Element<'a, Message> {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Message, Notify, Section, Settings};
+
+    #[test]
+    fn an_invalid_username_only_keeps_the_profile_from_being_saved() {
+        let mut settings = Settings::default();
+        settings.update(Message::Username("a".to_owned()));
+
+        settings.update(Message::Save);
+        assert_eq!(settings.saved, None);
+
+        // The notifications form has no username.
+        settings.update(Message::Section(Section::Notifications));
+        settings.update(Message::Notify(Notify::Mentions));
+        settings.update(Message::Save);
+        assert_eq!(settings.saved, Some(Section::Notifications));
     }
 }
