@@ -1179,6 +1179,70 @@ mod tests {
     }
 
     #[test]
+    fn backslashes_escape_only_where_the_language_says() {
+        use Token::*;
+
+        // A backslash escapes in Rust strings, and in the basic strings of
+        // TOML, not in its literal strings or in single quotes in a shell.
+        let rust = tokens(Language::Rust, "let s = \"a\\\"b\"; x");
+        assert_eq!(rust[0], of(&[("let", Keyword), ("\"a\\\"b\"", String)]));
+        let toml = tokens(Language::Toml, "a = 'C:\\' # path\nb = \"\\\"\" # quote");
+        assert_eq!(
+            toml[0],
+            of(&[("a", Property), ("'C:\\'", String), ("# path", Comment)])
+        );
+        assert_eq!(
+            toml[1],
+            of(&[("b", Property), ("\"\\\"\"", String), ("# quote", Comment)])
+        );
+        let shell = tokens(Language::Shell, "echo 'a\\' # b");
+        assert_eq!(
+            shell[0],
+            of(&[("echo", Function), ("'a\\'", String), ("# b", Comment)])
+        );
+    }
+
+    #[test]
+    fn only_some_strings_span_lines() {
+        use Token::*;
+
+        // A JSON string ends with its line, a Rust string does not.
+        let json = tokens(Language::Json, "\"a\n1");
+        assert_eq!(json[1], of(&[("1", Number)]));
+        let rust = tokens(Language::Rust, "\"a\n1\"");
+        assert_eq!(rust[1], of(&[("1\"", String)]));
+        // Nor does a JavaScript template, unlike its other strings.
+        let js = tokens(Language::JavaScript, "`a\n1`\n'b\n2");
+        assert_eq!(js[1], of(&[("1`", String)]));
+        assert_eq!(js[3], of(&[("2", Number)]));
+    }
+
+    #[test]
+    fn a_shell_comment_starts_a_word() {
+        use Token::*;
+
+        let lines = tokens(Language::Shell, "echo a#b\necho a;# c");
+        assert_eq!(lines[0], of(&[("echo", Function)]));
+        assert_eq!(lines[1], of(&[("echo", Function), ("# c", Comment)]));
+    }
+
+    #[test]
+    fn a_dot_after_a_number_is_a_method() {
+        use Token::*;
+
+        let lines = tokens(Language::Rust, "1.max(2) 1.5");
+        assert_eq!(
+            lines[0],
+            of(&[
+                ("1", Number),
+                ("max", Function),
+                ("2", Number),
+                ("1.5", Number)
+            ])
+        );
+    }
+
+    #[test]
     fn toml_multiline_strings_may_end_with_their_own_quotes() {
         use Token::*;
 

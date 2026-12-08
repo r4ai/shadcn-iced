@@ -104,4 +104,22 @@ mod tests {
             now + Duration::from_secs(1 << 40)
         ));
     }
+
+    #[test]
+    fn a_delay_too_long_for_an_instant_asks_for_no_redraw() {
+        use iced::window::RedrawRequest;
+
+        let now = Instant::now();
+        let mut messages: Vec<()> = Vec::new();
+        let mut shell = iced::advanced::Shell::new(&mut messages);
+
+        super::redraw_after(&mut shell, now, Duration::MAX);
+        assert_eq!(shell.redraw_request(), RedrawRequest::Wait);
+
+        super::redraw_after(&mut shell, now, Duration::from_millis(5));
+        assert_eq!(
+            shell.redraw_request(),
+            RedrawRequest::At(now + Duration::from_millis(5))
+        );
+    }
 }

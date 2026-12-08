@@ -1057,3 +1057,180 @@ fn plot_ticks_known_values() {
     );
     assert_eq!(plot::ticks(0.0, 41.0, 5), [0.0, 15.0, 30.0, 45.0, 60.0]);
 }
+
+/// The cubic segments of a curve through `points`: their two control points
+/// and their end.
+fn cubics(points: &[Point], kind: plot::Curve) -> Vec<(Point, Point, Point)> {
+    use iced::widget::canvas::path::{Builder, lyon_path::Event};
+
+    let mut builder = Builder::new();
+    plot::curve(&mut builder, points, kind, true);
+    let path = builder.build();
+    let point = |p: iced::widget::canvas::path::lyon_path::math::Point| Point::new(p.x, p.y);
+
+    path.raw()
+        .iter()
+        .filter_map(|event| match event {
+            Event::Cubic {
+                ctrl1, ctrl2, to, ..
+            } => Some((point(ctrl1), point(ctrl2), point(to))),
+            _ => None,
+        })
+        .collect()
+}
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() <= 1e-3 * (1.0 + a.abs().max(b.abs()))
+}
+
+fn close_points(a: Point, b: Point) -> bool {
+    close(a.x, b.x) && close(a.y, b.y)
+}
+
+/// The control points of d3's `curveMonotoneX` and `curveNatural` (from a
+/// port of d3-shape).
+#[test]
+fn plot_curves_match_d3() {
+    let points = [
+        Point::new(0.0, 0.0),
+        Point::new(10.0, 5.0),
+        Point::new(25.0, 30.0),
+        Point::new(30.0, 40.0),
+        Point::new(45.0, 41.0),
+    ];
+    let p = Point::new;
+
+    let monotone = [
+        (p(3.333_333, 0.888_889), p(6.666_667, 1.777_778)),
+        (p(15.0, 9.833_333), p(20.0, 20.416_666)),
+        (p(26.666_666, 33.194_443), p(28.333_334, 39.777_78)),
+        (p(35.0, 40.666_668), p(40.0, 40.833_332)),
+    ];
+    let natural = [
+        (p(2.589_286, -0.422_619), p(5.178_571, -0.845_238)),
+        (p(14.821_428, 10.845_238), p(21.875, 22.958_334)),
+        (p(28.125, 37.041_668), p(27.321_428, 39.011_906)),
+        (p(32.678_57, 40.988_094), p(38.839_287, 40.994_05)),
+    ];
+
+    for (kind, expected) in [
+        (plot::Curve::Monotone, monotone),
+        (plot::Curve::Natural, natural),
+    ] {
+        let cubics = cubics(&points, kind);
+        assert_eq!(cubics.len(), 4, "{kind:?}");
+
+        for (i, ((c1, c2, to), (e1, e2))) in cubics.into_iter().zip(expected).enumerate() {
+            assert!(close_points(c1, e1), "{kind:?} {i}: {c1:?} {e1:?}");
+            assert!(close_points(c2, e2), "{kind:?} {i}: {c2:?} {e2:?}");
+            assert_eq!(to, points[i + 1]);
+        }
+    }
+}
+
+/// Points with increasing `x`, at least 3.
+fn arb_curve_points() -> impl Strategy<Value = Vec<Point>> {
+    prop::collection::vec((1.0f32..50.0, -100.0f32..100.0), 2..10).prop_map(|steps| {
+        let mut x = 0.0;
+        let mut points = vec![Point::new(0.0, 0.0)];
+
+        for (dx, y) in steps {
+            x += dx;
+            points.push(Point::new(x, y));
+        }
+
+        points
+    })
+}
+
+proptest! {
+    /// A natural cubic spline goes through the points, is smooth (its
+    /// first and second derivatives are continuous) and straight at its
+    /// ends (its second derivative is 0 there).
+    #[test]
+    fn plot_natural_curves_are_natural_splines(points in arb_curve_points()) {
+        let cubics = cubics(&points, plot::Curve::Natural);
+        prop_assert_eq!(cubics.len(), points.len() - 1);
+
+        let at = |i: usize| points[i];
+        // The second derivative at the start and the end of the segment
+        // `i`, over 6.
+        let start = |i: usize| {
+            let (c1, c2, _) = cubics[i];
+            Point::new(at(i).x - 2.0 * c1.x + c2.x, at(i).y - 2.0 * c1.y + c2.y)
+        };
+        let end = |i: usize| {
+            let (c1, c2, to) = cubics[i];
+            Point::new(c1.x - 2.0 * c2.x + to.x, c1.y - 2.0 * c2.y + to.y)
+        };
+        let tolerance = |a: f32, b: f32| (a - b).abs() <= 1e-2 * (1.0 + a.abs().max(b.abs()));
+
+        for i in 0..cubics.len() {
+            prop_assert_eq!(cubics[i].2, at(i + 1));
+        }
+
+        for i in 1..cubics.len() {
+            let (_, c2, _) = cubics[i - 1];
+            let (c1, _, _) = cubics[i];
+
+            prop_assert!(tolerance(c2.x + c1.x, 2.0 * at(i).x), "C1 at {i}");
+            prop_assert!(tolerance(c2.y + c1.y, 2.0 * at(i).y), "C1 at {i}");
+            prop_assert!(tolerance(end(i - 1).x, start(i).x), "C2 at {i}");
+            prop_assert!(tolerance(end(i - 1).y, start(i).y), "C2 at {i}");
+        }
+
+        let last = cubics.len() - 1;
+        prop_assert!(tolerance(start(0).x, 0.0) && tolerance(start(0).y, 0.0));
+        prop_assert!(tolerance(end(last).x, 0.0) && tolerance(end(last).y, 0.0));
+    }
+
+    /// A monotone curve goes through the points with smooth tangents,
+    /// stays within the values of each segment when the points rise or
+    /// fall (it never overshoots), and is flat at a peak or a valley.
+    #[test]
+    fn plot_monotone_curves_do_not_overshoot(points in arb_curve_points(), sorted in any::<bool>()) {
+        let mut points = points;
+        if sorted {
+            let mut ys: Vec<f32> = points.iter().map(|p| p.y).collect();
+            ys.sort_by(f32::total_cmp);
+            for (point, y) in points.iter_mut().zip(ys) {
+                point.y = y;
+            }
+        }
+
+        let cubics = cubics(&points, plot::Curve::Monotone);
+        prop_assert_eq!(cubics.len(), points.len() - 1);
+
+        for (i, (c1, c2, to)) in cubics.iter().copied().enumerate() {
+            let (a, b) = (points[i], points[i + 1]);
+            prop_assert_eq!(to, b);
+            // The control points are at the thirds of the segment.
+            prop_assert!(close(c1.x, a.x + (b.x - a.x) / 3.0));
+            prop_assert!(close(c2.x, b.x - (b.x - a.x) / 3.0));
+
+            if sorted {
+                let (low, high) = (a.y.min(b.y) - 1e-3, a.y.max(b.y) + 1e-3);
+                prop_assert!((low..=high).contains(&c1.y), "{i}: {c1:?} {a:?} {b:?}");
+                prop_assert!((low..=high).contains(&c2.y), "{i}: {c2:?} {a:?} {b:?}");
+            }
+        }
+
+        for i in 1..cubics.len() {
+            let (_, c2, _) = cubics[i - 1];
+            let (c1, _, _) = cubics[i];
+            let point = points[i];
+            let left = (point.y - c2.y) / (point.x - c2.x);
+            let right = (c1.y - point.y) / (c1.x - point.x);
+
+            prop_assert!(close(left, right), "tangents at {i}: {left} {right}");
+
+            let (s0, s1) = (
+                (point.y - points[i - 1].y) / (point.x - points[i - 1].x),
+                (points[i + 1].y - point.y) / (points[i + 1].x - point.x),
+            );
+            if s0 * s1 < 0.0 {
+                prop_assert!(close(left, 0.0), "flat at the extremum {i}: {left}");
+            }
+        }
+    }
+}
