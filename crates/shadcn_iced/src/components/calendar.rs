@@ -254,8 +254,10 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
         self
     }
 
-    /// Highlights a range of dates (`mode="range"`).
+    /// Highlights a range of dates (`mode="range"`). A start after the end
+    /// is the range between them.
     pub fn range(mut self, start: Option<Date>, end: Option<Date>) -> Self {
+        let (start, end) = ordered(start, end);
         self.selection = Selection::Range(start, end);
         self
     }
@@ -466,6 +468,26 @@ fn muted(theme: &Theme) -> text::Style {
     }
 }
 
+/// The ends of a range in order: a start after the end is swapped with it.
+pub(crate) fn ordered(start: Option<Date>, end: Option<Date>) -> (Option<Date>, Option<Date>) {
+    match (start, end) {
+        (Some(a), Some(b)) if a > b => (Some(b), Some(a)),
+        ends => ends,
+    }
+}
+
+/// The date of the cell `index` (from 0, a week per 7 cells) of the grid
+/// of `month`, which starts on the Sunday before its first day: none past
+/// the dates of an `i32` year.
+fn grid_date(month: Month, index: i64) -> Option<Date> {
+    let first = month.first();
+    let days = first.to_days() - i64::from(first.weekday()) + index;
+
+    (math::MIN_DAYS..=math::MAX_DAYS)
+        .contains(&days)
+        .then(|| Date::from_days(days))
+}
+
 /// The week number of the week ending with `saturday`: the week holding
 /// January 1st is the first one.
 fn week_number(saturday: Date) -> i64 {
@@ -527,7 +549,12 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
             }
 
             for weekday in 0..7 {
-                let date = start.add_days(week * 7 + weekday);
+                // The days before the first date of an `i32` year, or after
+                // the last one, are not shown, even as days of other months.
+                let Some(date) = grid_date(month, week * 7 + weekday) else {
+                    row = row.push(iced::widget::space().width(cell).height(cell));
+                    continue;
+                };
                 let outside = date.month_of() != month;
                 any_inside |= !outside;
 
@@ -925,21 +952,24 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
         let mut month = self.month;
 
         for index in 0..self.months {
-            let first = month.first();
-            let start = first.add_days(-(first.weekday() as i64));
             let x = inset
                 + index as f32 * (grid_width + MONTH_GAP)
                 + if self.week_numbers { cell } else { 0.0 };
             let y = inset + cell + MONTH_GAP + WEEKDAY_SIZE * self.leading + WEEK_GAP;
 
             for week in 0..6 {
-                let dates: Vec<Date> = (0..7).map(|d| start.add_days(week * 7 + d)).collect();
+                let dates: Vec<Option<Date>> =
+                    (0..7).map(|d| grid_date(month, week * 7 + d)).collect();
 
-                if !self.fixed_weeks && dates.iter().all(|date| date.month_of() != month) {
+                if !self.fixed_weeks && dates.iter().flatten().all(|date| date.month_of() != month)
+                {
                     break;
                 }
 
                 for (weekday, date) in dates.into_iter().enumerate() {
+                    let Some(date) = date else {
+                        continue;
+                    };
                     let outside = date.month_of() != month;
 
                     if outside && !self.outside_days {
@@ -1235,6 +1265,49 @@ mod tests {
             next_focus(date(2026, 12, 30), Move::Right, limits, all),
             None
         );
+    }
+
+    #[test]
+    fn a_range_is_in_order() {
+        let (a, b) = (Date::new(2026, 10, 10), Date::new(2026, 10, 20));
+
+        assert_eq!(super::ordered(b, a), (a, b));
+        assert_eq!(super::ordered(a, b), (a, b));
+        assert_eq!(super::ordered(b, None), (b, None));
+        assert_eq!(super::ordered(None, a), (None, a));
+    }
+
+    #[test]
+    fn the_grid_has_no_date_past_those_of_an_i32_year() {
+        use super::{Month, grid_date};
+
+        // 2026-12 starts on a Tuesday: the grid on the Sunday before.
+        let december = Month {
+            year: 2026,
+            month: 12,
+        };
+        assert_eq!(grid_date(december, 0), Date::new(2026, 11, 29));
+        assert_eq!(grid_date(december, 2), Date::new(2026, 12, 1));
+        assert_eq!(grid_date(december, 41), Date::new(2027, 1, 9));
+
+        // The first and the last months of an `i32` year: their cells
+        // before or after them are no dates (rather than repeats of the
+        // first or last one).
+        let first = Month {
+            year: i32::MIN,
+            month: 1,
+        };
+        let blank = Date::new(i32::MIN, 1, 1).unwrap().weekday() as i64;
+        assert!((0..blank).all(|i| grid_date(first, i).is_none()));
+        assert_eq!(grid_date(first, blank), Date::new(i32::MIN, 1, 1));
+
+        let last = Month {
+            year: i32::MAX,
+            month: 12,
+        };
+        let dates: Vec<Date> = (0..42).filter_map(|i| grid_date(last, i)).collect();
+        assert_eq!(dates.last(), Date::new(i32::MAX, 12, 31).as_ref());
+        assert!(dates.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]

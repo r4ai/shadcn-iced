@@ -2008,15 +2008,11 @@ impl Chart {
 
         for (index, series) in self.series.iter().enumerate() {
             let color = self.color(t, index, None);
-            let points: Vec<Point> = corners
-                .iter()
-                .enumerate()
-                .map(|(i, angle)| {
-                    plot::polar(polar.center, radius(plot::value(&series.values, i)), *angle)
-                })
-                .collect();
+            // A missing value (`NaN`) has no corner: the polygon joins the
+            // corners of the others, and no dot is drawn for it.
+            let points = radar_points(polar.center, &corners, &series.values, radius);
             let polygon = Path::new(|builder| {
-                for (i, point) in points.iter().enumerate() {
+                for (i, point) in points.iter().flatten().enumerate() {
                     if i == 0 {
                         builder.move_to(*point);
                     } else {
@@ -2036,13 +2032,13 @@ impl Chart {
             }
 
             if self.dots {
-                for point in &points {
+                for point in points.iter().flatten() {
                     frame.fill(&Path::circle(*point, self.dot_radius.max(4.0)), color);
                 }
             }
 
-            if let Some(hovered) = hovered {
-                active.push((points[hovered], color));
+            if let Some(point) = hovered.and_then(|hovered| points[hovered]) {
+                active.push((point, color));
             }
         }
 
@@ -2177,8 +2173,11 @@ impl Chart {
 
                 // `position="insideStart"`: the category along the start of
                 // the bar, in `fill-white`.
-                if self.category_labels && series == 0 {
-                    let radius = (sector.inner + sector.outer) / 2.0;
+                let radius = (sector.inner + sector.outer) / 2.0;
+
+                // No room for a label on a bar without a radius (where its
+                // angle would be `NaN`).
+                if self.category_labels && series == 0 && radius > 0.0 {
                     let sign = if sector.end >= sector.start {
                         1.0
                     } else {
@@ -3308,9 +3307,45 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Rows<'_, Message> {
     }
 }
 
+/// The corners of the polygon of a radar series, at `corners` (angles) from
+/// `center`, at the `radius` of each value: none for a missing value
+/// (`NaN`, or a value too large to place).
+fn radar_points(
+    center: Point,
+    corners: &[f32],
+    values: &[f32],
+    radius: impl Fn(f32) -> f32,
+) -> Vec<Option<Point>> {
+    corners
+        .iter()
+        .enumerate()
+        .map(|(i, angle)| {
+            let point = plot::polar(center, radius(plot::value(values, i)), *angle);
+
+            (point.x.is_finite() && point.y.is_finite()).then_some(point)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{format_tick, format_value, runs};
+    use super::{format_tick, format_value, radar_points, runs};
+
+    #[test]
+    fn missing_values_of_a_radar_have_no_corner() {
+        let center = Point::new(50.0, 50.0);
+        let corners = [90.0, -30.0, -150.0];
+        let points = radar_points(center, &corners, &[1.0, f32::NAN, f32::INFINITY], |v| {
+            v * 10.0
+        });
+
+        assert!(points[0].is_some_and(|p| (p.y - 40.0).abs() < 1e-4));
+        assert_eq!(points[1], None);
+        assert_eq!(points[2], None);
+        // A value past the end of the series is 0: the center.
+        let points = radar_points(center, &corners, &[], |v| v * 10.0);
+        assert!(points.iter().all(|p| *p == Some(center)));
+    }
 
     use iced::Point;
     use proptest::prelude::*;

@@ -12,7 +12,7 @@
 //! # }
 //! ```
 use super::button::{Button, Variant};
-use super::calendar::{Date, Month, calendar};
+use super::calendar::{Date, Month, calendar, ordered};
 
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::{Align, Anchored, Side, focus_grid, tab};
@@ -84,7 +84,10 @@ pub fn date_range_picker<'a, Message: Clone + 'a>(
     on_navigate: impl Fn(Month) -> Message + 'a,
 ) -> DatePicker<'a, Message> {
     DatePicker {
-        selection: Selection::Range(start, end),
+        selection: {
+            let (start, end) = ordered(start, end);
+            Selection::Range(start, end)
+        },
         format: short_date,
         icon: true,
         chevron: false,
