@@ -1117,7 +1117,6 @@ fn plot_curves_match_d3() {
         (plot::Curve::Monotone, monotone),
         (plot::Curve::Natural, natural),
     ] {
-        let cubics = cubics(&points, kind);
         assert_cubics(&points, kind, &expected);
     }
 
