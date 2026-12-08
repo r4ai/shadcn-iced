@@ -16,11 +16,13 @@ use crate::animation::{self, Transition};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
 
 use iced::time::Instant;
-use iced::{Element, Event, Length, Point, Rectangle, Size, Vector, mouse, window};
+use iced::Renderer;
+use iced::Theme;
+use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, window};
 
 /// A trigger that shows and hides some content.
 pub struct Disclosure<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
@@ -42,14 +44,14 @@ where
     /// Creates a [`Disclosure`] with a trigger for each state and the content
     /// shown when open.
     pub fn new(
-        closed: impl Into<Element<'a, Message, Theme, Renderer>>,
-        opened: impl Into<Element<'a, Message, Theme, Renderer>>,
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        closed: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        opened: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Self {
         Self {
-            closed: closed.into(),
-            opened: opened.into(),
-            content: content.into(),
+            closed: closed._boxed(),
+            opened: opened._boxed(),
+            content: content._boxed(),
             open: None,
             default_open: false,
             on_toggle: None,
@@ -131,7 +133,7 @@ where
     fn toggle(
         &mut self,
         tree: &mut Tree,
-        trigger: Layout<'_>,
+        trigger: Layout,
         renderer: &Renderer,
         shell: &mut Shell<'_, Message>,
         open: bool,
@@ -165,6 +167,8 @@ where
     }
 }
 
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Disclosure<'a, Message, Theme, Renderer> {}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Disclosure<'a, Message, Theme, Renderer>
 where
@@ -189,15 +193,7 @@ where
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![
-            Tree::new(&self.closed),
-            Tree::new(&self.opened),
-            Tree::new(&self.content),
-        ]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
+    fn diff(&mut self, tree: &mut Tree) {
         // The view after a toggle: a controlled disclosure that did not
         // change refused it.
         if let Some(open) = self.open {
@@ -212,10 +208,10 @@ where
             }
         }
 
-        tree.diff_children(&[
-            self.closed.as_widget(),
-            self.opened.as_widget(),
-            self.content.as_widget(),
+        tree.diff_children(&mut [
+            &mut self.closed,
+            &mut self.opened,
+            &mut self.content,
         ]);
     }
 
@@ -223,12 +219,7 @@ where
         Size::new(self.width, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let open = self.is_open(tree.state.downcast_ref::<State>());
         let limits = limits.width(self.width).height(Length::Shrink);
         let now = Instant::now();
@@ -252,74 +243,72 @@ where
             (open || state.presence.is_animating(now), progress)
         };
 
-        let trigger = if open {
-            self.opened
-                .as_widget_mut()
-                .layout(&mut tree.children[1], renderer, &limits)
-        } else {
-            self.closed
-                .as_widget_mut()
-                .layout(&mut tree.children[0], renderer, &limits)
-        };
+        // TODO(port): in HEAD a `Layout`'s children are synthesized from
+        // the sizes/translations stored in `tree.children`, so a slot that
+        // is not laid out (the inactive trigger, the hidden content) must
+        // be zeroed here instead of being omitted from a `layout::Node`.
+        // Presence of the content is later detected by a nonzero size
+        // (see `content_layout`); a legitimately zero-sized content would
+        // be treated as absent.
+        let active = if open { 1 } else { 0 };
 
-        let trigger_height = trigger.size().height;
-        let mut width = trigger.size().width;
-        let mut children = vec![trigger];
+        tree.children[1 - active].size = Size::ZERO;
+        tree.children[1 - active].translation = Vector::ZERO;
+
+        if !visible {
+            tree.children[2].size = Size::ZERO;
+            tree.children[2].translation = Vector::ZERO;
+        }
+
+        if open {
+            self.opened.layout(&mut tree.children[1], renderer, &limits);
+        } else {
+            self.closed.layout(&mut tree.children[0], renderer, &limits);
+        }
+
+        tree.children[active].translation = Vector::ZERO;
+
+        let trigger_height = tree.children[active].size.height;
+        let mut width = tree.children[active].size.width;
         let mut height = trigger_height;
 
         if visible {
-            let content = self
-                .content
-                .as_widget_mut()
-                .layout(&mut tree.children[2], renderer, &limits)
-                .move_to(Point::new(0.0, trigger_height + self.spacing));
+            self.content.layout(&mut tree.children[2], renderer, &limits);
+            tree.children[2].translation =
+                Vector::new(0.0, trigger_height + self.spacing);
 
-            width = width.max(content.size().width);
-            height += (self.spacing + content.size().height) * progress;
-            children.push(content);
+            width = width.max(tree.children[2].size.width);
+            height += (self.spacing + tree.children[2].size.height) * progress;
         }
 
-        let size = limits.resolve(self.width, Length::Shrink, Size::new(width, height));
-
-        layout::Node::with_children(size, children)
+        tree.size = limits.resolve(self.width, Length::Shrink, Size::new(width, height));
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         let open = self.is_open(tree.state.downcast_ref::<State>());
-        let mut children = layout.children();
-        let trigger = children.next().unwrap();
+        let trigger = trigger_layout(layout, tree, open);
+        let content = content_layout(layout, tree);
 
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
             if open {
-                self.opened.as_widget_mut().operate(
-                    &mut tree.children[1],
-                    trigger,
-                    renderer,
-                    operation,
-                );
+                self.opened
+                    .operate(&mut tree.children[1], trigger, viewport, renderer, operation);
 
-                if let Some(content) = layout.children().nth(1) {
-                    self.content.as_widget_mut().operate(
-                        &mut tree.children[2],
-                        content,
-                        renderer,
-                        operation,
-                    );
+                if let Some(content) = content {
+                    self.content
+                        .operate(&mut tree.children[2], content, viewport, renderer, operation);
                 }
             } else {
-                self.closed.as_widget_mut().operate(
-                    &mut tree.children[0],
-                    trigger,
-                    renderer,
-                    operation,
-                );
+                self.closed
+                    .operate(&mut tree.children[0], trigger, viewport, renderer, operation);
             }
         });
     }
@@ -328,10 +317,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -351,8 +339,7 @@ where
                 shell.request_redraw();
             }
         }
-        let mut children = layout.children();
-        let trigger = children.next().unwrap();
+        let trigger = trigger_layout(layout, tree, open);
 
         // Once the other trigger is laid out, it takes over the focus; a
         // trigger that stays takes it back.
@@ -399,42 +386,18 @@ where
         }
 
         if open {
-            self.opened.as_widget_mut().update(
-                &mut tree.children[1],
-                event,
-                trigger,
-                cursor,
-                renderer,
-                clipboard,
-                shell,
-                viewport,
-            );
+            self.opened
+                .update(&mut tree.children[1], event, trigger, cursor, renderer, shell, viewport);
 
-            if let Some(content) = children.next() {
+            if let Some(content) = content_layout(layout, tree) {
                 let cursor = content_cursor(tree.state.downcast_ref::<State>(), layout, cursor);
 
-                self.content.as_widget_mut().update(
-                    &mut tree.children[2],
-                    event,
-                    content,
-                    cursor,
-                    renderer,
-                    clipboard,
-                    shell,
-                    viewport,
-                );
+                self.content
+                    .update(&mut tree.children[2], event, content, cursor, renderer, shell, viewport);
             }
         } else {
-            self.closed.as_widget_mut().update(
-                &mut tree.children[0],
-                event,
-                trigger,
-                cursor,
-                renderer,
-                clipboard,
-                shell,
-                viewport,
-            );
+            self.closed
+                .update(&mut tree.children[0], event, trigger, cursor, renderer, shell, viewport);
         }
 
         if shell.is_event_captured() || self.disabled {
@@ -532,43 +495,28 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         let state = tree.state.downcast_ref::<State>();
         let open = self.is_open(state);
         let animating = state.presence.is_animating(Instant::now());
-        let mut children = layout.children();
-        let trigger = children.next().unwrap();
+        let trigger = trigger_layout(layout, tree, open);
 
         if open {
-            self.opened.as_widget().draw(
-                &tree.children[1],
-                renderer,
-                theme,
-                style,
-                trigger,
-                cursor,
-                viewport,
-            );
+            self.opened
+                .draw(&tree.children[1], renderer, theme, style, trigger, cursor, viewport);
         } else {
-            self.closed.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                theme,
-                style,
-                trigger,
-                cursor,
-                viewport,
-            );
+            self.closed
+                .draw(&tree.children[0], renderer, theme, style, trigger, cursor, viewport);
         }
 
         let clipped = animating || state.laid_out < 1.0;
 
-        if let Some(content) = children.next().filter(|_| open || animating) {
+        if let Some(content) = content_layout(layout, tree).filter(|_| open || animating) {
             let draw = |renderer: &mut Renderer| {
-                self.content.as_widget().draw(
+                self.content.draw(
                     &tree.children[2],
                     renderer,
                     theme,
@@ -605,26 +553,21 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
         let open = self.is_open(tree.state.downcast_ref::<State>());
-        let mut children = layout.children();
-        let trigger = children.next().unwrap();
+        let trigger = trigger_layout(layout, tree, open);
 
         let interaction = if open {
-            let trigger_interaction = self.opened.as_widget().mouse_interaction(
-                &tree.children[1],
-                trigger,
-                cursor,
-                viewport,
-                renderer,
-            );
+            let trigger_interaction = self
+                .opened
+                .mouse_interaction(&tree.children[1], trigger, cursor, viewport, renderer);
 
-            let content_interaction = children.next().map(|content| {
-                self.content.as_widget().mouse_interaction(
+            let content_interaction = content_layout(layout, tree).map(|content| {
+                self.content.mouse_interaction(
                     &tree.children[2],
                     content,
                     content_cursor(tree.state.downcast_ref::<State>(), layout, cursor),
@@ -635,13 +578,8 @@ where
 
             trigger_interaction.max(content_interaction.unwrap_or_default())
         } else {
-            self.closed.as_widget().mouse_interaction(
-                &tree.children[0],
-                trigger,
-                cursor,
-                viewport,
-                renderer,
-            )
+            self.closed
+                .mouse_interaction(&tree.children[0], trigger, cursor, viewport, renderer)
         };
 
         if interaction == mouse::Interaction::None
@@ -657,53 +595,53 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let open = self.open.unwrap_or(tree.state.downcast_ref::<State>().open);
-        let mut children = layout.children();
-        let trigger = children.next().unwrap();
-        let [closed, opened, content] = &mut tree.children[..] else {
-            return None;
+        let trigger = trigger_layout(layout, tree, open);
+        let content = content_layout(layout, tree);
+        let [closed, opened_tree, content_tree] = &mut tree.children[..] else {
+            return Vec::new();
         };
 
         let mut overlays = Vec::new();
 
         if open {
-            overlays.extend(self.opened.as_widget_mut().overlay(
-                opened,
+            overlays.extend(self.opened.overlay(
+                opened_tree,
                 trigger,
                 renderer,
                 viewport,
                 translation,
+                window,
             ));
 
-            if let Some(layout) = children.next() {
-                overlays.extend(self.content.as_widget_mut().overlay(
+            if let Some(content) = content {
+                overlays.extend(self.content.overlay(
+                    content_tree,
                     content,
-                    layout,
                     renderer,
                     viewport,
                     translation,
+                    window,
                 ));
             }
         } else {
-            overlays.extend(self.closed.as_widget_mut().overlay(
+            overlays.extend(self.closed.overlay(
                 closed,
                 trigger,
                 renderer,
                 viewport,
                 translation,
+                window,
             ));
         }
 
-        match overlays.len() {
-            0 => None,
-            1 => overlays.pop(),
-            _ => Some(overlay::Group::with_children(overlays).overlay()),
-        }
+        overlays
     }
 }
 
@@ -715,14 +653,33 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(widget: Disclosure<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(widget)
+        widget._boxed()
     }
+}
+
+/// The layout of the trigger slot that is shown: `closed` (0) or `opened` (1).
+///
+/// HEAD derives a slot's layout from its stored size/translation, so the
+/// slot is picked by index instead of by position in a node (see the
+/// TODO(port) in `layout`).
+fn trigger_layout(layout: Layout, tree: &Tree, open: bool) -> Layout {
+    let index = if open { 1 } else { 0 };
+
+    layout.iter(&tree.children[index..index + 1]).next().unwrap().0
+}
+
+/// The layout of the content slot (2), if it was laid out: slots that were
+/// not laid out are zeroed in `layout`, which is how their absence was
+/// represented by a shorter `layout::Node` before the port.
+fn content_layout(layout: Layout, tree: &Tree) -> Option<Layout> {
+    (tree.children[2].size != Size::ZERO)
+        .then(|| layout.iter(&tree.children[2..3]).next().unwrap().0)
 }
 
 /// The cursor of the content, which is laid out at its full height while
 /// it opens or closes: the part below the box is hidden, so the cursor is
 /// not over it there.
-fn content_cursor(state: &State, layout: Layout<'_>, cursor: mouse::Cursor) -> mouse::Cursor {
+fn content_cursor(state: &State, layout: Layout, cursor: mouse::Cursor) -> mouse::Cursor {
     if state.laid_out >= 1.0 || cursor.is_over(layout.bounds()) {
         cursor
     } else {
@@ -732,9 +689,9 @@ fn content_cursor(state: &State, layout: Layout<'_>, cursor: mouse::Cursor) -> m
 
 /// Creates a new [`Disclosure`].
 pub fn disclosure<'a, Message, Theme, Renderer>(
-    closed: impl Into<Element<'a, Message, Theme, Renderer>>,
-    opened: impl Into<Element<'a, Message, Theme, Renderer>>,
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    closed: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    opened: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Disclosure<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,

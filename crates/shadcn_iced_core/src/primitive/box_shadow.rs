@@ -10,7 +10,7 @@
 //! use shadcn_iced_core::primitive::box_shadow;
 //! use shadcn_iced_core::{style, tokens};
 //! # fn view<'a, Message: 'a>(panel: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
-//! box_shadow(panel, style::SHADOW_MD, |theme| tokens(theme).radius_lg()).into()
+//! box_shadow(panel, style::SHADOW_MD, |theme| tokens(theme).radius_lg())._boxed()
 //! # }
 //! ```
 //!
@@ -19,8 +19,9 @@ use crate::theme::tokens;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
+use iced::Renderer;
 use iced::{Color, Element, Event, Length, Rectangle, Size, Theme, Vector, mouse};
 
 /// A layer of a [`BoxShadow`], in logical pixels.
@@ -52,12 +53,12 @@ pub struct BoxShadow<'a, Message, Renderer = iced::Renderer> {
 
 /// Draws `layers` behind `content`, whose corners have the given radius.
 pub fn box_shadow<'a, Message, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     layers: &'a [Layer],
     radius: impl Fn(&Theme) -> f32 + 'a,
 ) -> BoxShadow<'a, Message, Renderer> {
     BoxShadow {
-        content: content.into(),
+        content: content._boxed(),
         layers,
         radius: Box::new(radius),
         inset: 0.0,
@@ -88,10 +89,8 @@ pub fn quads(
         Quad {
             bounds,
             border: iced::Border {
-                radius: (radius + layer.spread)
-                    .max(0.0)
-                    .min((bounds.width.min(bounds.height) / 2.0).max(0.0))
-                    .into(),
+                radius: ((radius + layer.spread).max(0.0).min((bounds.width.min(bounds.height) / 2.0).max(0.0))).into()
+                    ,
                 ..iced::Border::default()
             },
             shadow: iced::Shadow {
@@ -104,73 +103,59 @@ pub fn quads(
     })
 }
 
+impl<Message, Renderer> Meta for BoxShadow<'_, Message, Renderer> {}
+
 impl<Message, Renderer> Widget<Message, Theme, Renderer> for BoxShadow<'_, Message, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let child = self
-            .content
-            .as_widget_mut()
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content
             .layout(&mut tree.children[0], renderer, limits);
 
-        layout::Node::with_children(child.size(), vec![child])
+        tree.size = tree.children[0].size;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .operate(&mut tree.children[0], child, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content.update(
             &mut tree.children[0],
             event,
-            layout.children().next().unwrap(),
+            child,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -182,7 +167,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -197,48 +182,44 @@ where
             renderer.fill_quad(quad, Color::TRANSPARENT);
         }
 
-        self.content.as_widget().draw(
-            &tree.children[0],
-            renderer,
-            theme,
-            style,
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-        );
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .draw(&tree.children[0], renderer, theme, style, child, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .mouse_interaction(&tree.children[0], child, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content.overlay(
             &mut tree.children[0],
-            layout.children().next().unwrap(),
+            child,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -249,7 +230,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(box_shadow: BoxShadow<'a, Message, Renderer>) -> Self {
-        Element::new(box_shadow)
+        box_shadow._boxed()
     }
 }
 
@@ -268,7 +249,7 @@ mod tests {
 
         let quad = quads(
             &layers,
-            Rectangle::new([10.0, 10.0].into(), [100.0, 50.0].into()),
+            Rectangle::new([10.0, 10.0], [100.0, 50.0]._boxed()),
             8.0,
             0.5,
         )
@@ -277,9 +258,9 @@ mod tests {
 
         assert_eq!(
             quad.bounds,
-            Rectangle::new([12.0, 12.0].into(), [96.0, 46.0].into())
+            Rectangle::new([12.0, 12.0], [96.0, 46.0]._boxed())
         );
-        assert_eq!(quad.border.radius, 6.0.into());
+        assert_eq!(quad.border.radius, 6.0._boxed());
         assert_eq!(quad.shadow.color.a, 0.5);
         assert_eq!(quad.shadow.offset, Vector::new(0.0, 4.0));
     }

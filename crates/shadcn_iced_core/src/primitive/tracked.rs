@@ -6,9 +6,11 @@
 //! behaves as a single text for operations (e.g. finding a text).
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{self, Clipboard, Shell};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{self, Shell};
 use iced::widget::text::{self, LineHeight};
+use iced::Renderer;
+use iced::Theme;
 use iced::{Element, Event, Font, Length, Padding, Pixels, Rectangle, Size, mouse};
 
 /// Text with letter spacing. See the [module documentation](self).
@@ -31,10 +33,10 @@ pub fn tracked<'a, Message, Theme, Renderer>(
 where
     Message: 'a,
     Theme: text::Catalog + 'a,
-    Renderer: advanced::text::Renderer<Font = Font> + 'a,
+    Renderer: advanced::text::Renderer + 'a,
 {
-    let content = content.into();
-    let line_height = line_height.into();
+    let content: String = content.into();
+    let line_height: LineHeight = line_height.into();
 
     let row = iced::widget::Row::with_children(content.chars().map(|c| {
         let mut text = iced::widget::text(c.to_string())
@@ -46,64 +48,54 @@ where
             text = text.font(font);
         }
 
-        text.into()
+        text._boxed()
     }))
     .spacing(tracking)
     .padding(Padding::ZERO.right(tracking))
-    .into();
+    ._boxed();
 
     Tracked { content, row }
 }
+
+impl<'a, Message, Theme, Renderer> Meta for Tracked<'a, Message, Theme, Renderer> {}
 
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Tracked<'a, Message, Theme, Renderer>
 where
     Renderer: advanced::Renderer + 'a,
 {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.row)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.row));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.row));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let node = self
-            .row
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.row.layout(&mut tree.children[0], renderer, limits);
 
-        layout::Node::with_children(node.size(), vec![node])
+        tree.size = tree.children[0].size;
     }
 
     fn operate(
         &mut self,
         _tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        _viewport: &Rectangle,
         _renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.text(None, layout.bounds(), &self.content);
+        operation.text(None, layout.bounds(), &mut self.content);
     }
 
     fn update(
         &mut self,
         _tree: &mut Tree,
         _event: &Event,
-        _layout: Layout<'_>,
+        _layout: Layout,
         _cursor: mouse::Cursor,
         _renderer: &Renderer,
-        _clipboard: &mut dyn Clipboard,
         _shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -115,12 +107,12 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        if let Some(row) = layout.children().next() {
-            self.row.as_widget().draw(
+        if let Some((row, _)) = layout.iter(&tree.children).next() {
+            self.row.draw(
                 &tree.children[0],
                 renderer,
                 theme,
@@ -141,6 +133,6 @@ where
     Renderer: advanced::Renderer + 'a,
 {
     fn from(tracked: Tracked<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(tracked)
+        tracked._boxed()
     }
 }

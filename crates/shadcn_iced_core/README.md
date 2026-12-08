@@ -50,7 +50,7 @@ fn view(_state: &()) -> iced::Element<'_, ()> {
                 .border(iced::border::rounded(tokens.radius_md()))
         });
 
-    container(badge).center(iced::Fill).into()
+    container(badge).center(iced::Fill)._boxed()
 }
 
 fn main() -> iced::Result {

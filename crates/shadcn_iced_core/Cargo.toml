@@ -1,16 +1,16 @@
 [package]
 name = "shadcn_iced_core"
+version = "0.3.2"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/r4ai/shadcn-iced"
+rust-version = "1.93"
 description = "Theme tokens, fonts, icons and headless primitives for shadcn_iced"
 readme = "README.md"
 keywords = ["shadcn", "iced", "gui", "theme", "design-tokens"]
 categories = ["gui"]
 homepage = "https://shadcn-iced.r4ai.dev"
 documentation = "https://docs.rs/shadcn_iced_core"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
-rust-version.workspace = true
 
 [features]
 default = ["lucide", "geist", "symbols"]
@@ -24,12 +24,19 @@ inter = []
 # Bundles the keyboard symbols and arrows that Geist lacks (⌘ ⌥ ⌃ ⏎ ...), from
 # Noto Sans Symbols 2, Noto Sans Symbols and Noto Sans Math (~55 KB).
 symbols = []
+# Enables the `fill_raw` draw path in `typeset` (needs a `graphics::text::Renderer` backend — currently only wgpu's renderer provides it; the app on vello-cpu skips it).
+wgpu-raw = []
 
 [dependencies]
-iced.workspace = true
+iced = { git = "https://github.com/iced-rs/iced", rev = "82c1e9ef77dd14182945b6872ab9d92cc447e901", default-features = false, features = ["advanced", "svg", "canvas", "image", "tokio", "vello-cpu"] }
 
 [dev-dependencies]
-proptest.workspace = true
+proptest = "1"
 
-[lints]
-workspace = true
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+large_enum_variant = "allow"

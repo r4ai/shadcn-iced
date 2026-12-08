@@ -18,9 +18,11 @@ use crate::math;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
+use iced::Renderer;
+use iced::Theme;
 use iced::{Element, Event, Length, Point, Rectangle, Size, Vector, mouse, touch, window};
 
 /// How long the track takes to slide to another item.
@@ -103,10 +105,9 @@ impl<'a, Message, Theme, Renderer> Track<'a, Message, Theme, Renderer> {
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         translation: Vector,
     ) where
@@ -122,15 +123,15 @@ impl<'a, Message, Theme, Renderer> Track<'a, Message, Theme, Renderer> {
         // drawn in too.
         let visible = bounds + translation;
 
-        for ((item, tree), layout) in self
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
+        for ((item, child_tree), layout) in self
             .items
             .iter_mut()
             .zip(&mut tree.children)
-            .zip(layout.children())
+            .zip(layouts)
         {
-            item.as_widget_mut().update(
-                tree, event, layout, cursor, renderer, clipboard, shell, &visible,
-            );
+            item.update(child_tree, event, layout, cursor, renderer, shell, &visible);
         }
     }
 }
@@ -166,6 +167,8 @@ impl State {
     }
 }
 
+impl<Message, Theme, Renderer> Meta for Track<'_, Message, Theme, Renderer> {}
+
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Track<'_, Message, Theme, Renderer>
 where
@@ -179,29 +182,19 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.items.iter().map(Tree::new).collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&self.items);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut self.items);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let width = limits.max().width;
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        let width = limits.max.width;
         let per_view = self.per_view as f32;
 
         let mut starts = Vec::with_capacity(self.items.len());
-        let mut nodes = Vec::with_capacity(self.items.len());
 
         let size = if self.vertical {
             let item_limits =
@@ -210,12 +203,12 @@ where
             let mut y = 0.0;
             let mut largest: f32 = 0.0;
 
-            for (item, tree) in self.items.iter_mut().zip(&mut tree.children) {
-                let node = item.as_widget_mut().layout(tree, renderer, &item_limits);
-                let height = node.size().height;
+            for (item, child_tree) in self.items.iter_mut().zip(&mut tree.children) {
+                item.layout(child_tree, renderer, &item_limits);
+                let height = child_tree.size.height;
 
                 starts.push(y);
-                nodes.push(node.move_to(Point::new(0.0, y)));
+                child_tree.translation = Vector::new(0.0, y);
                 largest = largest.max(height);
                 y += height + self.spacing;
             }
@@ -228,45 +221,47 @@ where
         } else {
             let item = ((width - self.spacing * (per_view - 1.0)) / per_view).max(0.0);
             let item_limits =
-                layout::Limits::new(Size::ZERO, Size::new(item, limits.max().height)).width(item);
+                layout::Limits::new(Size::ZERO, Size::new(item, limits.max.height)).width(item);
 
             let mut height: f32 = 0.0;
 
-            for (index, (child, tree)) in self.items.iter_mut().zip(&mut tree.children).enumerate()
+            for (index, (child, child_tree)) in
+                self.items.iter_mut().zip(&mut tree.children).enumerate()
             {
                 let x = index as f32 * (item + self.spacing);
-                let node = child.as_widget_mut().layout(tree, renderer, &item_limits);
+                child.layout(child_tree, renderer, &item_limits);
 
-                height = height.max(node.size().height);
+                height = height.max(child_tree.size.height);
                 starts.push(x);
-                nodes.push(node.move_to(Point::new(x, 0.0)));
+                child_tree.translation = Vector::new(x, 0.0);
             }
 
             Size::new(width, height)
         };
 
         tree.state.downcast_mut::<State>().starts = starts;
-
-        layout::Node::with_children(size, nodes)
+        tree.size = size;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.container(None, layout.bounds());
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
-            for ((item, tree), layout) in self
+            for ((item, child_tree), layout) in self
                 .items
                 .iter_mut()
                 .zip(&mut tree.children)
-                .zip(layout.children())
+                .zip(layouts.iter().copied())
             {
-                item.as_widget_mut()
-                    .operate(tree, layout, renderer, operation);
+                item.operate(child_tree, layout, viewport, renderer, operation);
             }
         });
     }
@@ -275,10 +270,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -393,14 +387,7 @@ where
                         {
                             state.drag = None;
                             return self.update_items(
-                                tree,
-                                event,
-                                layout,
-                                cursor,
-                                renderer,
-                                clipboard,
-                                shell,
-                                translation,
+                                tree, event, layout, cursor, renderer, shell, translation,
                             );
                         }
 
@@ -423,7 +410,6 @@ where
                                 layout,
                                 mouse::Cursor::Unavailable,
                                 renderer,
-                                clipboard,
                                 shell,
                                 translation,
                             );
@@ -487,14 +473,7 @@ where
         }
 
         self.update_items(
-            tree,
-            event,
-            layout,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            translation,
+            tree, event, layout, cursor, renderer, shell, translation,
         );
     }
 
@@ -504,7 +483,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -526,16 +505,17 @@ where
             None => cursor.levitate() + translation,
         };
 
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
         renderer.with_layer(clip, |renderer| {
             renderer.with_translation(-translation, |renderer| {
                 let visible = bounds + translation;
 
-                for ((item, tree), layout) in
-                    self.items.iter().zip(&tree.children).zip(layout.children())
+                for ((item, child_tree), layout) in
+                    self.items.iter().zip(&tree.children).zip(layouts)
                 {
                     if layout.bounds().intersects(&visible.expand(1.0)) {
-                        item.as_widget()
-                            .draw(tree, renderer, theme, style, layout, cursor, &visible);
+                        item.draw(child_tree, renderer, theme, style, layout, cursor, &visible);
                     }
                 }
             });
@@ -545,7 +525,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -570,13 +550,14 @@ where
 
         let cursor = mouse::Cursor::Available(position + translation);
 
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
         self.items
             .iter()
             .zip(&tree.children)
-            .zip(layout.children())
-            .map(|((item, tree), layout)| {
-                item.as_widget()
-                    .mouse_interaction(tree, layout, cursor, viewport, renderer)
+            .zip(layouts)
+            .map(|((item, child_tree), layout)| {
+                item.mouse_interaction(child_tree, layout, cursor, viewport, renderer)
             })
             .max()
             .unwrap_or_default()
@@ -585,11 +566,12 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let offset = tree
             .state
             .downcast_ref::<State>()
@@ -608,6 +590,7 @@ where
             renderer,
             viewport,
             translation + slide,
+            window,
         )
     }
 }
@@ -620,6 +603,6 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(track: Track<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(track)
+        track._boxed()
     }
 }

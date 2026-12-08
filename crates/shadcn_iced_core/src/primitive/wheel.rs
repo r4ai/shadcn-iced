@@ -47,7 +47,7 @@
 //! let list = wheel::smooth_scroll(list);
 //! # let _ = list;
 //!
-//! wheel::wheel(content).into()
+//! wheel::wheel(content)._boxed()
 //! # }
 //! ```
 use crate::animation;
@@ -55,9 +55,12 @@ use crate::primitive::pointer;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::shell::{Bus, Invalidation};
+use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, operation, tree};
+use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
+use iced::Renderer;
+use iced::Theme;
 use iced::{
     Element, Event, Length, Point, Rectangle, Size, Vector, keyboard, mouse, touch, window,
 };
@@ -118,10 +121,10 @@ pub struct Wheel<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
 
 /// Wraps `content` in a [`Wheel`], smooth if [`set_smooth`] says so.
 pub fn wheel<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Wheel<'a, Message, Theme, Renderer> {
     Wheel {
-        content: content.into(),
+        content: content._boxed(),
         smooth: None,
     }
 }
@@ -129,7 +132,7 @@ pub fn wheel<'a, Message, Theme, Renderer>(
 /// Wraps `content` in a smooth [`Wheel`], whatever [`set_smooth`] says,
 /// e.g. to make a single scroll area smooth.
 pub fn smooth_scroll<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Wheel<'a, Message, Theme, Renderer> {
     wheel(content).smooth(true)
 }
@@ -416,13 +419,15 @@ impl Operation for Translations {
         &mut self,
         _id: Option<&Id>,
         _bounds: Rectangle,
-        _content_bounds: Rectangle,
+        _content: Size,
         translation: Vector,
         _state: &mut dyn operation::Scrollable,
     ) {
         self.0.push(translation);
     }
 }
+
+impl<Message, Theme, Renderer> Meta for Wheel<'_, Message, Theme, Renderer> {}
 
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Wheel<'_, Message, Theme, Renderer>
@@ -437,53 +442,39 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+        tree.size = tree.children[0].size;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -516,7 +507,6 @@ where
                 layout,
                 cursor,
                 renderer,
-                clipboard,
                 shell,
                 viewport,
             );
@@ -526,13 +516,12 @@ where
         }
 
         let Event::Mouse(mouse::Event::WheelScrolled { delta }) = event else {
-            self.content.as_widget_mut().update(
+            self.content.update(
                 &mut tree.children[0],
                 event,
                 layout,
                 cursor,
                 renderer,
-                clipboard,
                 shell,
                 viewport,
             );
@@ -544,7 +533,6 @@ where
                     *now,
                     layout,
                     renderer,
-                    clipboard,
                     shell,
                     viewport,
                 );
@@ -555,7 +543,6 @@ where
                     *now,
                     layout,
                     renderer,
-                    clipboard,
                     shell,
                     viewport,
                 );
@@ -572,13 +559,12 @@ where
 
         // A step of a smooth scroll of an outer wheel: already rewritten.
         if outer.smoothed {
-            self.content.as_widget_mut().update(
+            self.content.update(
                 &mut tree.children[0],
                 event,
                 layout,
                 cursor,
                 renderer,
-                clipboard,
                 shell,
                 viewport,
             );
@@ -628,7 +614,6 @@ where
                 scroll.position,
                 layout,
                 renderer,
-                clipboard,
                 shell,
                 viewport,
             );
@@ -644,7 +629,7 @@ where
                     smoothed: false,
                 },
                 || {
-                    self.content.as_widget_mut().update(
+                    self.content.update(
                         &mut tree.children[0],
                         &Event::Mouse(mouse::Event::WheelScrolled {
                             delta: mouse::ScrollDelta::Pixels {
@@ -655,7 +640,6 @@ where
                         layout,
                         cursor,
                         renderer,
-                        clipboard,
                         shell,
                         viewport,
                     );
@@ -697,7 +681,6 @@ where
             position,
             layout,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -717,11 +700,11 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -735,12 +718,12 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
+        self.content.mouse_interaction(
             &tree.children[0],
             layout,
             cursor,
@@ -752,17 +735,19 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.content.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -782,9 +767,8 @@ fn frame<Message, Theme, Renderer>(
     content: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
     now: Instant,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
-    clipboard: &mut dyn Clipboard,
     shell: &mut Shell<'_, Message>,
     viewport: &Rectangle,
 ) where
@@ -809,7 +793,6 @@ fn frame<Message, Theme, Renderer>(
             position,
             layout,
             renderer,
-            clipboard,
             shell,
             viewport,
         )
@@ -828,7 +811,8 @@ fn frame<Message, Theme, Renderer>(
 fn translations<Message, Theme, Renderer>(
     content: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
-    layout: Layout<'_>,
+    layout: Layout,
+    viewport: &Rectangle,
     renderer: &Renderer,
 ) -> Vec<Vector>
 where
@@ -836,9 +820,7 @@ where
 {
     let mut translations = Translations(Vec::new());
 
-    content
-        .as_widget_mut()
-        .operate(tree, layout, renderer, &mut translations);
+    content.operate(tree, layout, viewport, renderer, &mut translations);
 
     translations.0
 }
@@ -850,10 +832,9 @@ fn touch<Message, Theme, Renderer>(
     tree: &mut Tree,
     event: &Event,
     touch: touch::Event,
-    layout: Layout<'_>,
+    layout: Layout,
     cursor: mouse::Cursor,
     renderer: &Renderer,
-    clipboard: &mut dyn Clipboard,
     shell: &mut Shell<'_, Message>,
     viewport: &Rectangle,
 ) where
@@ -861,15 +842,16 @@ fn touch<Message, Theme, Renderer>(
 {
     let now = Instant::now();
     let pressed = matches!(touch, touch::Event::FingerPressed { .. });
-    let before = pressed.then(|| translations(content, &mut tree.children[0], layout, renderer));
+    let before = pressed.then(|| {
+        translations(content, &mut tree.children[0], layout, viewport, renderer)
+    });
 
-    content.as_widget_mut().update(
+    content.update(
         &mut tree.children[0],
         event,
         layout,
         cursor,
         renderer,
-        clipboard,
         shell,
         viewport,
     );
@@ -915,7 +897,7 @@ fn touch<Message, Theme, Renderer>(
             // Only a finger that scrolled something flings it.
             if flick
                 && animation::enabled()
-                && translations(content, &mut tree.children[0], layout, renderer)
+                && translations(content, &mut tree.children[0], layout, viewport, renderer)
                     != touch.translations
             {
                 tree.state.downcast_mut::<State>().fling = Some(Fling {
@@ -935,9 +917,8 @@ fn fling<Message, Theme, Renderer>(
     content: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
     now: Instant,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
-    clipboard: &mut dyn Clipboard,
     shell: &mut Shell<'_, Message>,
     viewport: &Rectangle,
 ) where
@@ -965,7 +946,8 @@ fn fling<Message, Theme, Renderer>(
     if small {
         fling.pending = step;
     } else {
-        let before = translations(content, &mut tree.children[0], layout, renderer);
+        let before =
+            translations(content, &mut tree.children[0], layout, viewport, renderer);
 
         let _ = scroll(
             content,
@@ -974,13 +956,13 @@ fn fling<Message, Theme, Renderer>(
             position,
             layout,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
 
         // A scroll that reaches the end stops.
-        moved = translations(content, &mut tree.children[0], layout, renderer) != before;
+        moved =
+            translations(content, &mut tree.children[0], layout, viewport, renderer) != before;
     }
 
     if over || !moved {
@@ -997,17 +979,16 @@ fn scroll<Message, Theme, Renderer>(
     tree: &mut Tree,
     pixels: Vector,
     position: Point,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
-    clipboard: &mut dyn Clipboard,
     shell: &mut Shell<'_, Message>,
     viewport: &Rectangle,
 ) -> bool
 where
     Renderer: iced::advanced::Renderer,
 {
-    let mut messages = Vec::new();
-    let mut inner = Shell::new(&mut messages);
+    let mut bus = Bus::new();
+    let mut inner = shell.local(&mut bus);
 
     handled(
         Handled {
@@ -1016,7 +997,7 @@ where
             smoothed: true,
         },
         || {
-            content.as_widget_mut().update(
+            content.update(
                 tree,
                 &Event::Mouse(mouse::Event::WheelScrolled {
                     delta: mouse::ScrollDelta::Pixels {
@@ -1027,7 +1008,6 @@ where
                 layout,
                 mouse::Cursor::Available(position),
                 renderer,
-                clipboard,
                 &mut inner,
                 viewport,
             );
@@ -1036,22 +1016,24 @@ where
 
     let captured = inner.is_event_captured();
 
-    // The capture is of the synthetic event, not of the current one.
+    // The capture is of the synthetic event, not of the current one, so
+    // the inner shell is merged by hand instead of `Shell::merge` (which
+    // would propagate the capture to the real event).
     let redraw = inner.redraw_request();
-    let layout_invalid = inner.is_layout_invalid();
-    let widgets_invalid = inner.are_widgets_invalid();
+    let invalidation = inner.invalidation();
+    shell.request_input_method(inner.input_method());
+    shell.clipboard_mut().merge(inner.clipboard_mut());
     drop(inner);
 
-    for message in messages {
-        shell.publish(message);
+    for (message, receipt) in bus.drain() {
+        shell.forward(message, receipt);
     }
 
-    if layout_invalid {
-        shell.invalidate_layout();
-    }
-
-    if widgets_invalid {
-        shell.invalidate_widgets();
+    match invalidation {
+        Invalidation::None => {}
+        Invalidation::Overlay => shell.invalidate_overlay(),
+        Invalidation::Layout(diff) => shell.invalidate_layout_with(diff),
+        Invalidation::Widgets => shell.invalidate_widgets(),
     }
 
     match redraw {
@@ -1071,7 +1053,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(wheel: Wheel<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(wheel)
+        wheel._boxed()
     }
 }
 

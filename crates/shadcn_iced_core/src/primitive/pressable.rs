@@ -29,16 +29,32 @@ use crate::animation::{self, Transition};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 
 use iced::keyboard::{self, key::Named};
 use iced::time::Instant;
 use iced::widget::button::{Status, Style};
+use iced::Renderer;
+use iced::Theme;
 use iced::{
     Background, Color, Element, Event, Length, Padding, Rectangle, Size, Vector, mouse, touch,
     window,
 };
 use std::any::Any;
+
+/// The "fluid" variant of a [`Length`], as `Length::fluid` in iced 0.14:
+/// fill lengths stay filling, everything else shrinks to the content.
+/// HEAD has no `fluid()`; its new `Fit`/`Bounded`/`Fluid` variants are
+/// approximated here (`Fluid` is kept as-is). Same helper as in
+/// [`focus`](super::focus).
+// TODO(port): check `Fit`/`Bounded` lengths in flex parents.
+fn fluid(length: Length) -> Length {
+    match length {
+        Length::Fill | Length::FillPortion(_) => Length::Fill,
+        Length::Fluid(constraint) => Length::Fluid(constraint),
+        _ => Length::Shrink,
+    }
+}
 
 /// A clickable surface.
 pub struct Pressable<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
@@ -81,16 +97,16 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Creates a new [`Pressable`] with the given content.
-    pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
-        let content = content.into();
-        let size = content.as_widget().size_hint();
+    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+        let content: Element<'a, Message, Theme, Renderer> = content._boxed();
+        let size = content.size();
 
         Self {
             content,
             on_press: None,
             disabled: false,
-            width: size.width.fluid(),
-            height: size.height.fluid(),
+            width: fluid(size.width),
+            height: fluid(size.height),
             padding: Padding::ZERO,
             clip: false,
             interaction: None,
@@ -346,7 +362,10 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Whether the content has a control that takes the focus.
-    fn has_controls(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer) -> bool {
+    ///
+    /// HEAD's `operate` needs a viewport and this helper has none to give,
+    /// so the widget's own bounds (`layout.bounds()`) are passed inside.
+    fn has_controls(&mut self, tree: &mut Tree, layout: Layout, renderer: &Renderer) -> bool {
         struct HasControls(bool);
 
         impl Operation for HasControls {
@@ -371,13 +390,11 @@ where
         }
 
         let mut query = HasControls(false);
+        let viewport = layout.bounds();
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
 
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            &mut query,
-        );
+        self.content
+            .operate(child_tree, child_layout, &viewport, renderer, &mut query);
 
         query.0
     }
@@ -431,6 +448,8 @@ pub fn mix_styles(from: &Style, to: &Style, t: f32) -> Style {
     }
 }
 
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Pressable<'a, Message, Theme, Renderer> {}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Pressable<'a, Message, Theme, Renderer>
 where
@@ -445,35 +464,33 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(self.width, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        layout::padded(limits, self.width, self.height, self.padding, |limits| {
-            self.content
-                .as_widget_mut()
-                .layout(&mut tree.children[0], renderer, limits)
-        })
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        layout::padded(
+            tree,
+            limits,
+            self.width,
+            self.height,
+            self.padding,
+            |child, limits| {
+                self.content.layout(child, renderer, limits);
+                child.size
+            },
+        )
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -495,14 +512,12 @@ where
             }
         }
 
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
-            self.content.as_widget_mut().operate(
-                &mut tree.children[0],
-                layout.children().next().unwrap(),
-                renderer,
-                operation,
-            );
+            let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+            self.content
+                .operate(child_tree, child_layout, viewport, renderer, operation);
         });
     }
 
@@ -510,10 +525,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -528,16 +542,10 @@ where
             shell.request_redraw();
         }
 
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout.children().next().unwrap(),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        let content_layout = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .update(&mut tree.children[0], event, content_layout, cursor, renderer, shell, viewport);
 
         let bounds = layout.bounds();
         // Where the pointer is, for presses, and whether it hovers, for
@@ -732,7 +740,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -845,14 +853,16 @@ where
                 );
             }
 
-            self.content.as_widget().draw(
-                &tree.children[0],
+            let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+            self.content.draw(
+                child_tree,
                 renderer,
                 theme,
                 &renderer::Style {
                     text_color: style.text_color,
                 },
-                layout.children().next().unwrap(),
+                child_layout,
                 cursor,
                 &viewport,
             );
@@ -883,18 +893,16 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        let content = self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        );
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+        let content = self
+            .content
+            .mouse_interaction(child_tree, child_layout, cursor, viewport, renderer);
 
         if content != mouse::Interaction::None {
             return content;
@@ -914,18 +922,16 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            viewport,
-            translation,
-        )
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
     }
 }
 
@@ -937,13 +943,13 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(pressable: Pressable<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(pressable)
+        pressable._boxed()
     }
 }
 
 /// Creates a new [`Pressable`].
 pub fn pressable<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Pressable<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,

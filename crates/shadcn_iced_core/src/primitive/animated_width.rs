@@ -9,9 +9,11 @@ use crate::animation::{self, Transition};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
+use iced::Renderer;
+use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, window};
 
 /// The duration of the transition (`duration-200`).
@@ -27,10 +29,10 @@ pub struct AnimatedWidth<'a, Message, Theme = iced::Theme, Renderer = iced::Rend
 /// Gives `content` the given width, animating its changes.
 pub fn animated_width<'a, Message, Theme, Renderer>(
     width: f32,
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> AnimatedWidth<'a, Message, Theme, Renderer> {
     AnimatedWidth {
-        content: content.into(),
+        content: content._boxed(),
         width,
         height: Length::Shrink,
     }
@@ -73,6 +75,8 @@ impl State {
     }
 }
 
+impl<Message, Theme, Renderer> Meta for AnimatedWidth<'_, Message, Theme, Renderer> {}
+
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for AnimatedWidth<'_, Message, Theme, Renderer>
 where
@@ -86,24 +90,15 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let width = tree
             .state
             .downcast_mut::<State>()
@@ -111,44 +106,42 @@ where
         let content_width = width.max(self.width);
 
         let limits = limits.height(self.height);
-        let content = self.content.as_widget_mut().layout(
+
+        self.content.layout(
             &mut tree.children[0],
             renderer,
             &limits.width(content_width),
         );
 
-        let size = limits.resolve(
+        tree.size = limits.resolve(
             Length::Fixed(width),
             self.height,
-            Size::new(width, content.size().height),
+            Size::new(width, tree.children[0].size.height),
         );
-
-        layout::Node::with_children(size, vec![content])
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .operate(&mut tree.children[0], child, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -161,17 +154,18 @@ where
 
         let bounds = layout.bounds();
 
-        self.content.as_widget_mut().update(
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content.update(
             &mut tree.children[0],
             event,
-            layout.children().next().unwrap(),
+            child,
             if cursor.is_over(bounds) {
                 cursor
             } else {
                 cursor.levitate()
             },
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -183,7 +177,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -193,13 +187,15 @@ where
             return;
         };
 
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
         renderer.with_layer(clip, |renderer| {
-            self.content.as_widget().draw(
+            self.content.draw(
                 &tree.children[0],
                 renderer,
                 theme,
                 style,
-                layout.children().next().unwrap(),
+                child,
                 cursor,
                 &clip,
             );
@@ -209,7 +205,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -218,29 +214,30 @@ where
             return mouse::Interaction::None;
         }
 
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .mouse_interaction(&tree.children[0], child, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content.overlay(
             &mut tree.children[0],
-            layout.children().next().unwrap(),
+            child,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -253,7 +250,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(widget: AnimatedWidth<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(widget)
+        widget._boxed()
     }
 }
 

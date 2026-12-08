@@ -25,12 +25,16 @@ use super::{focus, pointer, tab};
 use crate::animation::{self, Appearance, Fade, Transition};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::operation::{Focusable, Outcome, Scrollable, TextInput};
+use iced::advanced::widget::operation::{
+    Focusable, Outcome, Scrollable, Text as OpText, TextInput,
+};
 use iced::advanced::widget::{self, Id, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
 
 use iced::keyboard::{self, key};
+use iced::Renderer;
+use iced::Theme;
 use iced::{
     Background, Color, Element, Event, Length, Padding, Point, Rectangle, Size, Vector, alignment,
     mouse, touch, window,
@@ -264,13 +268,13 @@ where
     /// By default, the layer is modal, centered and dims the window with a
     /// translucent black backdrop (`bg-black/10`).
     pub fn new(
-        base: impl Into<Element<'a, Message, Theme, Renderer>>,
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         open: bool,
     ) -> Self {
         Self {
-            base: base.into(),
-            content: content.into(),
+            base: base._boxed(),
+            content: content._boxed(),
             open,
             align_x: alignment::Horizontal::Center,
             align_y: alignment::Vertical::Center,
@@ -372,6 +376,10 @@ where
     }
 }
 
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Layer<'a, Message, Theme, Renderer> {}
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for AutoFocus<'a, Message, Theme, Renderer> {}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Layer<'a, Message, Theme, Renderer>
 where
@@ -387,53 +395,41 @@ where
         iced::advanced::widget::tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.base), Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&[self.base.as_widget(), self.content.as_widget()]);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut [&mut self.base, &mut self.content]);
     }
 
     fn size(&self) -> Size<Length> {
-        self.base.as_widget().size()
+        self.base.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.base.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.base
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.base.layout(&mut tree.children[0], renderer, limits);
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         // Behind a modal layer, the page is `inert`: focus operations of the
         // application (like moving the focus with Tab) skip it.
         if self.open && self.modal {
-            self.base.as_widget_mut().operate(
+            self.base.operate(
                 &mut tree.children[0],
                 layout,
+                viewport,
                 renderer,
                 &mut Inert { operation },
             );
         } else {
             self.base
-                .as_widget_mut()
-                .operate(&mut tree.children[0], layout, renderer, operation);
+                .operate(&mut tree.children[0], layout, viewport, renderer, operation);
         }
     }
 
@@ -441,10 +437,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -453,13 +448,12 @@ where
             shell.request_redraw();
         }
 
-        self.base.as_widget_mut().update(
+        self.base.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -471,11 +465,11 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.base.as_widget().draw(
+        self.base.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -489,28 +483,24 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.base.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.base
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let Tree {
             state, children, ..
         } = tree;
@@ -532,6 +522,7 @@ where
                 renderer,
                 viewport,
                 translation,
+                window,
                 &mut blur,
             );
 
@@ -562,6 +553,7 @@ where
                     renderer,
                     viewport,
                     translation,
+                    window,
                     &mut find,
                 );
 
@@ -573,6 +565,7 @@ where
                         renderer,
                         viewport,
                         translation,
+                        window,
                         &mut Restore {
                             kind,
                             index,
@@ -594,47 +587,72 @@ where
             now,
         );
 
-        let base = self.base.as_widget_mut().overlay(
+        let base = self.base.overlay(
             &mut base_tree[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         );
 
         // Closed content stays mounted while it animates out.
         let visible = self.open || state.presence.is_animating(now);
 
-        let layer = visible.then(|| {
-            overlay::Element::new(Box::new(Overlay {
+        // TODO(port): HEAD overlays have no `layout()`; the content is laid
+        // out and positioned here, in `Widget::overlay`, and the result is
+        // stored in the `Overlay` (as in HEAD's `Menu`/`Tooltip`).
+        let layer = if visible {
+            let limits = layout::Limits::new(Size::ZERO, window).shrink(self.padding);
+
+            self.content.layout(&mut content_tree[0], renderer, &limits);
+
+            let size = content_tree[0].size;
+            let available = limits.max;
+
+            let x = self.padding.left
+                + match self.align_x {
+                    alignment::Horizontal::Left => 0.0,
+                    alignment::Horizontal::Center => (available.width - size.width) / 2.0,
+                    alignment::Horizontal::Right => available.width - size.width,
+                };
+
+            let y = self.padding.top
+                + match self.align_y {
+                    alignment::Vertical::Top => 0.0,
+                    alignment::Vertical::Center => (available.height - size.height) / 2.0,
+                    alignment::Vertical::Bottom => available.height - size.height,
+                };
+
+            let content_layout = Layout::new(size).move_to(Point::new(x.max(0.0), y.max(0.0)));
+
+            vec![overlay::Element::new(Box::new(Overlay {
                 state,
                 closing: !self.open,
                 animation: self.animation,
                 content: &mut self.content,
                 tree: &mut content_tree[0],
-                align_x: self.align_x,
-                align_y: self.align_y,
-                padding: self.padding,
+                layout: content_layout,
+                window,
                 backdrop: self.backdrop.as_deref(),
                 modal: self.modal,
                 on_dismiss: self.on_dismiss.as_ref(),
                 dismiss_on_backdrop: self.dismiss_on_backdrop,
                 swipe: self.swipe,
-            }))
-        });
+            }))]
+        } else {
+            Vec::new()
+        };
 
-        match (base, layer) {
-            (None, None) => None,
-            (Some(overlay), None) | (None, Some(overlay)) => Some(overlay),
-            // The overlays of the page are as `inert` as the page behind an
-            // open modal layer: an open popover would otherwise take the
-            // keys first, and move the focus behind the layer.
-            (Some(base), Some(layer)) if self.open && self.modal => {
-                Some(overlay::Element::new(Box::new(Behind { base, layer })))
-            }
-            (Some(base), Some(layer)) => {
-                Some(overlay::Group::with_children(vec![base, layer]).overlay())
-            }
+        // The overlays of the page are as `inert` as the page behind an
+        // open modal layer: an open popover would otherwise take the
+        // keys first, and move the focus behind the layer.
+        if self.open && self.modal && !base.is_empty() && !layer.is_empty() {
+            vec![overlay::Element::new(Box::new(Behind { base, layer }))]
+        } else {
+            let mut overlays = base;
+            overlays.extend(layer);
+            overlays
         }
     }
 }
@@ -647,14 +665,14 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(layer: Layer<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(layer)
+        layer._boxed()
     }
 }
 
 /// Creates a new [`Layer`]. See [`Layer::new`].
 pub fn layer<'a, Message, Theme, Renderer>(
-    base: impl Into<Element<'a, Message, Theme, Renderer>>,
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     open: bool,
 ) -> Layer<'a, Message, Theme, Renderer>
 where
@@ -669,9 +687,11 @@ struct Overlay<'a, 'b, Message, Theme, Renderer> {
     animation: Animation,
     content: &'b mut Element<'a, Message, Theme, Renderer>,
     tree: &'b mut Tree,
-    align_x: alignment::Horizontal,
-    align_y: alignment::Vertical,
-    padding: Padding,
+    /// The laid-out position of the content, computed in
+    /// `Layer::overlay` (HEAD overlays have no `layout()`).
+    layout: Layout,
+    /// The size of the window, as passed to `Layer::overlay`.
+    window: Size,
     backdrop: Option<&'b (dyn Fn(&Theme) -> Color + 'a)>,
     modal: bool,
     on_dismiss: Option<&'b Message>,
@@ -686,19 +706,20 @@ where
 {
     /// Focuses the control of the content marked with [`auto_focus`], or
     /// its first focusable control, and unfocuses the others.
-    fn focus_initial(&mut self, content: Layout<'_>, renderer: &Renderer, visible: bool) {
+    fn focus_initial(&mut self, content: Layout, renderer: &Renderer, visible: bool) {
+        let viewport = Rectangle::with_size(self.window);
         let mut find = FindAutoFocus::default();
         self.content
-            .as_widget_mut()
-            .operate(self.tree, content, renderer, &mut find);
+            .operate(self.tree, content, &viewport, renderer, &mut find);
 
         if find.total == 0 {
             return;
         }
 
-        self.content.as_widget_mut().operate(
+        self.content.operate(
             self.tree,
             content,
+            &viewport,
             renderer,
             &mut FocusOnly {
                 target: find.marked.unwrap_or(0),
@@ -721,7 +742,7 @@ where
     fn start_swipe(
         &mut self,
         event: &Event,
-        content: Layout<'_>,
+        content: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
         captured: bool,
@@ -748,9 +769,10 @@ where
             at_edge: false,
         };
 
+        let viewport = Rectangle::with_size(self.window);
+
         self.content
-            .as_widget_mut()
-            .operate(self.tree, content, renderer, &mut scrollables);
+            .operate(self.tree, content, &viewport, renderer, &mut scrollables);
 
         if scrollables.blocked {
             return;
@@ -771,10 +793,9 @@ where
     fn follow_swipe(
         &mut self,
         event: &Event,
-        content: Layout<'_>,
+        content: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) -> bool {
@@ -872,13 +893,12 @@ where
 
             // The controls under the finger lose it: no tap, no scroll.
             if let pointer::Pointer::Finger(id) = drag.press.pointer {
-                self.content.as_widget_mut().update(
+                self.content.update(
                     self.tree,
                     &Event::Touch(touch::Event::FingerLost { id, position }),
                     content,
                     cursor,
                     renderer,
-                    clipboard,
                     shell,
                     viewport,
                 );
@@ -907,49 +927,21 @@ where
     Message: Clone,
     Renderer: iced::advanced::Renderer,
 {
-    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
-        let limits = layout::Limits::new(Size::ZERO, bounds).shrink(self.padding);
-
-        let node = self
-            .content
-            .as_widget_mut()
-            .layout(self.tree, renderer, &limits);
-
-        let size = node.size();
-        let available = limits.max();
-
-        let x = self.padding.left
-            + match self.align_x {
-                alignment::Horizontal::Left => 0.0,
-                alignment::Horizontal::Center => (available.width - size.width) / 2.0,
-                alignment::Horizontal::Right => available.width - size.width,
-            };
-
-        let y = self.padding.top
-            + match self.align_y {
-                alignment::Vertical::Top => 0.0,
-                alignment::Vertical::Center => (available.height - size.height) / 2.0,
-                alignment::Vertical::Bottom => available.height - size.height,
-            };
-
-        layout::Node::with_children(
-            bounds,
-            vec![node.move_to(Point::new(x.max(0.0), y.max(0.0)))],
-        )
-    }
+    // TODO(port): HEAD `Overlay` has no `layout()`; the content was laid
+    // out and positioned in `Layer::overlay`, and its layout is stored in
+    // `self.layout` (see there).
 
     fn draw(
         &self,
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
-        let bounds = layout.bounds();
+        let bounds = Rectangle::with_size(self.window);
         let now = Instant::now();
         let progress = self.state.presence.value(now);
-        let content = layout.children().next().unwrap();
+        let content = self.layout;
         let swipe = self.swipe.map(|edge| (edge, self.state.swipe.value(now)));
 
         if let Some(backdrop) = self.backdrop {
@@ -993,31 +985,22 @@ where
         });
     }
 
-    fn operate(
-        &mut self,
-        layout: Layout<'_>,
-        renderer: &Renderer,
-        operation: &mut dyn widget::Operation,
-    ) {
-        self.content.as_widget_mut().operate(
-            self.tree,
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+    fn operate(&mut self, renderer: &Renderer, operation: &mut dyn widget::Operation) {
+        let viewport = Rectangle::with_size(self.window);
+
+        self.content
+            .operate(self.tree, self.layout, &viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         event: &Event,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
     ) {
-        let bounds = layout.bounds();
-        let content = layout.children().next().unwrap();
+        let bounds = Rectangle::with_size(self.window);
+        let content = self.layout;
         let content_bounds = content.bounds();
         let was_captured = shell.is_event_captured();
 
@@ -1057,7 +1040,7 @@ where
             shell.request_redraw();
         }
 
-        if self.follow_swipe(event, content, cursor, renderer, clipboard, shell, &bounds) {
+        if self.follow_swipe(event, content, cursor, renderer, shell, &bounds) {
             return;
         }
 
@@ -1090,9 +1073,8 @@ where
             _ => {}
         }
 
-        self.content.as_widget_mut().update(
-            self.tree, event, content, cursor, renderer, clipboard, shell, &bounds,
-        );
+        self.content
+            .update(self.tree, event, content, cursor, renderer, shell, &bounds);
 
         let captured = !was_captured && shell.is_event_captured();
 
@@ -1112,9 +1094,7 @@ where
 
                     if tab::cycle(
                         |operation| {
-                            element
-                                .as_widget_mut()
-                                .operate(tree, content, renderer, operation);
+                            element.operate(tree, content, &bounds, renderer, operation);
                         },
                         backwards,
                     ) {
@@ -1182,22 +1162,16 @@ where
         }
     }
 
-    fn mouse_interaction(
-        &self,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        renderer: &Renderer,
-    ) -> mouse::Interaction {
+    fn mouse_interaction(&self, cursor: mouse::Cursor, renderer: &Renderer) -> mouse::Interaction {
         if self.closing {
             return mouse::Interaction::None;
         }
 
-        let bounds = layout.bounds();
-        let content = layout.children().next().unwrap();
+        let bounds = Rectangle::with_size(self.window);
+        let content = self.layout;
 
         let interaction = self
             .content
-            .as_widget()
             .mouse_interaction(self.tree, content, cursor, &bounds, renderer);
 
         if self.modal || cursor.is_over(content.bounds()) {
@@ -1209,17 +1183,17 @@ where
 
     fn overlay<'c>(
         &'c mut self,
-        layout: Layout<'c>,
         renderer: &Renderer,
-    ) -> Option<overlay::Element<'c, Message, Theme, Renderer>> {
-        let bounds = layout.bounds();
+    ) -> Vec<overlay::Element<'c, Message, Theme, Renderer>> {
+        let bounds = Rectangle::with_size(self.window);
 
-        self.content.as_widget_mut().overlay(
+        self.content.overlay(
             self.tree,
-            layout.children().next().unwrap(),
+            self.layout,
             renderer,
             &bounds,
             Vector::ZERO,
+            self.window,
         )
     }
 
@@ -1240,27 +1214,27 @@ impl Operation for Inert<'_> {
             .traverse(&mut |operation| operate(&mut Inert { operation }));
     }
 
-    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
-        self.operation.container(id, bounds);
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle, viewport: &Rectangle) {
+        self.operation.container(id, bounds, viewport);
     }
 
     fn scrollable(
         &mut self,
         id: Option<&Id>,
         bounds: Rectangle,
-        content_bounds: Rectangle,
+        content: Size,
         translation: Vector,
         state: &mut dyn Scrollable,
     ) {
         self.operation
-            .scrollable(id, bounds, content_bounds, translation, state);
+            .scrollable(id, bounds, content, translation, state);
     }
 
     fn text_input(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn TextInput) {
         self.operation.text_input(id, bounds, state);
     }
 
-    fn text(&mut self, id: Option<&Id>, bounds: Rectangle, text: &str) {
+    fn text(&mut self, id: Option<&Id>, bounds: Rectangle, text: &mut dyn OpText) {
         self.operation.text(id, bounds, text);
     }
 
@@ -1277,8 +1251,8 @@ impl Operation for Inert<'_> {
 /// the page, they are `inert`: they show, but only the layer gets the input,
 /// and focus operations skip their focusable widgets.
 struct Behind<'a, Message, Theme, Renderer> {
-    base: overlay::Element<'a, Message, Theme, Renderer>,
-    layer: overlay::Element<'a, Message, Theme, Renderer>,
+    base: Vec<overlay::Element<'a, Message, Theme, Renderer>>,
+    layer: Vec<overlay::Element<'a, Message, Theme, Renderer>>,
 }
 
 impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
@@ -1286,108 +1260,93 @@ impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
-    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
-        layout::Node::with_children(
-            bounds,
-            vec![
-                self.base.as_overlay_mut().layout(renderer, bounds),
-                self.layer.as_overlay_mut().layout(renderer, bounds),
-            ],
-        )
-    }
+    // TODO(port): HEAD `Overlay` has no `layout()`; the base and layer
+    // overlays were already laid out when they were created in
+    // `Layer::overlay`, and they carry their layouts with them.
 
     fn draw(
         &self,
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
-        let mut children = layout.children();
-        let (base, layer) = (children.next().unwrap(), children.next().unwrap());
+        for overlay in &self.base {
+            overlay
+                .as_overlay()
+                .draw(renderer, theme, style, mouse::Cursor::Unavailable);
+        }
 
-        self.base
-            .as_overlay()
-            .draw(renderer, theme, style, base, mouse::Cursor::Unavailable);
-        self.layer
-            .as_overlay()
-            .draw(renderer, theme, style, layer, cursor);
+        for overlay in &self.layer {
+            overlay.as_overlay().draw(renderer, theme, style, cursor);
+        }
     }
 
-    fn operate(&mut self, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
-        let mut children = layout.children();
-        let (base, layer) = (children.next().unwrap(), children.next().unwrap());
-
+    fn operate(&mut self, renderer: &Renderer, operation: &mut dyn Operation) {
         operation.traverse(&mut |operation| {
-            self.base
-                .as_overlay_mut()
-                .operate(base, renderer, &mut Inert { operation });
-            self.layer
-                .as_overlay_mut()
-                .operate(layer, renderer, operation);
+            for overlay in &mut self.base {
+                overlay
+                    .as_overlay_mut()
+                    .operate(renderer, &mut Inert { operation });
+            }
+
+            for overlay in &mut self.layer {
+                overlay.as_overlay_mut().operate(renderer, operation);
+            }
         });
     }
 
     fn update(
         &mut self,
         event: &Event,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
     ) {
-        let mut children = layout.children();
-        let (base, layer) = (children.next().unwrap(), children.next().unwrap());
-
-        self.layer
-            .as_overlay_mut()
-            .update(event, layer, cursor, renderer, clipboard, shell);
+        for overlay in &mut self.layer {
+            overlay
+                .as_overlay_mut()
+                .update(event, cursor, renderer, shell);
+        }
 
         // The overlays of the page still animate, but get no input.
         if let Event::Window(_) = event {
-            self.base.as_overlay_mut().update(
-                event,
-                base,
-                mouse::Cursor::Unavailable,
-                renderer,
-                clipboard,
-                shell,
-            );
+            for overlay in &mut self.base {
+                overlay
+                    .as_overlay_mut()
+                    .update(event, mouse::Cursor::Unavailable, renderer, shell);
+            }
         }
     }
 
-    fn mouse_interaction(
-        &self,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        renderer: &Renderer,
-    ) -> mouse::Interaction {
-        let layer = layout.children().nth(1).unwrap();
-
+    fn mouse_interaction(&self, cursor: mouse::Cursor, renderer: &Renderer) -> mouse::Interaction {
         self.layer
-            .as_overlay()
-            .mouse_interaction(layer, cursor, renderer)
+            .iter()
+            .map(|overlay| overlay.as_overlay().mouse_interaction(cursor, renderer))
+            .max()
+            .unwrap_or_default()
     }
 
     // The overlays of the page get no input, so neither do theirs: only the
     // ones of the layer show.
     fn overlay<'c>(
         &'c mut self,
-        layout: Layout<'c>,
         renderer: &Renderer,
-    ) -> Option<overlay::Element<'c, Message, Theme, Renderer>> {
-        let layer = layout.children().nth(1).unwrap();
-
-        self.layer.as_overlay_mut().overlay(layer, renderer)
+    ) -> Vec<overlay::Element<'c, Message, Theme, Renderer>> {
+        self.layer
+            .iter_mut()
+            .flat_map(|overlay| overlay.as_overlay_mut().overlay(renderer))
+            .collect()
     }
 
     fn index(&self) -> f32 {
-        self.base
-            .as_overlay()
-            .index()
-            .min(self.layer.as_overlay().index())
+        let mut index = f32::INFINITY;
+
+        for overlay in self.base.iter().chain(self.layer.iter()) {
+            index = index.min(overlay.as_overlay().index());
+        }
+
+        if index.is_infinite() { 1.0 } else { index }
     }
 }
 
@@ -1396,26 +1355,22 @@ where
 fn operate_page<Message, Theme, Renderer>(
     base: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
     viewport: &Rectangle,
     translation: Vector,
+    window: Size,
     operation: &mut dyn Operation,
 ) where
     Renderer: iced::advanced::Renderer,
 {
-    base.as_widget_mut()
-        .operate(tree, layout, renderer, operation);
+    base.operate(tree, layout, viewport, renderer, operation);
 
-    if let Some(mut overlay) =
-        base.as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
-    {
-        let node = overlay.as_overlay_mut().layout(renderer, viewport.size());
-
-        overlay
-            .as_overlay_mut()
-            .operate(Layout::new(&node), renderer, operation);
+    // TODO(port): HEAD overlays are laid out when created (in
+    // `Widget::overlay`), so there is no `Overlay::layout` to call here;
+    // the transient overlays created for the operation carry it.
+    for mut overlay in base.overlay(tree, layout, renderer, viewport, translation, window) {
+        overlay.as_overlay_mut().operate(renderer, operation);
     }
 }
 
@@ -1476,12 +1431,12 @@ impl Operation for Blur {
         self.focusables += 1;
     }
 
-    fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &str) {
+    fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &mut dyn OpText) {
         if self.labelling
             && let Some(trigger) = self.trigger.as_mut()
             && trigger.bounds.contains(bounds.center())
         {
-            trigger.label = Some(text.to_owned());
+            trigger.label = Some(text.text().into_owned());
             self.labelling = false;
         }
     }
@@ -1559,9 +1514,9 @@ impl Operation for FindTrigger<'_> {
         self.focusables += 1;
     }
 
-    fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &str) {
+    fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &mut dyn OpText) {
         if self.labelling && self.trigger.bounds.contains(bounds.center()) {
-            self.label = Some(text.to_owned());
+            self.label = Some(text.text().into_owned());
             self.labelling = false;
         }
     }
@@ -1676,7 +1631,7 @@ impl Operation for Scrollables {
         &mut self,
         _id: Option<&Id>,
         bounds: Rectangle,
-        content_bounds: Rectangle,
+        content: Size,
         translation: Vector,
         _state: &mut dyn Scrollable,
     ) {
@@ -1684,6 +1639,7 @@ impl Operation for Scrollables {
             return;
         }
 
+        let content_bounds = Rectangle::new(Point::ORIGIN, content);
         let overflow = extent(self.edge, content_bounds) - extent(self.edge, bounds);
 
         if overflow <= 0.5 {
@@ -1724,79 +1680,64 @@ pub struct AutoFocus<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer
 
 /// Creates an [`AutoFocus`] around `content`.
 pub fn auto_focus<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> AutoFocus<'a, Message, Theme, Renderer> {
     AutoFocus {
-        content: content.into(),
+        content: content._boxed(),
     }
 }
 
-impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for AutoFocus<'_, Message, Theme, Renderer>
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for AutoFocus<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         operation.custom(None, layout.bounds(), &mut Marker);
 
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -1805,39 +1746,37 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         self.content
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
@@ -1849,7 +1788,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(auto_focus: AutoFocus<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(auto_focus)
+        auto_focus._boxed()
     }
 }
 
@@ -1858,7 +1797,7 @@ where
 mod tests {
     use super::*;
 
-    use iced::advanced::clipboard;
+    use iced::advanced::shell::{Bus, Waker};
     use iced::widget::Space;
 
     type Modal = Layer<'static, (), iced::Theme, ()>;
@@ -1875,27 +1814,32 @@ mod tests {
     fn captures(open: bool, event: Event) -> bool {
         let size = Size::new(800.0, 600.0);
         let viewport = Rectangle::with_size(size);
-        let mut tree = Tree::new(&modal(true) as &dyn Widget<(), iced::Theme, ()>);
+        let template = modal(true);
+        let mut tree = Tree::new(&template);
         let mut layer = modal(true);
 
         let frame = |layer: &mut Modal, tree: &mut Tree, event: Option<&Event>| {
             layer.diff(tree);
-            let node = layer.layout(tree, &(), &layout::Limits::new(Size::ZERO, size));
-            let mut overlay = layer
-                .overlay(tree, Layout::new(&node), &(), &viewport, Vector::ZERO)
-                .expect("a layer shown");
+            layer.layout(tree, &(), &layout::Limits::new(Size::ZERO, size));
+            let mut overlays = layer.overlay(
+                tree,
+                Layout::new(tree.size),
+                &(),
+                &viewport,
+                Vector::ZERO,
+                size,
+            );
+            let mut overlay = overlays.pop().expect("a layer shown");
             let overlay = overlay.as_overlay_mut();
-            let node = overlay.layout(&(), size);
-            let mut messages = Vec::new();
-            let mut shell = Shell::new(&mut messages);
+            let window = iced::window::Headless;
+            let mut bus = Bus::<()>::new();
+            let mut shell = Shell::new(&window, Waker::noop(), &mut bus);
 
             if let Some(event) = event {
                 overlay.update(
                     event,
-                    Layout::new(&node),
                     mouse::Cursor::Available(Point::new(10.0, 10.0)),
                     &(),
-                    &mut clipboard::Null,
                     &mut shell,
                 );
             }

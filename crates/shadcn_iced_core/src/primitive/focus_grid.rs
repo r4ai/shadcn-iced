@@ -18,6 +18,8 @@
 //! ```no_run
 //! # use shadcn_iced_core::primitive::focus::Ring;
 //! # use shadcn_iced_core::primitive::focus_grid::{Cell, Move, focus_grid};
+//! # use iced::Renderer;
+//! # use iced::Theme;
 //! # use iced::{Color, Point, Rectangle, Size};
 //! # fn view<'a, Message: 'a>(days: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
 //! let cells = (0..7).map(|day| Cell {
@@ -33,8 +35,8 @@
 //!         Move::Right if *day < 6 => Some((day + 1, None)),
 //!         _ => None,
 //!     })
-//!     .ring(|_theme| Ring { color: Color::BLACK, width: 3.0, radius: 6.0.into() })
-//!     .into()
+//!     .ring(|_theme| Ring { color: Color::BLACK, width: 3.0, radius: 6.0._boxed() })
+//!     ._boxed()
 //! # }
 //! ```
 use super::focus::{self, Ring};
@@ -44,9 +46,9 @@ use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::operation::{Focusable, focusable};
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::{Color, Element, Event, Length, Point, Rectangle, Size, Vector, mouse, touch};
+use iced::{Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, touch};
 
 use std::cell::Cell as Flag;
 
@@ -152,11 +154,11 @@ pub struct FocusGrid<'a, K, Message, Theme = iced::Theme, Renderer = iced::Rende
 
 /// Creates a [`FocusGrid`] over `content`, whose cells are at `cells`.
 pub fn focus_grid<'a, K, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     cells: impl IntoIterator<Item = Cell<K>>,
 ) -> FocusGrid<'a, K, Message, Theme, Renderer> {
     FocusGrid {
-        content: content.into(),
+        content: content._boxed(),
         cells: cells.into_iter().collect(),
         fallback: None,
         ring: None,
@@ -351,6 +353,8 @@ where
     }
 }
 
+impl<'a, K, Message, Theme, Renderer> iced::advanced::widget::Meta for FocusGrid<'a, K, Message, Theme, Renderer> {}
+
 impl<'a, K, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for FocusGrid<'a, K, Message, Theme, Renderer>
 where
@@ -369,47 +373,34 @@ where
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
+    fn diff(&mut self, tree: &mut Tree) {
         // A new view displays the cells the keys moved to.
         tree.state.downcast_mut::<State<K>>().moving = false;
-        tree.diff_children(std::slice::from_ref(&self.content));
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let child = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
-
-        layout::Node::with_children(child.size(), vec![child])
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .operate(child_tree, child_layout, viewport, renderer, operation);
 
         // The grid comes after the controls of its content, like the days
         // of react-day-picker after its navigation. A grid without any cell
@@ -439,27 +430,22 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
         pointer::observe(event);
 
         let bounds = layout.bounds();
-        let content = layout.children().next().unwrap();
+        let content = layout.iter(&tree.children).next().unwrap().0;
 
         // Shown by a key (in a popover opened with the keyboard): the focus
         // moves to the fallback cell, away from the controls of the content.
         if self.focus_on_show && FOCUS_ON_SHOW.with(|flag| flag.replace(false)) {
-            self.content.as_widget_mut().operate(
-                &mut tree.children[0],
-                content,
-                renderer,
-                &mut focusable::unfocus(),
-            );
+            self.content
+                .operate(&mut tree.children[0], content, viewport, renderer, &mut focusable::unfocus());
 
             let state = tree.state.downcast_mut::<State<K>>();
             state.focused = self.fallback.clone();
@@ -521,16 +507,8 @@ where
             _ => {}
         }
 
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            content,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        self.content
+            .update(&mut tree.children[0], event, content, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -539,17 +517,19 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
         // A finger that lifted does not hover over the cell it tapped.
-        self.content.as_widget().draw(
-            &tree.children[0],
+        self.content.draw(
+            child_tree,
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            child_layout,
             pointer::hover(cursor),
             viewport,
         );
@@ -587,35 +567,30 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .mouse_interaction(child_tree, child_layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            viewport,
-            translation,
-        )
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
     }
 }
 
@@ -628,6 +603,6 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(grid: FocusGrid<'a, K, Message, Theme, Renderer>) -> Self {
-        Element::new(grid)
+        grid._boxed()
     }
 }

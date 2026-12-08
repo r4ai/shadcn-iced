@@ -19,7 +19,7 @@
 //! typeset("Question 1 of 3")
 //!     .size(12.0)
 //!     .feature(typeset::TABULAR_NUMS)
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 //!
@@ -28,10 +28,12 @@ use iced::advanced::graphics::text::{self as graphics, cosmic_text};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::text::Renderer as _;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::Shell;
 use iced::alignment;
 use iced::widget::text::{self, LineHeight, Wrapping};
+use iced::Theme;
+use iced::Renderer;
 use iced::{Element, Event, Font, Length, Pixels, Rectangle, Size, mouse};
 
 use std::sync::Arc;
@@ -155,7 +157,7 @@ impl<'a, Theme> Typeset<'a, Theme> {
     pub fn color(self, color: impl Into<iced::Color>) -> Self {
         let color = color.into();
 
-        self.style(move |_| text::Style { color: Some(color) })
+        self.style(move |_| text::Style { color: Some(color), selection: None })
     }
 }
 
@@ -205,8 +207,8 @@ impl Key {
             cosmic_text::Metrics::new(self.size, self.line_height),
         );
 
-        buffer.set_size(font_system, self.max_width, None);
-        buffer.set_wrap(font_system, graphics::to_wrap(self.wrapping));
+        buffer.set_size(self.max_width, None);
+        buffer.set_wrap(graphics::to_wrap(self.wrapping));
 
         let mut attrs = graphics::to_attributes(self.font);
 
@@ -234,18 +236,20 @@ impl Key {
         }
 
         buffer.set_text(
-            font_system,
             &self.content,
             &attrs,
             cosmic_text::Shaping::Advanced,
             None,
         );
+        buffer.shape_until_scroll(font_system, false);
 
         let size = graphics::align(&mut buffer, font_system, self.align_x);
 
         (buffer, size)
     }
 }
+
+impl<'a, Theme> Meta for Typeset<'a, Theme> {}
 
 impl<'a, Message, Theme> Widget<Message, Theme, iced::Renderer> for Typeset<'a, Theme> {
     fn tag(&self) -> tree::Tag {
@@ -260,22 +264,17 @@ impl<'a, Message, Theme> Widget<Message, Theme, iced::Renderer> for Typeset<'a, 
         Size::new(self.width, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
         let state = tree.state.downcast_mut::<State>();
         let limits = limits.width(self.width).height(self.height);
-        let size = self.size.unwrap_or(renderer.default_size().0);
-        let max_width = limits.max().width;
+        let size = self.size.unwrap_or(renderer.text_size().0);
+        let max_width = limits.max.width;
 
         let key = Key {
             content: self.content.clone(),
             size,
             line_height: self.line_height.to_absolute(Pixels(size)).0,
-            font: self.font.unwrap_or_else(|| renderer.default_font()),
+            font: self.font.unwrap_or_else(|| renderer.font()),
             letter_spacing: self.letter_spacing,
             features: self.features.clone(),
             italic: self.italic,
@@ -306,30 +305,32 @@ impl<'a, Message, Theme> Widget<Message, Theme, iced::Renderer> for Typeset<'a, 
         {
             let mut font_system = graphics::font_system().write().expect("Write font system");
 
-            Arc::make_mut(buffer).set_size(font_system.raw(), Some(size.width), None);
+            let buffer = Arc::make_mut(buffer);
+            buffer.set_size(Some(size.width), None);
+            buffer.shape_until_scroll(font_system.raw(), false);
         }
 
-        layout::Node::new(size)
+        tree.size = size;
     }
 
     fn operate(
         &mut self,
         _tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        _viewport: &Rectangle,
         _renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.text(None, layout.bounds(), &self.content);
+        operation.text(None, layout.bounds(), &mut self.content);
     }
 
     fn update(
         &mut self,
         _tree: &mut Tree,
         _event: &Event,
-        _layout: Layout<'_>,
+        _layout: Layout,
         _cursor: mouse::Cursor,
         _renderer: &iced::Renderer,
-        _clipboard: &mut dyn Clipboard,
         _shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -341,26 +342,36 @@ impl<'a, Message, Theme> Widget<Message, Theme, iced::Renderer> for Typeset<'a, 
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        use iced::advanced::graphics::text::Renderer as _;
+        // TODO(port): only the wgpu renderer implements
+        // `graphics::text::Renderer::fill_raw`; vello-cpu does not.
+        #[cfg(feature = "wgpu-raw")]
+        {
+            use iced::advanced::graphics::text::Renderer as _;
 
-        let state = tree.state.downcast_ref::<State>();
+            let state = tree.state.downcast_ref::<State>();
 
-        let Some(buffer) = &state.buffer else {
-            return;
-        };
+            let Some(buffer) = &state.buffer else {
+                return;
+            };
 
-        let color = (self.style)(theme).color.unwrap_or(style.text_color);
+            let color = (self.style)(theme).color.unwrap_or(style.text_color);
 
-        renderer.fill_raw(graphics::Raw {
-            buffer: Arc::downgrade(buffer),
-            position: layout.bounds().position(),
-            color,
-            clip_bounds: *viewport,
-        });
+            renderer.fill_raw(graphics::Raw {
+                buffer: Arc::downgrade(buffer),
+                position: layout.bounds().position(),
+                color,
+                clip_bounds: *viewport,
+            });
+        }
+
+        #[cfg(not(feature = "wgpu-raw"))]
+        {
+            let _ = (tree, renderer, theme, style, layout, viewport);
+        }
     }
 }
 
@@ -368,6 +379,6 @@ impl<'a, Message, Theme: 'a> From<Typeset<'a, Theme>>
     for Element<'a, Message, Theme, iced::Renderer>
 {
     fn from(typeset: Typeset<'a, Theme>) -> Self {
-        Element::new(typeset)
+        typeset._boxed()
     }
 }

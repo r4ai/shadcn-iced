@@ -10,6 +10,8 @@ pub mod lucide;
 use crate::font;
 
 use iced::widget::{Text, text};
+use iced::Theme;
+use iced::Renderer;
 use iced::{Center, Pixels};
 
 /// A glyph of the icon font.

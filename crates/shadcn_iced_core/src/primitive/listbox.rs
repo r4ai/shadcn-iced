@@ -21,14 +21,17 @@ use super::focus;
 use super::pointer::{self, Gesture};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::widget::operation::Animation as OpAnimation;
 use iced::advanced::widget::operation::scrollable::{AbsoluteOffset, Scrollable};
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key};
 use iced::time::{Duration, Instant};
+use iced::Renderer;
+use iced::Theme;
 use iced::{
-    Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Size, Vector,
-    mouse, touch,
+    Background, Border, Color, Element, Event, Length, Padding, Rectangle, Size, Vector, mouse,
+    touch,
 };
 
 std::thread_local! {
@@ -102,13 +105,13 @@ where
     /// Appends a selectable item. Items without a message are disabled.
     pub fn item(
         mut self,
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         on_select: Option<Message>,
     ) -> Self {
         let selectable = on_select.is_some();
 
         self.children.push(Child {
-            content: content.into(),
+            content: content._boxed(),
             on_select,
             selectable,
             style: None,
@@ -121,14 +124,14 @@ where
     /// destructive menu item.
     pub fn styled_item(
         mut self,
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         on_select: Option<Message>,
         style: impl Fn(&Theme) -> Style + 'a,
     ) -> Self {
         let selectable = on_select.is_some();
 
         self.children.push(Child {
-            content: content.into(),
+            content: content._boxed(),
             on_select,
             selectable,
             style: Some(Box::new(style)),
@@ -139,9 +142,9 @@ where
 
     /// Appends an item that can be highlighted but does nothing when
     /// selected, e.g. a submenu trigger.
-    pub fn passive(mut self, content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
+    pub fn passive(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
         self.children.push(Child {
-            content: content.into(),
+            content: content._boxed(),
             on_select: None,
             selectable: true,
             style: None,
@@ -151,9 +154,9 @@ where
     }
 
     /// Appends a non-selectable element (a label, a separator...).
-    pub fn push(mut self, content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
+    pub fn push(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
         self.children.push(Child {
-            content: content.into(),
+            content: content._boxed(),
             on_select: None,
             selectable: false,
             style: None,
@@ -512,6 +515,12 @@ pub fn next_match<'t>(
         .filter(|index| Some(*index) != current)
 }
 
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Listbox<'a, Message, Theme, Renderer> {}
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Region<'a, Message, Theme, Renderer> {}
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for ItemRow<'a, Message, Theme, Renderer> {}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Listbox<'a, Message, Theme, Renderer>
 where
@@ -529,14 +538,7 @@ where
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.children
-            .iter()
-            .map(|child| Tree::new(&child.content))
-            .collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
+    fn diff(&mut self, tree: &mut Tree) {
         // Other items (a query typed in a command): the highlight starts
         // over rather than pointing at whatever took the place of the item.
         let items = self.items();
@@ -549,49 +551,44 @@ where
             };
         }
 
-        tree.diff_children(
-            &self
-                .children
-                .iter()
-                .map(|child| &child.content)
-                .collect::<Vec<_>>(),
-        );
+        let mut children: Vec<&mut Element<'_, Message, Theme, Renderer>> = self
+            .children
+            .iter_mut()
+            .map(|child| &mut child.content)
+            .collect();
+
+        tree.diff_children(&mut children);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(self.width, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let limits = limits.width(self.width).shrink(self.padding);
-        let max_width = limits.max().width;
+        let max_width = limits.max.width;
 
         // First pass: measure the natural width of every child.
         let mut width: f32 = 0.0;
 
-        for (child, tree) in self.children.iter_mut().zip(&mut tree.children) {
+        for (child, child_tree) in self.children.iter_mut().zip(&mut tree.children) {
             // Children filling the width (separators...) have no natural
             // width; they simply follow the others.
-            if child.content.as_widget().size_hint().width.fill_factor() > 0 {
+            if child.content.size().width.fill_factor() > 0 {
                 continue;
             }
 
-            let node = child.content.as_widget_mut().layout(
-                tree,
+            child.content.layout(
+                child_tree,
                 renderer,
                 &layout::Limits::new(Size::ZERO, Size::new(max_width, f32::INFINITY)),
             );
-            width = width.max(node.size().width);
+            width = width.max(child_tree.size.width);
         }
 
         let width = if self.width == Length::Shrink {
             width
-                .max(limits.min().width)
+                .max(limits.min.width)
                 .max(self.min_width)
                 .min(max_width)
         } else {
@@ -601,55 +598,50 @@ where
         // Second pass: lay out every child with the final width, so items
         // can fill it (and highlights span the whole list).
         let mut y = self.padding.top;
-        let mut children = Vec::with_capacity(self.children.len());
 
-        for (child, tree) in self.children.iter_mut().zip(&mut tree.children) {
-            let node = child
-                .content
-                .as_widget_mut()
-                .layout(
-                    tree,
-                    renderer,
-                    &layout::Limits::new(Size::new(width, 0.0), Size::new(width, f32::INFINITY)),
-                )
-                .move_to(Point::new(self.padding.left, y));
+        for (child, child_tree) in self.children.iter_mut().zip(&mut tree.children) {
+            child.content.layout(
+                child_tree,
+                renderer,
+                &layout::Limits::new(Size::new(width, 0.0), Size::new(width, f32::INFINITY)),
+            );
+            child_tree.translation = Vector::new(self.padding.left, y);
 
-            y += node.size().height + self.spacing;
-            children.push(node);
+            y += child_tree.size.height + self.spacing;
         }
 
-        if !children.is_empty() {
+        if !self.children.is_empty() {
             y -= self.spacing;
         }
 
-        layout::Node::with_children(
-            Size::new(
-                width + self.padding.left + self.padding.right,
-                y + self.padding.bottom,
-            ),
-            children,
-        )
+        tree.size = Size::new(
+            width + self.padding.left + self.padding.right,
+            y + self.padding.bottom,
+        );
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
+
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
         operation.traverse(&mut |operation| {
-            for ((child, tree), layout) in self
+            for ((child, child_tree), child_layout) in self
                 .children
                 .iter_mut()
                 .zip(&mut tree.children)
-                .zip(layout.children())
+                .zip(layouts.iter().copied())
             {
                 child
                     .content
-                    .as_widget_mut()
-                    .operate(tree, layout, renderer, operation);
+                    .operate(child_tree, child_layout, viewport, renderer, operation);
             }
         });
     }
@@ -658,23 +650,30 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
         pointer::observe(event);
 
-        for ((child, tree), layout) in self
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
+        for ((child, child_tree), child_layout) in self
             .children
             .iter_mut()
             .zip(&mut tree.children)
-            .zip(layout.children())
+            .zip(layouts.iter().copied())
         {
-            child.content.as_widget_mut().update(
-                tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+            child.content.update(
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                shell,
+                viewport,
             );
         }
 
@@ -691,8 +690,8 @@ where
 
         let item_at = |cursor: mouse::Cursor| {
             cursor.position().and_then(|position| {
-                layout
-                    .children()
+                layouts
+                    .iter()
                     .position(|layout| layout.bounds().contains(position))
                     .filter(|index| self.children[*index].selectable)
             })
@@ -882,7 +881,8 @@ where
                 if let Some(next) = next {
                     state.active = next;
                     state.touched = true;
-                    reveal(layout, state.active, viewport);
+                    let active = state.active;
+                    reveal(layout, &tree.children, active, viewport);
                     shell.request_redraw();
                     shell.capture_event();
                 }
@@ -897,18 +897,18 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         let active = self.active(tree.state.downcast_ref::<State>());
         let highlight = (self.style)(theme);
 
-        for (index, ((child, tree), layout)) in self
+        for (index, ((child, child_tree), (layout, _))) in self
             .children
             .iter()
             .zip(&tree.children)
-            .zip(layout.children())
+            .zip(layout.iter(&tree.children))
             .enumerate()
         {
             let is_active = active == Some(index);
@@ -930,8 +930,8 @@ where
 
             let was_highlighted = HIGHLIGHTED.replace(is_active);
 
-            child.content.as_widget().draw(
-                tree,
+            child.content.draw(
+                child_tree,
                 renderer,
                 theme,
                 &renderer::Style {
@@ -953,7 +953,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -961,14 +961,18 @@ where
         self.children
             .iter()
             .zip(&tree.children)
-            .zip(layout.children())
-            .map(|((child, tree), layout)| {
-                let interaction = child
-                    .content
-                    .as_widget()
-                    .mouse_interaction(tree, layout, cursor, viewport, renderer);
+            .zip(layout.iter(&tree.children))
+            .map(|((child, child_tree), (child_layout, _))| {
+                let interaction = child.content.mouse_interaction(
+                    child_tree,
+                    child_layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                );
 
-                if interaction == mouse::Interaction::None && cursor.is_over(layout.bounds()) {
+                if interaction == mouse::Interaction::None && cursor.is_over(child_layout.bounds())
+                {
                     if child.on_select.is_some() {
                         mouse::Interaction::Pointer
                     } else {
@@ -985,25 +989,26 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        let overlays: Vec<_> = self
-            .children
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.children
             .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
-            .filter_map(|((child, tree), layout)| {
-                child
-                    .content
-                    .as_widget_mut()
-                    .overlay(tree, layout, renderer, viewport, translation)
+            .zip(layout.iter_mut(&mut tree.children))
+            .flat_map(|(child, (child_layout, child_tree))| {
+                child.content.overlay(
+                    child_tree,
+                    child_layout,
+                    renderer,
+                    viewport,
+                    translation,
+                    window,
+                )
             })
-            .collect();
-
-        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+            .collect()
     }
 }
 
@@ -1015,14 +1020,15 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(listbox: Listbox<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(listbox)
+        listbox._boxed()
     }
 }
 
 /// Asks the [`Region`] around the listbox to scroll the item at `index`
 /// into the `viewport`, by as little as possible (`block: "nearest"`).
-fn reveal(layout: Layout<'_>, index: Option<usize>, viewport: &Rectangle) {
-    let Some(item) = index.and_then(|index| layout.children().nth(index)) else {
+fn reveal(layout: Layout, children: &[Tree], index: Option<usize>, viewport: &Rectangle) {
+    let Some(item) = index.and_then(|index| layout.iter(children).nth(index).map(|(l, _)| l))
+    else {
         return;
     };
 
@@ -1055,10 +1061,10 @@ pub struct Region<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
 /// Creates a [`Region`] around `content`, a scrollable [`Listbox`] or
 /// anything containing it (e.g. a command with its search field).
 pub fn region<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Region<'a, Message, Theme, Renderer> {
     Region {
-        content: content.into(),
+        content: content._boxed(),
         focus_within: false,
     }
 }
@@ -1117,7 +1123,7 @@ impl Operation for ScrollBy {
         &mut self,
         _id: Option<&Id>,
         bounds: Rectangle,
-        content_bounds: Rectangle,
+        content: Size,
         _translation: Vector,
         state: &mut dyn Scrollable,
     ) {
@@ -1127,66 +1133,53 @@ impl Operation for ScrollBy {
                     x: self.delta.x,
                     y: self.delta.y,
                 },
+                OpAnimation::Instant,
                 bounds,
-                content_bounds,
+                content,
             );
             self.done = true;
         }
     }
 }
 
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for Region<'a, Message, Theme, Renderer>
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Region<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -1201,21 +1194,21 @@ where
         // A listbox outside of the region may still be waiting for its own.
         let outer = REVEAL.take();
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
 
         if let Some(delta) = REVEAL.take() {
-            self.content.as_widget_mut().operate(
+            self.content.operate(
                 &mut tree.children[0],
                 layout,
+                viewport,
                 renderer,
                 &mut ScrollBy { delta, done: false },
             );
@@ -1231,11 +1224,11 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -1249,34 +1242,31 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.content.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -1289,7 +1279,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(region: Region<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(region)
+        region._boxed()
     }
 }
 
@@ -1311,11 +1301,11 @@ pub struct ItemRow<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> 
 
 /// Creates an [`ItemRow`].
 pub fn row<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     trailing: Option<Element<'a, Message, Theme, Renderer>>,
 ) -> ItemRow<'a, Message, Theme, Renderer> {
     ItemRow {
-        content: content.into(),
+        content: content._boxed(),
         trailing,
         trailing_color: None,
         spacing: 16.0,
@@ -1347,108 +1337,101 @@ impl<'a, Message, Theme, Renderer> ItemRow<'a, Message, Theme, Renderer> {
     }
 }
 
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for ItemRow<'a, Message, Theme, Renderer>
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for ItemRow<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {
-    fn children(&self) -> Vec<Tree> {
-        std::iter::once(Tree::new(&self.content))
-            .chain(self.trailing.as_ref().map(Tree::new))
-            .collect()
-    }
+    fn diff(&mut self, tree: &mut Tree) {
+        let mut children: Vec<&mut Element<'_, Message, Theme, Renderer>> = vec![&mut self.content];
 
-    fn diff(&self, tree: &mut Tree) {
-        let mut children = vec![self.content.as_widget()];
-        children.extend(self.trailing.as_ref().map(Element::as_widget));
-        tree.diff_children(&children);
+        if let Some(trailing) = self.trailing.as_mut() {
+            children.push(trailing);
+        }
+
+        tree.diff_children(&mut children);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let limits = limits.shrink(self.padding);
-        let loose = layout::Limits::new(Size::ZERO, limits.max());
+        let loose = layout::Limits::new(Size::ZERO, limits.max);
 
-        let mut trailing = self.trailing.as_mut().map(|trailing| {
-            trailing
-                .as_widget_mut()
-                .layout(&mut tree.children[1], renderer, &loose)
-        });
+        if let Some(trailing) = self.trailing.as_mut() {
+            trailing.layout(&mut tree.children[1], renderer, &loose);
+        }
 
-        let trailing_width = trailing
-            .as_ref()
-            .map_or(0.0, |node| node.size().width + self.spacing);
+        let trailing_width = if self.trailing.is_some() {
+            tree.children[1].size.width + self.spacing
+        } else {
+            0.0
+        };
 
-        let content = self.content.as_widget_mut().layout(
+        self.content.layout(
             &mut tree.children[0],
             renderer,
             &layout::Limits::new(
                 Size::ZERO,
                 Size::new(
-                    (limits.max().width - trailing_width).max(0.0),
-                    limits.max().height,
+                    (limits.max.width - trailing_width).max(0.0),
+                    limits.max.height,
                 ),
             ),
         );
 
-        let natural = content.size().width + trailing_width;
-        let width = natural.max(limits.min().width);
-        let height = content
-            .size()
-            .height
-            .max(trailing.as_ref().map_or(0.0, |node| node.size().height));
+        let content_size = tree.children[0].size;
+        let trailing_size = if self.trailing.is_some() {
+            tree.children[1].size
+        } else {
+            Size::ZERO
+        };
 
-        let content_height = content.size().height;
-        let content = content.move_to(Point::new(
+        let natural = content_size.width + trailing_width;
+        let width = natural.max(limits.min.width);
+        let height = content_size.height.max(trailing_size.height);
+
+        tree.children[0].translation = Vector::new(
             self.padding.left,
-            self.padding.top + (height - content_height) / 2.0,
-        ));
+            self.padding.top + (height - content_size.height) / 2.0,
+        );
 
-        let mut children = vec![content];
-
-        if let Some(node) = trailing.take() {
-            let size = node.size();
-            children.push(node.move_to(Point::new(
-                self.padding.left + width - size.width,
-                self.padding.top + (height - size.height) / 2.0,
-            )));
+        if self.trailing.is_some() {
+            tree.children[1].translation = Vector::new(
+                self.padding.left + width - trailing_size.width,
+                self.padding.top + (height - trailing_size.height) / 2.0,
+            );
         }
 
-        layout::Node::with_children(
-            Size::new(
-                width + self.padding.left + self.padding.right,
-                height + self.padding.top + self.padding.bottom,
-            ),
-            children,
-        )
+        tree.size = Size::new(
+            width + self.padding.left + self.padding.right,
+            height + self.padding.top + self.padding.bottom,
+        );
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        let mut layouts = layout.children();
-        let content = layouts.next().unwrap();
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let content = layouts[0];
 
-        self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], content, renderer, operation);
+        self.content.operate(
+            &mut tree.children[0],
+            content,
+            viewport,
+            renderer,
+            operation,
+        );
 
-        if let (Some(trailing), Some(layout)) = (self.trailing.as_mut(), layouts.next()) {
-            trailing
-                .as_widget_mut()
-                .operate(&mut tree.children[1], layout, renderer, operation);
+        if let (Some(trailing), Some(layout)) = (self.trailing.as_mut(), layouts.get(1).copied()) {
+            trailing.operate(&mut tree.children[1], layout, viewport, renderer, operation);
         }
     }
 
@@ -1456,35 +1439,32 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let mut layouts = layout.children();
-        let content = layouts.next().unwrap();
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let content = layouts[0];
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             content,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
 
-        if let (Some(trailing), Some(layout)) = (self.trailing.as_mut(), layouts.next()) {
-            trailing.as_widget_mut().update(
+        if let (Some(trailing), Some(layout)) = (self.trailing.as_mut(), layouts.get(1).copied()) {
+            trailing.update(
                 &mut tree.children[1],
                 event,
                 layout,
                 cursor,
                 renderer,
-                clipboard,
                 shell,
                 viewport,
             );
@@ -1497,14 +1477,14 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        let mut layouts = layout.children();
-        let content = layouts.next().unwrap();
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let content = layouts[0];
 
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -1514,7 +1494,7 @@ where
             viewport,
         );
 
-        if let (Some(trailing), Some(layout)) = (self.trailing.as_ref(), layouts.next()) {
+        if let (Some(trailing), Some(layout)) = (self.trailing.as_ref(), layouts.get(1).copied()) {
             let style = match &self.trailing_color {
                 Some(f) => &renderer::Style {
                     text_color: f(theme, HIGHLIGHTED.get()),
@@ -1522,7 +1502,7 @@ where
                 None => style,
             };
 
-            trailing.as_widget().draw(
+            trailing.draw(
                 &tree.children[1],
                 renderer,
                 theme,
@@ -1537,32 +1517,26 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        let mut layouts = layout.children();
-        let content = layouts.next().unwrap();
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let content = layouts[0];
 
-        let interaction = self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            content,
-            cursor,
-            viewport,
-            renderer,
-        );
+        let interaction =
+            self.content
+                .mouse_interaction(&tree.children[0], content, cursor, viewport, renderer);
 
-        match (self.trailing.as_ref(), layouts.next()) {
-            (Some(trailing), Some(layout)) => {
-                interaction.max(trailing.as_widget().mouse_interaction(
-                    &tree.children[1],
-                    layout,
-                    cursor,
-                    viewport,
-                    renderer,
-                ))
-            }
+        match (self.trailing.as_ref(), layouts.get(1).copied()) {
+            (Some(trailing), Some(layout)) => interaction.max(trailing.mouse_interaction(
+                &tree.children[1],
+                layout,
+                cursor,
+                viewport,
+                renderer,
+            )),
             _ => interaction,
         }
     }
@@ -1570,33 +1544,41 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        let mut layouts = layout.children();
-        let content = layouts.next().unwrap();
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let content = layouts[0];
         let (first, rest) = tree.children.split_at_mut(1);
 
         let mut overlays: Vec<_> = self
             .content
-            .as_widget_mut()
-            .overlay(&mut first[0], content, renderer, viewport, translation)
+            .overlay(
+                &mut first[0],
+                content,
+                renderer,
+                viewport,
+                translation,
+                window,
+            )
             .into_iter()
             .collect();
 
-        if let (Some(trailing), Some(layout)) = (self.trailing.as_mut(), layouts.next()) {
-            overlays.extend(trailing.as_widget_mut().overlay(
+        if let (Some(trailing), Some(layout)) = (self.trailing.as_mut(), layouts.get(1).copied()) {
+            overlays.extend(trailing.overlay(
                 &mut rest[0],
                 layout,
                 renderer,
                 viewport,
                 translation,
+                window,
             ));
         }
 
-        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+        overlays
     }
 }
 
@@ -1608,7 +1590,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(row: ItemRow<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(row)
+        row._boxed()
     }
 }
 

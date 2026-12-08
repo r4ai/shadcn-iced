@@ -27,12 +27,16 @@ use crate::animation::{self, Appearance, Fade, Transition};
 use iced::advanced::input_method;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::shell::{Bus, Invalidation};
+use iced::advanced::widget::operation::Animation as OpAnimation;
 use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
 use iced::advanced::widget::{self, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 
 use iced::keyboard::{self, key};
 use iced::time::{Duration, Instant};
+use iced::Renderer;
+use iced::Theme;
 use iced::{
     Background, Border, Color, Element, Event, Length, Point, Rectangle, Size, Vector, mouse,
     touch, window,
@@ -190,12 +194,12 @@ where
     /// Creates floating `content` anchored to `anchor`, toggled by clicking
     /// the anchor.
     pub fn new(
-        anchor: impl Into<Element<'a, Message, Theme, Renderer>>,
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        anchor: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Self {
         Self {
-            anchor: anchor.into(),
-            content: content.into(),
+            anchor: anchor._boxed(),
+            content: content._boxed(),
             trigger: Trigger::Click,
             side: Side::Bottom,
             align: Align::Center,
@@ -816,6 +820,12 @@ fn opened_with_keyboard(state: &mut State, menu: bool, key: key::Named) {
     }
 }
 
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Anchored<'a, Message, Theme, Renderer> {}
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Group<'a, Message, Theme, Renderer> {}
+
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Toggle<'a, Message, Theme, Renderer> {}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Anchored<'a, Message, Theme, Renderer>
 where
@@ -831,53 +841,39 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.anchor), Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&[self.anchor.as_widget(), self.content.as_widget()]);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut [&mut self.anchor, &mut self.content]);
     }
 
     fn size(&self) -> Size<Length> {
-        self.anchor.as_widget().size()
+        self.anchor.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.anchor.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.anchor
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.anchor.layout(&mut tree.children[0], renderer, limits);
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.anchor
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -902,13 +898,12 @@ where
             _ => None,
         };
 
-        self.anchor.as_widget_mut().update(
+        self.anchor.update(
             &mut tree.children[0],
             swallowed.as_ref().unwrap_or(event),
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -974,16 +969,19 @@ where
                 id: hold.finger,
                 position: hold.origin,
             });
-            let mut messages = Vec::new();
+            // TODO(port): HEAD `Shell::new` needs a window/waker/bus and
+            // `update` has no clipboard; a local shell from the current
+            // one, whose messages are dropped (as the old discarded vec).
+            let mut bus = Bus::<Message>::new();
+            let mut inner = shell.local(&mut bus);
 
-            self.anchor.as_widget_mut().update(
+            self.anchor.update(
                 &mut tree.children[0],
                 &lost,
                 layout,
                 cursor,
                 renderer,
-                clipboard,
-                &mut Shell::new(&mut messages),
+                &mut inner,
                 viewport,
             );
 
@@ -1000,9 +998,7 @@ where
         let anchor_tree = &mut tree.children[0];
         let mut anchor_focused = || {
             let mut focused = FindFocused(false);
-            anchor
-                .as_widget_mut()
-                .operate(anchor_tree, layout, renderer, &mut focused);
+            anchor.operate(anchor_tree, layout, viewport, renderer, &mut focused);
             focused.0
         };
 
@@ -1337,9 +1333,10 @@ where
                         cursor.position_over(bounds).is_some_and(|position| {
                             let mut toggles = FindToggles(Vec::new());
 
-                            self.anchor.as_widget_mut().operate(
+                            self.anchor.operate(
                                 &mut tree.children[0],
                                 layout,
+                                viewport,
                                 renderer,
                                 &mut toggles,
                             );
@@ -1371,9 +1368,10 @@ where
                         let opens = (arrow || typed) && {
                             let mut focused = FindFocused(false);
 
-                            self.anchor.as_widget_mut().operate(
+                            self.anchor.operate(
                                 &mut tree.children[0],
                                 layout,
+                                viewport,
                                 renderer,
                                 &mut focused,
                             );
@@ -1394,9 +1392,10 @@ where
                     ) if !state.open && !text.is_empty() => {
                         let mut focused = FindFocused(false);
 
-                        self.anchor.as_widget_mut().operate(
+                        self.anchor.operate(
                             &mut tree.children[0],
                             layout,
+                            viewport,
                             renderer,
                             &mut focused,
                         );
@@ -1410,9 +1409,10 @@ where
                     // Like a click on the trigger of a Base UI combobox, which
                     // focuses its input.
                     if !state.open {
-                        self.anchor.as_widget_mut().operate(
+                        self.anchor.operate(
                             &mut tree.children[0],
                             layout,
+                            viewport,
                             renderer,
                             &mut FocusFirst(false),
                         );
@@ -1437,7 +1437,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -1478,7 +1478,7 @@ where
         // The anchor may tell whether it is highlighted while drawn.
         let outer = HIGHLIGHTED.replace(Some(false));
 
-        self.anchor.as_widget().draw(
+        self.anchor.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -1512,29 +1512,25 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.anchor.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.anchor
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.overlay_in(tree, layout, renderer, viewport, translation, None)
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.overlay_in(tree, layout, renderer, viewport, translation, window, None)
     }
 }
 
@@ -1547,24 +1543,26 @@ where
     fn overlay_in<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
+        window: Size,
         group: Option<GroupLink<'b>>,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let Tree {
             state, children, ..
         } = tree;
         let state = state.downcast_mut::<State>();
         let (anchor_tree, content_tree) = children.split_at_mut(1);
 
-        let anchor = self.anchor.as_widget_mut().overlay(
+        let anchor = self.anchor.overlay(
             &mut anchor_tree[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         );
 
         let now = Instant::now();
@@ -1595,7 +1593,11 @@ where
                 _ => None,
             };
 
-            Some(overlay::Element::new(Box::new(Floating {
+            // TODO(port): HEAD overlays have no `layout()`; the content is
+            // laid out and positioned here, in `Widget::overlay`, and the
+            // result (layout, resolved side, anchor tracker, item scroll)
+            // is stored in the `Floating` (as in HEAD's `Menu`).
+            let mut floating = Floating {
                 content: &mut self.content,
                 tree: &mut content_tree[0],
                 state,
@@ -1620,18 +1622,21 @@ where
                 group: group.filter(|_| open),
                 anchor_tracker: self.anchor_tracker.as_ref(),
                 menu_keys: self.menu_keys,
-            })))
+                layout: Layout::new(Size::ZERO),
+                window,
+            };
+
+            let computed = floating.position_content(renderer, window);
+            floating.layout = computed;
+
+            vec![overlay::Element::new(Box::new(floating))]
         } else {
-            None
+            Vec::new()
         };
 
-        match (anchor, floating) {
-            (None, None) => None,
-            (Some(overlay), None) | (None, Some(overlay)) => Some(overlay),
-            (Some(anchor), Some(floating)) => {
-                Some(overlay::Group::with_children(vec![anchor, floating]).overlay())
-            }
-        }
+        let mut overlays = anchor;
+        overlays.extend(floating);
+        overlays
     }
 }
 
@@ -1643,14 +1648,14 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(anchored: Anchored<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(anchored)
+        anchored._boxed()
     }
 }
 
 /// Creates floating `content` anchored to `anchor`. See [`Anchored`].
 pub fn anchored<'a, Message, Theme, Renderer>(
-    anchor: impl Into<Element<'a, Message, Theme, Renderer>>,
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    anchor: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Anchored<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
@@ -1683,6 +1688,11 @@ struct Floating<'a, 'b, Message, Theme, Renderer> {
     group: Option<GroupLink<'b>>,
     anchor_tracker: Option<&'b AnchorTracker>,
     menu_keys: bool,
+    /// The laid-out position of the content, computed in
+    /// `Anchored::overlay_in` (HEAD overlays have no `layout()`).
+    layout: Layout,
+    /// The size of the window, as passed to `Anchored::overlay_in`.
+    window: Size,
 }
 
 /// What the open content of a [`Group`] knows about its siblings.
@@ -1929,12 +1939,12 @@ where
         item: ItemSpan,
         min_width: f32,
         max_width: f32,
-    ) -> layout::Node {
+    ) -> Layout {
         let padding = self.collision_padding;
         let outset = self.outset;
 
         // The whole content, as if the window were tall enough.
-        let mut node = self.content.as_widget_mut().layout(
+        self.content.layout(
             self.tree,
             renderer,
             &layout::Limits::new(
@@ -1943,8 +1953,8 @@ where
             ),
         );
         let natural = Size::new(
-            (node.size().width - outset * 2.0).max(0.0),
-            (node.size().height - outset * 2.0).max(0.0),
+            (self.tree.size.width - outset * 2.0).max(0.0),
+            (self.tree.size.height - outset * 2.0).max(0.0),
         );
 
         let aligned = align_item(anchor, natural.height, item, bounds.height);
@@ -1982,7 +1992,7 @@ where
         };
 
         if height < natural.height {
-            node = self.content.as_widget_mut().layout(
+            self.content.layout(
                 self.tree,
                 renderer,
                 &layout::Limits::new(
@@ -1996,7 +2006,7 @@ where
         // not take the flip of the side it would have been placed on.
         self.resolved_side = if aligned.is_some() { self.side } else { side };
 
-        let node = node.move_to(origin - Vector::new(outset, outset));
+        let node = Layout::new(self.tree.size).move_to(origin - Vector::new(outset, outset));
         let scroll = match aligned {
             Some(aligned) => aligned.scroll,
             None => reveal_scroll(item, height),
@@ -2006,9 +2016,12 @@ where
         // scrolled back while it is scrolled.
         if !self.closing && self.state.item_scroll != Some(scroll) {
             self.state.item_scroll = Some(scroll);
-            self.content.as_widget_mut().operate(
+            let viewport = node.bounds();
+
+            self.content.operate(
                 self.tree,
-                Layout::new(&node),
+                node,
+                &viewport,
                 renderer,
                 &mut ScrollTo {
                     y: scroll,
@@ -2019,16 +2032,12 @@ where
 
         node
     }
-}
 
-impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
-    for Floating<'_, '_, Message, Theme, Renderer>
-where
-    Theme: Fade,
-    Message: Clone,
-    Renderer: iced::advanced::Renderer,
-{
-    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
+    /// Lays the content out and positions it next to the anchor within
+    /// `bounds` (the window), as the old `Overlay::layout` did; HEAD
+    /// overlays have no `layout()`, so this runs in `Anchored::overlay_in`
+    /// and its result is stored in `self.layout`.
+    fn position_content(&mut self, renderer: &Renderer, bounds: Size) -> Layout {
         let padding = self.collision_padding;
         let outset = self.outset;
         let max = Size::new(
@@ -2062,13 +2071,13 @@ where
             return self.layout_item(renderer, bounds, anchor, item, min_width, max.width);
         }
 
-        let node = self.content.as_widget_mut().layout(
+        self.content.layout(
             self.tree,
             renderer,
             &layout::Limits::new(Size::new(min_width, 0.0), max),
         );
 
-        let size = node.size();
+        let size = self.tree.size;
         let size = Size::new(
             (size.width - outset * 2.0).max(0.0),
             (size.height - outset * 2.0).max(0.0),
@@ -2107,17 +2116,25 @@ where
 
         self.resolved_side = side;
 
-        node.move_to(position - Vector::new(outset, outset))
+        Layout::new(self.tree.size).move_to(position - Vector::new(outset, outset))
     }
+}
 
+impl<Message, Theme, Renderer> overlay::Overlay<Message, Theme, Renderer>
+    for Floating<'_, '_, Message, Theme, Renderer>
+where
+    Theme: Fade,
+    Message: Clone,
+    Renderer: iced::advanced::Renderer,
+{
     fn draw(
         &self,
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
+        let layout = self.layout;
         let bounds = layout.bounds();
         let progress = self.state.presence.value(Instant::now());
 
@@ -2130,45 +2147,43 @@ where
             Side::Left => Vector::new(distance, 0.0),
         };
 
-        animation::draw(
-            self.content,
-            self.tree,
-            renderer,
-            theme,
-            style,
-            layout,
-            cursor,
-            &bounds,
-            Appearance {
-                opacity: progress,
-                scale: 0.95 + 0.05 * progress,
-                offset,
-            },
-        );
+        let window_rect = Rectangle::with_size(self.window);
+        renderer.with_layer(window_rect, |renderer| {
+            animation::draw(
+                self.content,
+                self.tree,
+                renderer,
+                theme,
+                style,
+                layout,
+                cursor,
+                &bounds,
+                Appearance {
+                    opacity: progress,
+                    scale: 0.95 + 0.05 * progress,
+                    offset,
+                },
+            );
+        });
     }
 
-    fn operate(
-        &mut self,
-        layout: Layout<'_>,
-        renderer: &Renderer,
-        operation: &mut dyn widget::Operation,
-    ) {
+    fn operate(&mut self, renderer: &Renderer, operation: &mut dyn widget::Operation) {
+        let bounds = self.layout.bounds();
+
         self.content
-            .as_widget_mut()
-            .operate(self.tree, layout, renderer, operation);
+            .operate(self.tree, self.layout, &bounds, renderer, operation);
     }
 
     fn update(
         &mut self,
         event: &Event,
-        layout: Layout<'_>,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
     ) {
         pointer::observe(event);
 
+        let layout = self.layout;
         let bounds = layout.bounds();
         let was_captured = shell.is_event_captured();
 
@@ -2194,18 +2209,25 @@ where
         // The key that opened the content (`ArrowDown` in a combobox) acts
         // on it too.
         if let Some(replay) = self.state.replay.take() {
-            let mut messages = Vec::new();
-            let mut inner = Shell::new(&mut messages);
+            // TODO(port): HEAD `Shell::new` needs a window/waker/bus and
+            // there is no `is_layout_invalid`; a local shell from the
+            // current one, forwarded with `Bus` receipts, and its
+            // `invalidation` checked instead. Not merged: the replayed
+            // event must not capture this one.
+            let mut bus = Bus::<Message>::new();
+            let mut inner = shell.local(&mut bus);
 
-            self.content.as_widget_mut().update(
-                self.tree, &replay, layout, cursor, renderer, clipboard, &mut inner, &bounds,
+            self.content.update(
+                self.tree, &replay, layout, cursor, renderer, &mut inner, &bounds,
             );
 
-            // Not merged: the replayed event must not capture this one.
-            let invalid = inner.is_layout_invalid();
+            let invalid = matches!(
+                inner.invalidation(),
+                Invalidation::Layout(_) | Invalidation::Widgets
+            );
 
-            for message in messages {
-                shell.publish(message);
+            for (message, receipt) in bus.drain() {
+                shell.forward(message, receipt);
             }
 
             if invalid {
@@ -2218,11 +2240,12 @@ where
         // Content opened with the keyboard focuses its first control, like
         // the `autoFocus` of a Radix popover.
         if std::mem::take(&mut self.state.focus_content) {
-            let content = self.content.as_widget_mut();
+            let content = &mut *self.content;
             let tree = &mut *self.tree;
 
-            let _ =
-                tab::focus_first(|operation| content.operate(tree, layout, renderer, operation));
+            let _ = tab::focus_first(|operation| {
+                content.operate(tree, layout, &bounds, renderer, operation)
+            });
             shell.request_redraw();
         }
 
@@ -2255,9 +2278,8 @@ where
         // A selection reported before is not one in this content.
         SELECTED.set(false);
 
-        self.content.as_widget_mut().update(
-            self.tree, event, layout, cursor, renderer, clipboard, shell, &bounds,
-        );
+        self.content
+            .update(self.tree, event, layout, cursor, renderer, shell, &bounds);
 
         // The keys of a text composed in the content are the IME's.
         if composition::is_for_ime(event) {
@@ -2314,10 +2336,10 @@ where
                 // from its trigger.
                 self.dismiss(shell);
             } else if !matches!(self.trigger, Trigger::Input) {
-                let content = self.content.as_widget_mut();
+                let content = &mut *self.content;
                 let tree = &mut *self.tree;
                 let mut operate = |operation: &mut dyn Operation| {
-                    content.operate(tree, layout, renderer, operation)
+                    content.operate(tree, layout, &bounds, renderer, operation)
                 };
 
                 // The focus cycles through the controls of open content (a
@@ -2364,8 +2386,7 @@ where
                 // The focus returns to the anchor, which kept it.
                 if !self.menu_keys {
                     self.content
-                        .as_widget_mut()
-                        .operate(self.tree, layout, renderer, &mut Unfocus);
+                        .operate(self.tree, layout, &bounds, renderer, &mut Unfocus);
                 }
             }
             // `Alt+ArrowUp` closes the list of a combobox (APG), the focus
@@ -2434,21 +2455,15 @@ where
         }
     }
 
-    fn mouse_interaction(
-        &self,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        renderer: &Renderer,
-    ) -> mouse::Interaction {
+    fn mouse_interaction(&self, cursor: mouse::Cursor, renderer: &Renderer) -> mouse::Interaction {
         if self.closing {
             return mouse::Interaction::None;
         }
 
-        let bounds = layout.bounds();
-        let interaction = self
-            .content
-            .as_widget()
-            .mouse_interaction(self.tree, layout, cursor, &bounds, renderer);
+        let bounds = self.layout.bounds();
+        let interaction =
+            self.content
+                .mouse_interaction(self.tree, self.layout, cursor, &bounds, renderer);
 
         if self.modal || cursor.is_over(bounds) {
             interaction.max(mouse::Interaction::Idle)
@@ -2459,14 +2474,18 @@ where
 
     fn overlay<'c>(
         &'c mut self,
-        layout: Layout<'c>,
         renderer: &Renderer,
-    ) -> Option<overlay::Element<'c, Message, Theme, Renderer>> {
-        let bounds = layout.bounds();
+    ) -> Vec<overlay::Element<'c, Message, Theme, Renderer>> {
+        let bounds = self.layout.bounds();
 
-        self.content
-            .as_widget_mut()
-            .overlay(self.tree, layout, renderer, &bounds, Vector::ZERO)
+        self.content.overlay(
+            self.tree,
+            self.layout,
+            renderer,
+            &bounds,
+            Vector::ZERO,
+            self.window,
+        )
     }
 }
 
@@ -2505,8 +2524,8 @@ struct GroupState {
     request: Option<(usize, bool)>,
 }
 
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for Group<'a, Message, Theme, Renderer>
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Group<'a, Message, Theme, Renderer>
 where
     Message: Clone + 'a,
     Theme: Fade + 'a,
@@ -2520,81 +2539,63 @@ where
         tree::State::new(GroupState::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.children
-            .iter()
-            .map(|child| Tree::new(child as &dyn Widget<Message, Theme, Renderer>))
-            .collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(
-            &self
-                .children
-                .iter()
-                .map(|child| child as &dyn Widget<Message, Theme, Renderer>)
-                .collect::<Vec<_>>(),
-        );
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut self.children);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let loose = layout::Limits::new(Size::ZERO, limits.max());
-        let mut nodes: Vec<layout::Node> = self
-            .children
-            .iter_mut()
-            .zip(&mut tree.children)
-            .map(|(child, tree)| child.layout(tree, renderer, &loose))
-            .collect();
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        let loose = layout::Limits::new(Size::ZERO, limits.max);
 
-        let height = nodes
+        for (child, child_tree) in self.children.iter_mut().zip(&mut tree.children) {
+            child.layout(child_tree, renderer, &loose);
+        }
+
+        let height = tree
+            .children
             .iter()
-            .map(|node| node.size().height)
+            .map(|child| child.size.height)
             .fold(0.0, f32::max);
         let mut x = 0.0;
 
-        for node in &mut nodes {
-            let size = node.size();
-            node.move_to_mut(Point::new(x, (height - size.height) / 2.0));
+        for child_tree in &mut tree.children {
+            let size = child_tree.size;
+            child_tree.translation = Vector::new(x, (height - size.height) / 2.0);
             x += size.width + self.spacing;
         }
 
-        let width = if nodes.is_empty() {
+        let width = if tree.children.is_empty() {
             0.0
         } else {
             x - self.spacing
         };
 
-        layout::Node::with_children(
-            limits.resolve(Length::Shrink, Length::Shrink, Size::new(width, height)),
-            nodes,
-        )
+        tree.size = limits.resolve(Length::Shrink, Length::Shrink, Size::new(width, height));
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
+
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
         operation.traverse(&mut |operation| {
-            for ((child, tree), layout) in self
+            for ((child, child_tree), child_layout) in self
                 .children
                 .iter_mut()
                 .zip(&mut tree.children)
-                .zip(layout.children())
+                .zip(layouts.iter().copied())
             {
-                child.operate(tree, layout, renderer, operation);
+                child.operate(child_tree, child_layout, viewport, renderer, operation);
             }
         });
     }
@@ -2603,21 +2604,28 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        for ((child, tree), layout) in self
+        let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+
+        for ((child, child_tree), child_layout) in self
             .children
             .iter_mut()
             .zip(&mut tree.children)
-            .zip(layout.children())
+            .zip(layouts.iter().copied())
         {
             child.update(
-                tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                shell,
+                viewport,
             );
         }
     }
@@ -2628,24 +2636,32 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        for ((child, tree), layout) in self
+        for ((child, child_tree), (child_layout, _)) in self
             .children
             .iter()
             .zip(&tree.children)
-            .zip(layout.children())
+            .zip(layout.iter(&tree.children))
         {
-            child.draw(tree, renderer, theme, style, layout, cursor, viewport);
+            child.draw(
+                child_tree,
+                renderer,
+                theme,
+                style,
+                child_layout,
+                cursor,
+                viewport,
+            );
         }
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -2653,9 +2669,9 @@ where
         self.children
             .iter()
             .zip(&tree.children)
-            .zip(layout.children())
-            .map(|((child, tree), layout)| {
-                child.mouse_interaction(tree, layout, cursor, viewport, renderer)
+            .zip(layout.iter(&tree.children))
+            .map(|((child, child_tree), (child_layout, _))| {
+                child.mouse_interaction(child_tree, child_layout, cursor, viewport, renderer)
             })
             .max()
             .unwrap_or_default()
@@ -2664,21 +2680,24 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let Tree {
             state, children, ..
         } = tree;
         let group = state.downcast_mut::<GroupState>();
 
+        let child_layouts: Vec<Layout> = layout.iter(children).map(|(l, _)| l).collect();
+
         // Opens the menu the previously open one asked for.
         if let Some((index, keyboard)) = group.request.take()
-            && let Some(tree) = children.get_mut(index)
+            && let Some(child_tree) = children.get_mut(index)
         {
-            let state = tree.state.downcast_mut::<State>();
+            let state = child_tree.state.downcast_mut::<State>();
             state.open = true;
             state.epoch = select_epoch();
             state.keyboard = keyboard;
@@ -2689,16 +2708,17 @@ where
             if keyboard {
                 state.replay = Some(key_event(key::Named::Home));
 
-                for (i, ((child, tree), layout)) in self
+                for (i, ((child, tree), child_layout)) in self
                     .children
                     .iter_mut()
                     .zip(children.iter_mut())
-                    .zip(layout.children())
+                    .zip(child_layouts.iter().copied())
                     .enumerate()
                 {
-                    child.anchor.as_widget_mut().operate(
+                    child.anchor.operate(
                         &mut tree.children[0],
-                        layout,
+                        child_layout,
+                        viewport,
                         renderer,
                         &mut focus::Controls {
                             index: 0,
@@ -2715,20 +2735,22 @@ where
             }
         }
 
-        let anchors: Vec<Rectangle> = layout
-            .children()
+        let anchors: Vec<Rectangle> = child_layouts
+            .iter()
             .map(|layout| layout.bounds() + translation)
             .collect();
         let mut request = Some(&mut group.request);
 
-        let overlays: Vec<_> = self
-            .children
+        self.children
             .iter_mut()
-            .zip(children.iter_mut())
-            .zip(layout.children())
+            .zip(layout.iter_mut(children))
             .enumerate()
-            .filter_map(|(index, ((child, tree), layout))| {
-                let link = if tree.state.downcast_ref::<State>().is_open(&child.trigger) {
+            .flat_map(|(index, (child, (child_layout, child_tree)))| {
+                let link = if child_tree
+                    .state
+                    .downcast_ref::<State>()
+                    .is_open(&child.trigger)
+                {
                     request.take().map(|request| GroupLink {
                         index,
                         anchors: anchors.clone(),
@@ -2738,11 +2760,17 @@ where
                     None
                 };
 
-                child.overlay_in(tree, layout, renderer, viewport, translation, link)
+                child.overlay_in(
+                    child_tree,
+                    child_layout,
+                    renderer,
+                    viewport,
+                    translation,
+                    window,
+                    link,
+                )
             })
-            .collect();
-
-        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+            .collect()
     }
 }
 
@@ -2754,7 +2782,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(group: Group<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(group)
+        group._boxed()
     }
 }
 
@@ -2766,10 +2794,10 @@ pub struct Toggle<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
 
 /// Creates a [`Toggle`].
 pub fn toggle<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Toggle<'a, Message, Theme, Renderer> {
     Toggle {
-        content: content.into(),
+        content: content._boxed(),
     }
 }
 
@@ -2777,8 +2805,8 @@ pub fn toggle<'a, Message, Theme, Renderer>(
 #[derive(Debug, Default)]
 struct ToggleMarker;
 
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for Toggle<'a, Message, Theme, Renderer>
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Toggle<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {
@@ -2790,37 +2818,25 @@ where
         tree::State::new(ToggleMarker)
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -2830,28 +2846,25 @@ where
             tree.state.downcast_mut::<ToggleMarker>(),
         );
         self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -2863,11 +2876,11 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -2881,34 +2894,31 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.content.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -2921,7 +2931,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(toggle: Toggle<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(toggle)
+        toggle._boxed()
     }
 }
 
@@ -2982,16 +2992,21 @@ impl Operation for ScrollTo {
     fn scrollable(
         &mut self,
         _id: Option<&widget::Id>,
-        _bounds: Rectangle,
-        _content_bounds: Rectangle,
+        bounds: Rectangle,
+        content: Size,
         _translation: Vector,
         state: &mut dyn widget::operation::Scrollable,
     ) {
         if !self.done {
-            state.scroll_to(AbsoluteOffset {
-                x: None,
-                y: Some(self.y),
-            });
+            state.scroll_to(
+                AbsoluteOffset {
+                    x: None,
+                    y: Some(self.y),
+                },
+                OpAnimation::Instant,
+                bounds,
+                content,
+            );
             self.done = true;
         }
     }

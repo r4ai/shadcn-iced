@@ -21,7 +21,8 @@ mod presets;
 
 pub use presets::{ACCENT_COLORS, BASE_COLORS};
 
-use iced::theme::palette::{Extended, Pair};
+use iced::theme::palette::{Background, Pair, Palette as IcedPalette, Swatch};
+use iced::Renderer;
 use iced::{Color, Theme};
 
 use std::collections::HashMap;
@@ -830,7 +831,7 @@ impl Config {
             .map(|mut registry| registry.insert(name.clone(), tokens));
 
         let p = tokens.palette;
-        let base = iced::theme::Palette {
+        let base = iced::theme::palette::Seed {
             background: p.background,
             text: p.foreground,
             primary: p.primary,
@@ -976,39 +977,42 @@ pub fn tokens(theme: &Theme) -> Tokens {
         }
     }
 
-    derive(theme.extended_palette())
+    derive(theme.palette())
 }
 
-fn extended(base: iced::theme::Palette, tokens: &Tokens) -> Extended {
+fn extended(seed: iced::theme::palette::Seed, tokens: &Tokens) -> IcedPalette {
     let p = &tokens.palette;
-    let mut extended = Extended::generate(base);
+    let mut extended = IcedPalette::generate(seed);
 
     let pair = |color, text| Pair { color, text };
 
-    extended.background.base = pair(p.background, p.foreground);
-    extended.background.weakest = pair(p.card, p.card_foreground);
-    extended.background.weaker = pair(p.muted, p.foreground);
-    extended.background.weak = pair(p.accent, p.accent_foreground);
-    extended.background.neutral = pair(p.border, p.foreground);
-    extended.background.strong = pair(p.input, p.foreground);
-    extended.background.stronger = pair(p.ring, p.foreground);
-    extended.background.strongest = pair(p.muted_foreground, p.background);
-
-    extended.primary.base = pair(p.primary, p.primary_foreground);
-    extended.primary.weak = pair(mix(p.primary, p.background, 0.4), p.primary_foreground);
-    extended.primary.strong = pair(mix(p.primary, p.background, 0.1), p.primary_foreground);
-
-    extended.secondary.base = pair(p.secondary, p.secondary_foreground);
-    extended.secondary.weak = pair(p.muted, p.muted_foreground);
-    extended.secondary.strong = pair(p.accent, p.accent_foreground);
-
+    extended.background = Background {
+        base: pair(p.background, p.foreground),
+        weakest: pair(p.card, p.card_foreground),
+        weaker: pair(p.muted, p.foreground),
+        weak: pair(p.accent, p.accent_foreground),
+        neutral: pair(p.border, p.foreground),
+        strong: pair(p.input, p.foreground),
+        stronger: pair(p.ring, p.foreground),
+        strongest: pair(p.muted_foreground, p.background),
+    };
+    extended.primary = Swatch {
+        base: pair(p.primary, p.primary_foreground),
+        weak: pair(mix(p.primary, p.background, 0.4), p.primary_foreground),
+        strong: pair(mix(p.primary, p.background, 0.1), p.primary_foreground),
+    };
+    extended.secondary = Swatch {
+        base: pair(p.secondary, p.secondary_foreground),
+        weak: pair(p.muted, p.muted_foreground),
+        strong: pair(p.accent, p.accent_foreground),
+    };
     extended.danger.base = pair(p.destructive, Color::WHITE);
     extended.is_dark = tokens.is_dark();
 
     extended
 }
 
-fn derive(extended: &Extended) -> Tokens {
+fn derive(extended: &IcedPalette) -> Tokens {
     let background = extended.background.base.color;
     let foreground = extended.background.base.text;
     let muted_foreground = mix(foreground, background, 0.45);
@@ -1121,7 +1125,7 @@ mod tests {
         assert!(tokens.is_dark());
         assert_eq!(
             tokens.palette.background,
-            Theme::Dark.extended_palette().background.base.color
+            Theme::Dark.palette().background.base.color
         );
     }
 
@@ -1215,11 +1219,11 @@ mod tests {
     fn faded_themes_fade_every_color() {
         let theme = light().name("faded themes fade every color").build();
         let faded = faded(&theme, 0.5).expect("a faded theme");
-        let palette = faded.extended_palette();
+        let palette = faded.palette();
 
         assert!((palette.success.base.color.a - 0.5).abs() < 1e-6);
         assert!((palette.warning.base.color.a - 0.5).abs() < 1e-6);
-        assert_eq!(theme.extended_palette().success.base.color.a, 1.0);
+        assert_eq!(theme.palette().success.base.color.a, 1.0);
     }
 
     #[test]

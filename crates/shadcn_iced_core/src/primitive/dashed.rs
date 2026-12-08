@@ -9,15 +9,16 @@
 //!     let t = tokens(theme);
 //!     (t.palette.border, t.radius_xl())
 //! })
-//! .into()
+//! ._boxed()
 //! # }
 //! ```
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Renderer as _};
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
 use iced::widget::canvas::{self, Frame, Path, Stroke};
+use iced::Renderer;
 use iced::{Color, Element, Event, Length, Point, Rectangle, Size, Theme, Vector, mouse};
 
 /// The dashes of a 1px dashed border, as browsers draw them: 3px dashes
@@ -35,7 +36,7 @@ pub fn draw(renderer: &mut iced::Renderer, bounds: Rectangle, color: Color, radi
             &Path::rounded_rectangle(
                 Point::new(0.5, 0.5),
                 Size::new(bounds.width - 1.0, bounds.height - 1.0),
-                (radius - 0.5).max(0.0).into(),
+                ((radius - 0.5).max(0.0)).into(),
             ),
             Stroke {
                 line_dash: canvas::LineDash {
@@ -60,75 +61,66 @@ pub struct DashedBorder<'a, Message> {
 /// the corner radius given by `style`. The content keeps no border of its
 /// own (or a transparent one) to make room for it.
 pub fn dashed_border<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     style: impl Fn(&Theme) -> (Color, f32) + 'a,
 ) -> DashedBorder<'a, Message> {
     DashedBorder {
-        content: content.into(),
+        content: content._boxed(),
         style: Box::new(style),
+    }
+}
+
+impl<Message> Meta for DashedBorder<'_, Message> {
+    fn is_void(&self) -> bool {
+        self.content.is_void()
     }
 }
 
 impl<Message> Widget<Message, Theme, iced::Renderer> for DashedBorder<'_, Message> {
     fn tag(&self) -> iced::advanced::widget::tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> iced::advanced::widget::tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -137,12 +129,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DashedBorder<'_, Messag
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
 
         let (color, radius) = (self.style)(theme);
@@ -152,32 +143,31 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DashedBorder<'_, Messag
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
         self.content
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
 impl<'a, Message: 'a> From<DashedBorder<'a, Message>> for Element<'a, Message> {
     fn from(border: DashedBorder<'a, Message>) -> Self {
-        Element::new(border)
+        border._boxed()
     }
 }

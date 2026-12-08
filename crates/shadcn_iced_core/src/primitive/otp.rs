@@ -15,6 +15,7 @@
 //!
 //! ```no_run
 //! # use shadcn_iced_core::primitive::otp::{Otp, Status};
+//! # use iced::Renderer;
 //! # use iced::{Point, Rectangle, Size};
 //! # #[derive(Clone)] enum Message { Code(String) }
 //! # fn view(code: &str) -> iced::Element<'_, Message> {
@@ -28,19 +29,19 @@
 //!         // Draw the slots in `bounds`, the characters of `status.value`,
 //!         // a ring around `status.active` and the caret if `status.caret`.
 //!     })
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 use iced::advanced::InputMethod;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::Shell;
 use iced::time::{Duration, Instant};
 use iced::widget::text_input::{self, TextInput};
 use iced::{
     Background, Border, Color, Element, Event, Length, Pixels, Point, Rectangle, Renderer, Size,
-    Theme, mouse, window,
+    Theme, Vector, mouse, window,
 };
 
 /// How long the caret stays visible, then hidden.
@@ -83,14 +84,16 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
         let value = normalize(value, length);
 
         Self {
-            input: TextInput::new("", &value)
+            // HEAD's `TextInput::new` takes `IntoFragment`: an owned
+            // `String` becomes an owned fragment, unlike `&value` here,
+            // which would borrow the local `value`.
+            input: TextInput::new("", value.clone())
                 .on_input(move |value| on_input(normalize(&value, length)))
                 .size(1)
                 .padding(0)
                 .style(|_, _| text_input::Style {
                     background: Background::Color(Color::TRANSPARENT),
                     border: Border::default(),
-                    icon: Color::TRANSPARENT,
                     placeholder: Color::TRANSPARENT,
                     value: Color::TRANSPARENT,
                     selection: Color::TRANSPARENT,
@@ -174,6 +177,8 @@ impl Operation for FocusQuery {
     }
 }
 
+impl<'a, Message> iced::advanced::widget::Meta for Otp<'a, Message> {}
+
 impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -186,57 +191,54 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(
-            &self.input as &dyn Widget<Message, Theme, Renderer>,
-        )]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&[&self.input as &dyn Widget<Message, Theme, Renderer>]);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children::<Message, Theme, Renderer>(&mut [&mut self.input]);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Shrink, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        _limits: &layout::Limits,
-    ) -> layout::Node {
-        let input = Widget::<Message, Theme, Renderer>::layout(
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, _limits: &layout::Limits) {
+        Widget::<Message, Theme, Renderer>::layout(
             &mut self.input,
             &mut tree.children[0],
             renderer,
             &layout::Limits::new(self.size, self.size),
         );
 
-        layout::Node::with_children(self.size, vec![input])
+        tree.size = self.size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
+        let input_layout = layout.iter(&tree.children).next().unwrap().0;
+
         Widget::<Message, Theme, Renderer>::operate(
             &mut self.input,
             &mut tree.children[0],
-            layout.children().next().unwrap(),
+            input_layout,
+            viewport,
             renderer,
             operation,
         );
 
-        // The characters of the slots are texts of their own.
+        // The characters of the slots are texts of their own. HEAD's
+        // `Operation::text` takes a `&mut dyn operation::Text`; `String`
+        // implements it (a non-selectable text), so each character is
+        // reported through a temporary one.
         let offset = layout.bounds().position() - Point::ORIGIN;
-        let mut buffer = [0; 4];
 
         for (slot, c) in self.slots.iter().zip(&self.value) {
-            operation.text(None, *slot + offset, c.encode_utf8(&mut buffer));
+            let mut text = c.to_string();
+            operation.text(None, *slot + offset, &mut text);
         }
     }
 
@@ -244,14 +246,13 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let input_layout = layout.children().next().unwrap();
+        let input_layout = layout.iter(&tree.children).next().unwrap().0;
         let had_input_method = shell.input_method().is_enabled();
 
         Widget::<Message, Theme, Renderer>::update(
@@ -261,7 +262,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
             input_layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -271,6 +271,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
             &mut self.input,
             &mut tree.children[0],
             input_layout,
+            viewport,
             renderer,
             &mut query,
         );
@@ -315,7 +316,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         renderer: &mut Renderer,
         theme: &Theme,
         _style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         _cursor: mouse::Cursor,
         _viewport: &Rectangle,
     ) {
@@ -344,7 +345,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
     fn mouse_interaction(
         &self,
         _tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
         _renderer: &Renderer,
@@ -360,7 +361,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
 impl<'a, Message: Clone + 'a> From<Otp<'a, Message>> for Element<'a, Message> {
     fn from(otp: Otp<'a, Message>) -> Self {
         // The keys of a text composed with an IME are left to the IME.
-        super::composition(Element::new(otp)).into()
+        super::composition(otp._boxed())._boxed()
     }
 }
 
