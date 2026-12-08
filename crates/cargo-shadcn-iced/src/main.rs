@@ -1524,7 +1524,7 @@ mod tests {
         // Declarations after an inline module, on its line.
         assert_eq!(mod_set("mod a {} pub mod b;\n"), ["a", "b"]);
         // Not in the middle of something else, like the tokens of a macro.
-        assert_eq!(mod_set("m!(x mod b);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("m!(x mod b;);\nmod a;\n"), ["a"]);
         assert_eq!(mod_set("mod a { mod c; } mod b; mod d;\n"), ["a", "b", "d"]);
         assert_eq!(
             mod_set("mod a {\n mod b {\n  mod c;\n }\n mod d;\n}\nmod e;\n"),
@@ -1747,6 +1747,7 @@ mod tests {
         assert!(dependencies("let abr = 1; use super::card; let s = \"x\";\n").contains("card"));
         assert!(dependencies("let s = xbr\"\\\" use super::card; \";\n").is_empty());
         // At the start of the file.
+        assert!(dependencies("xbr\"\\\" use super::card; \";\n").is_empty());
         assert!(dependencies("br\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
         assert!(dependencies("r\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
     }
