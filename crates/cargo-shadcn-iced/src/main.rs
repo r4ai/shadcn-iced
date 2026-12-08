@@ -364,7 +364,12 @@ fn string_end(chars: &[char], start: usize) -> Option<usize> {
 /// The number of `#` of the raw string that starts with the `r` at `chars[at]`
 /// (`r"` gives 0, `r#"` gives 1), or `None` if there is no raw string there.
 fn raw_string_hashes(chars: &[char], at: usize) -> Option<usize> {
-    if at > 0 && is_ident(chars[at - 1]) {
+    // The `b` of a raw byte string (`br"`) or the `c` of a raw C string
+    // (`cr"`), not the end of an identifier.
+    let prefixed = at > 0
+        && matches!(chars[at - 1], 'b' | 'c')
+        && (at < 2 || !is_ident(chars[at - 2]));
+    if at > 0 && is_ident(chars[at - 1]) && !prefixed {
         return None;
     }
     let hashes = chars[at + 1..].iter().take_while(|&&c| c == '#').count();
@@ -612,20 +617,31 @@ fn declared_modules(content: &str) -> BTreeSet<String> {
     let mut everywhere = BTreeSet::new();
     let mut depth = 0_usize;
     let mut balanced = true;
+    // Whether a declaration may start here: at the start of a line, or after
+    // a `;`, `{` or `}` (`mod a {} pub mod b;` declares `b` too).
+    let mut statement = true;
 
-    for line in code.lines() {
-        let mut rest = line;
-        while let Some((name, after)) = module_declaration(rest) {
+    for (at, c) in code.char_indices() {
+        if statement
+            && !c.is_whitespace()
+            && let Some((name, _)) = module_declaration(&code[at..])
+        {
             if depth == 0 {
                 top_level.insert(name.to_owned());
             }
             everywhere.insert(name.to_owned());
-            rest = after.strip_prefix(';').unwrap_or("");
         }
 
-        let (open, close) = (line.matches('{').count(), line.matches('}').count());
-        balanced &= depth + open >= close;
-        depth = (depth + open).saturating_sub(close);
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                balanced &= depth > 0;
+                depth = depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+
+        statement = matches!(c, '\n' | ';' | '{' | '}') || (statement && c.is_whitespace());
     }
 
     // In a file whose braces do not balance, nesting cannot be told: count every
@@ -703,8 +719,9 @@ fn manifest_has_dependency(manifest: &str, name: &str) -> bool {
                 in_dependencies = false;
                 continue;
             }
+            // Up to the first `]`: a comment after the header may have some.
             let table = header
-                .rsplit_once(']')
+                .split_once(']')
                 .map_or(header, |(table, _)| table)
                 .trim();
             if let Some((parent, last)) = table.rsplit_once('.')
@@ -1295,6 +1312,8 @@ mod tests {
             "[target.x86_64-unknown-linux-gnu.dependencies.shadcn_iced_core]\nversion = \"1\"\n",
             "[dependencies.shadcn_iced_core]\nversion = \"1\"\n",
             "[dependencies.shadcn_iced_core] # comment\nversion = \"1\"\n",
+            "[dependencies] # see [docs]\nshadcn_iced_core = \"1\"\n",
+            "[dependencies.shadcn_iced_core] # [x]\nversion = \"1\"\n",
             "[package]\nname = \"x\"\n\n[dependencies]\niced = \"0.13\"\nshadcn_iced_core = \"1\"\n",
         ] {
             assert!(manifest_has_dependency(manifest, name), "{manifest}");
@@ -1503,6 +1522,9 @@ mod tests {
     fn only_top_level_declarations_count() {
         assert_eq!(mod_set("mod card {\n    mod button;\n}\n"), ["card"]);
         assert_eq!(mod_set("mod card { mod button; }\n"), ["card"]);
+        // Declarations after an inline module, on its line.
+        assert_eq!(mod_set("mod a {} pub mod b;\n"), ["a", "b"]);
+        assert_eq!(mod_set("mod a { mod c; } mod b; mod d;\n"), ["a", "b", "d"]);
         assert_eq!(
             mod_set("mod a {\n mod b {\n  mod c;\n }\n mod d;\n}\nmod e;\n"),
             ["a", "e"]
@@ -1712,6 +1734,12 @@ mod tests {
         assert!(dependencies("let c = '\\''; use super::card;\n").contains("card"));
         // An identifier ending in `r` is not a raw string.
         assert!(dependencies("let bar = 1; use super::card; let s = \"x\";\n").contains("card"));
+        // Raw byte and C strings, whose backslashes escape nothing.
+        assert!(dependencies("let a = br\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(dependencies("let a = cr#\"\\\"#; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(dependencies("let a = br\"use super::card;\";\n").is_empty());
+        // Not after an identifier ending in `b` or `c`.
+        assert!(dependencies("let abr = 1; use super::card; let s = \"x\";\n").contains("card"));
     }
 
     #[test]
