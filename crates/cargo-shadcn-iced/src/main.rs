@@ -366,9 +366,8 @@ fn string_end(chars: &[char], start: usize) -> Option<usize> {
 fn raw_string_hashes(chars: &[char], at: usize) -> Option<usize> {
     // The `b` of a raw byte string (`br"`) or the `c` of a raw C string
     // (`cr"`), not the end of an identifier.
-    let prefixed = at > 0
-        && matches!(chars[at - 1], 'b' | 'c')
-        && (at < 2 || !is_ident(chars[at - 2]));
+    let prefixed =
+        at > 0 && matches!(chars[at - 1], 'b' | 'c') && (at < 2 || !is_ident(chars[at - 2]));
     if at > 0 && is_ident(chars[at - 1]) && !prefixed {
         return None;
     }
@@ -1524,6 +1523,8 @@ mod tests {
         assert_eq!(mod_set("mod card { mod button; }\n"), ["card"]);
         // Declarations after an inline module, on its line.
         assert_eq!(mod_set("mod a {} pub mod b;\n"), ["a", "b"]);
+        // Not in the middle of something else, like the tokens of a macro.
+        assert_eq!(mod_set("m!(x mod b);\nmod a;\n"), ["a"]);
         assert_eq!(mod_set("mod a { mod c; } mod b; mod d;\n"), ["a", "b", "d"]);
         assert_eq!(
             mod_set("mod a {\n mod b {\n  mod c;\n }\n mod d;\n}\nmod e;\n"),
@@ -1735,11 +1736,19 @@ mod tests {
         // An identifier ending in `r` is not a raw string.
         assert!(dependencies("let bar = 1; use super::card; let s = \"x\";\n").contains("card"));
         // Raw byte and C strings, whose backslashes escape nothing.
-        assert!(dependencies("let a = br\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
-        assert!(dependencies("let a = cr#\"\\\"#; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(
+            dependencies("let a = br\"\\\"; use super::card; let s = \"x\";\n").contains("card")
+        );
+        assert!(
+            dependencies("let a = cr#\"\\\"#; use super::card; let s = \"x\";\n").contains("card")
+        );
         assert!(dependencies("let a = br\"use super::card;\";\n").is_empty());
         // Not after an identifier ending in `b` or `c`.
         assert!(dependencies("let abr = 1; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(dependencies("let s = xbr\"\\\" use super::card; \";\n").is_empty());
+        // At the start of the file.
+        assert!(dependencies("br\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(dependencies("r\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
     }
 
     #[test]
