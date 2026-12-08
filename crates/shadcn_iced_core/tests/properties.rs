@@ -1118,14 +1118,68 @@ fn plot_curves_match_d3() {
         (plot::Curve::Natural, natural),
     ] {
         let cubics = cubics(&points, kind);
-        assert_eq!(cubics.len(), 4, "{kind:?}");
-
-        for (i, ((c1, c2, to), (e1, e2))) in cubics.into_iter().zip(expected).enumerate() {
-            assert!(close_points(c1, e1), "{kind:?} {i}: {c1:?} {e1:?}");
-            assert!(close_points(c2, e2), "{kind:?} {i}: {c2:?} {e2:?}");
-            assert_eq!(to, points[i + 1]);
-        }
+        assert_cubics(&points, kind, &expected);
     }
+
+    // Evenly spaced points, where the spacings around a point are equal.
+    assert_cubics(
+        &[p(0.0, 0.0), p(10.0, 5.0), p(20.0, 30.0), p(30.0, 40.0)],
+        plot::Curve::Monotone,
+        &[
+            (p(3.333_333, 0.833_333), p(6.666_667, 1.666_667)),
+            (p(13.333_333, 8.333_333), p(16.666_666, 24.166_666)),
+            (p(23.333_334, 35.833_336), p(26.666_666, 37.916_664)),
+        ],
+    );
+}
+
+fn assert_cubics(points: &[Point], kind: plot::Curve, expected: &[(Point, Point)]) {
+    let cubics = cubics(points, kind);
+    assert_eq!(cubics.len(), expected.len(), "{kind:?}");
+
+    for (i, ((c1, c2, to), &(e1, e2))) in cubics.into_iter().zip(expected).enumerate() {
+        assert!(close_points(c1, e1), "{kind:?} {i}: {c1:?} {e1:?}");
+        assert!(close_points(c2, e2), "{kind:?} {i}: {c2:?} {e2:?}");
+        assert_eq!(to, points[i + 1]);
+    }
+}
+
+/// A step curve goes across at the middle between two points.
+#[test]
+fn plot_steps_turn_halfway() {
+    use iced::widget::canvas::path::{Builder, lyon_path::Event};
+
+    let p = Point::new;
+    let mut builder = Builder::new();
+    plot::curve(
+        &mut builder,
+        &[p(0.0, 0.0), p(10.0, 5.0), p(30.0, 1.0)],
+        plot::Curve::Step,
+        true,
+    );
+    let path = builder.build();
+    let ends: Vec<Point> = path
+        .raw()
+        .iter()
+        .filter_map(|event| match event {
+            Event::Begin { at } => Some(p(at.x, at.y)),
+            Event::Line { to, .. } => Some(p(to.x, to.y)),
+            _ => None,
+        })
+        .collect();
+
+    assert_eq!(
+        ends,
+        [
+            p(0.0, 0.0),
+            p(5.0, 0.0),
+            p(5.0, 5.0),
+            p(10.0, 5.0),
+            p(20.0, 5.0),
+            p(20.0, 1.0),
+            p(30.0, 1.0),
+        ]
+    );
 }
 
 /// Points with increasing `x`, at least 3.
