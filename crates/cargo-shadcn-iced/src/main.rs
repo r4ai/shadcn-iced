@@ -615,6 +615,9 @@ fn declared_modules(content: &str) -> BTreeSet<String> {
     let mut top_level = BTreeSet::new();
     let mut everywhere = BTreeSet::new();
     let mut depth = 0_usize;
+    // Parentheses and brackets open: a declaration inside them is a macro's
+    // argument (`ignore!(x; mod a;);`), which declares nothing here.
+    let mut nesting = 0_usize;
     let mut balanced = true;
     // Whether a declaration may start here: at the start of a line, or after
     // a `;`, `{` or `}` (`mod a {} pub mod b;` declares `b` too).
@@ -625,7 +628,7 @@ fn declared_modules(content: &str) -> BTreeSet<String> {
             && !c.is_whitespace()
             && let Some((name, _)) = module_declaration(&code[at..])
         {
-            if depth == 0 {
+            if depth == 0 && nesting == 0 {
                 top_level.insert(name.to_owned());
             }
             everywhere.insert(name.to_owned());
@@ -637,6 +640,11 @@ fn declared_modules(content: &str) -> BTreeSet<String> {
                 balanced &= depth > 0;
                 depth = depth.saturating_sub(1);
             }
+            '(' | '[' => nesting += 1,
+            ')' | ']' => {
+                balanced &= nesting > 0;
+                nesting = nesting.saturating_sub(1);
+            }
             _ => {}
         }
 
@@ -645,7 +653,7 @@ fn declared_modules(content: &str) -> BTreeSet<String> {
 
     // In a file whose braces do not balance, nesting cannot be told: count every
     // declaration, so that what is added is never added twice.
-    if balanced && depth == 0 {
+    if balanced && depth == 0 && nesting == 0 {
         top_level
     } else {
         everywhere
@@ -1525,6 +1533,15 @@ mod tests {
         assert_eq!(mod_set("mod a {} pub mod b;\n"), ["a", "b"]);
         // Not in the middle of something else, like the tokens of a macro.
         assert_eq!(mod_set("m!(x mod b;);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("x mod b;\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore!(x; mod b;);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore![x; mod b;];\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore!(\n    mod b;\n);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore!({ mod b; });\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("#[cfg(unix)]\nmod b;\nmod a;\n"), ["a", "b"]);
+        // With parentheses that do not balance, every declaration counts.
+        assert_eq!(mod_set("m!(\nmod b;\n"), ["b"]);
+        assert_eq!(mod_set(")\nmod a;\nm!(\nmod b;\n);\n"), ["a", "b"]);
         assert_eq!(mod_set("mod a { mod c; } mod b; mod d;\n"), ["a", "b", "d"]);
         assert_eq!(
             mod_set("mod a {\n mod b {\n  mod c;\n }\n mod d;\n}\nmod e;\n"),
