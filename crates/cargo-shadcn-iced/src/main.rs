@@ -1148,7 +1148,7 @@ mod tests {
         assert_eq!(module_declaration("pub(crate mod a;"), None);
         assert_eq!(
             declared_modules("mod a; pub mod c; mod b {}"),
-            ["a", "b", "c"].map(String::from).into()
+            ["a", "b", "c"].map(String::from)._boxed()
         );
     }
 
