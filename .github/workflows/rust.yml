@@ -267,7 +267,7 @@ jobs:
               -f crates/shadcn_iced_core/src/primitive/anchored.rs
               -f crates/shadcn_iced_core/src/primitive/listbox.rs
               -f crates/shadcn_iced_core/src/primitive/questionnaire.rs
-            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
+            filter: '\sin\s(ticks|format_step|clean|nice|monotone|control_points|natural|curve|begin|angle|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
           - name: core 2/2
             shard: 1/2
             cache: core
@@ -278,7 +278,7 @@ jobs:
               -f crates/shadcn_iced_core/src/primitive/anchored.rs
               -f crates/shadcn_iced_core/src/primitive/listbox.rs
               -f crates/shadcn_iced_core/src/primitive/questionnaire.rs
-            filter: '\sin\s(ticks|format_step|clean|nice|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
+            filter: '\sin\s(ticks|format_step|clean|nice|monotone|control_points|natural|curve|begin|angle|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
           - name: components 1/4
             shard: 0/4
             cache: components

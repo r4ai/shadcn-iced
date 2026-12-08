@@ -1043,6 +1043,8 @@ mod tests {
 
         assert!((top.x - 50.0).abs() < 1e-4 && (top.y - 40.0).abs() < 1e-4);
         assert!((angle(center, Point::new(50.0, 60.0)) - 270.0).abs() < 1e-4);
+        // Right of the center is 0 degrees, not 360.
+        assert_eq!(angle(center, Point::new(60.0, 50.0)), 0.0);
     }
 
     #[test]
