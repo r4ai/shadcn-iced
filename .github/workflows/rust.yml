@@ -257,8 +257,8 @@ jobs:
             shard: 0/1
             cache: math
             args: -p shadcn_iced_verify
-          - name: core 1/2
-            shard: 0/2
+          - name: core 1/3
+            shard: 0/3
             cache: core
             args: >-
               -p shadcn_iced_core
@@ -268,8 +268,19 @@ jobs:
               -f crates/shadcn_iced_core/src/primitive/listbox.rs
               -f crates/shadcn_iced_core/src/primitive/questionnaire.rs
             filter: '\sin\s(ticks|format_step|clean|nice|monotone|control_points|natural|curve|begin|angle|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
-          - name: core 2/2
-            shard: 1/2
+          - name: core 2/3
+            shard: 1/3
+            cache: core
+            args: >-
+              -p shadcn_iced_core
+              -f crates/shadcn_iced_core/src/primitive/plot.rs
+              -f crates/shadcn_iced_core/src/theme/mod.rs
+              -f crates/shadcn_iced_core/src/primitive/anchored.rs
+              -f crates/shadcn_iced_core/src/primitive/listbox.rs
+              -f crates/shadcn_iced_core/src/primitive/questionnaire.rs
+            filter: '\sin\s(ticks|format_step|clean|nice|monotone|control_points|natural|curve|begin|angle|mix|alpha|over|faded|Tokens::menu|Grace::(new|contains)|next_match|State::(update|is_answered))$'
+          - name: core 3/3
+            shard: 2/3
             cache: core
             args: >-
               -p shadcn_iced_core
