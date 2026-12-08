@@ -609,7 +609,19 @@ impl<'a> Lexer<'a> {
             }
 
             if c == quote && (!triple || triple_at(&rest[offset..], quote)) {
-                self.position += offset + closing;
+                // A multi-line TOML string may end with one or two quotes
+                // of its own before the three closing ones (`"""a""""`):
+                // the closing quotes are the last three.
+                let extra = if triple {
+                    rest[offset + closing..]
+                        .chars()
+                        .take_while(|&c| c == quote)
+                        .take(2)
+                        .count()
+                } else {
+                    0
+                };
+                self.position += offset + closing + extra;
                 self.push(start, Token::String);
                 return true;
             }
@@ -1164,6 +1176,29 @@ mod tests {
                 ("2", Number)
             ])
         );
+    }
+
+    #[test]
+    fn toml_multiline_strings_may_end_with_their_own_quotes() {
+        use Token::*;
+
+        let lines = tokens(
+            Language::Toml,
+            "a = \"\"\"x\"\"\"\"\" # one\nb = '''y''''  # two\nc = \"\"\"\nz\"\"\"\" # three",
+        );
+        assert_eq!(
+            lines[0],
+            of(&[
+                ("a", Property),
+                ("\"\"\"x\"\"\"\"\"", String),
+                ("# one", Comment)
+            ])
+        );
+        assert_eq!(
+            lines[1],
+            of(&[("b", Property), ("'''y''''", String), ("# two", Comment)])
+        );
+        assert_eq!(lines[3], of(&[("z\"\"\"\"", String), ("# three", Comment)]));
     }
 
     #[test]

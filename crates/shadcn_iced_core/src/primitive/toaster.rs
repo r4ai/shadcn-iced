@@ -1634,7 +1634,10 @@ where
                     if entry.elapsed >= duration {
                         self.remove(state, toast.id, false, now, shell);
                     } else if !state.paused() {
-                        schedule(now + (duration - entry.elapsed));
+                        // A duration too long for an `Instant` never ends.
+                        if let Some(at) = now.checked_add(duration - entry.elapsed) {
+                            schedule(at);
+                        }
                     }
                 }
                 _ => {}
@@ -1966,5 +1969,43 @@ mod tests {
         );
         let state = tree.state.downcast_ref::<State>();
         assert!(!state.expanded && !state.paused());
+    }
+
+    // The null renderer of iced (`()`) is only built with debug assertions.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_toast_lasting_forever_does_not_overflow_its_timer() {
+        use iced::advanced::clipboard;
+        use iced::widget::Space;
+
+        let toasts = vec![
+            Toast::new(1, Space::new().width(200.0).height(40.0)).duration(Some(Duration::MAX)),
+        ];
+        let mut toaster: Toaster<'static, (), iced::Theme, ()> = Toaster::new(toasts, |_| ());
+        let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
+        let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
+        let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+
+        let start = Instant::now();
+        for frame in 0..30 {
+            let node = toaster.layout(&mut tree, &(), &limits);
+            let mut messages = Vec::new();
+            let mut shell = Shell::new(&mut messages);
+
+            toaster.update(
+                &mut tree,
+                &Event::Window(window::Event::RedrawRequested(
+                    start + Duration::from_millis(frame * 16),
+                )),
+                Layout::new(&node),
+                mouse::Cursor::Unavailable,
+                &(),
+                &mut clipboard::Null,
+                &mut shell,
+                &viewport,
+            );
+
+            assert!(messages.is_empty(), "the toast is never dismissed");
+        }
     }
 }

@@ -676,9 +676,9 @@ pub fn polar(center: Point, radius: f32, angle: f32) -> Point {
 /// The direction of `point` seen from `center`: an angle in degrees,
 /// counterclockwise from the right, from 0 to 360.
 pub fn angle(center: Point, point: Point) -> f32 {
-    let angle = (-(point.y - center.y))
-        .atan2(point.x - center.x)
-        .to_degrees();
+    // `center.y - point.y`, not `-(point.y - center.y)`, which is `-0.0`
+    // for a point level with the center: its angle would be `-0` degrees.
+    let angle = (center.y - point.y).atan2(point.x - center.x).to_degrees();
 
     if angle < 0.0 { angle + 360.0 } else { angle }
 }

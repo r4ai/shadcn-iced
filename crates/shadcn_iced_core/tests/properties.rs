@@ -442,6 +442,20 @@ proptest! {
     }
 
     #[test]
+    fn plot_angle_is_never_negative(
+        cx in -1000.0f32..1000.0,
+        cy in -1000.0f32..1000.0,
+        dx in prop_oneof![Just(0.0f32), Just(-0.0f32), -1000.0f32..1000.0],
+        dy in prop_oneof![Just(0.0f32), Just(-0.0f32), -1000.0f32..1000.0],
+    ) {
+        let center = Point::new(cx, cy);
+        let angle = plot::angle(center, Point::new(cx + dx, cy + dy));
+
+        prop_assert!(!angle.is_sign_negative(), "angle={angle:?}");
+        prop_assert!((0.0..=360.0).contains(&angle), "angle={angle}");
+    }
+
+    #[test]
     fn plot_pie_sectors_are_finite_and_partition_sweep(
         values in prop::collection::vec(0.0f32..=100.0, 1..8),
         start in -360.0f32..=360.0,

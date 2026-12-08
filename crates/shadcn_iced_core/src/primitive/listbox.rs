@@ -499,8 +499,10 @@ pub fn next_match<'t>(
         search.to_lowercase()
     };
 
+    // From the current item, or the first one after it when it is not
+    // among the items (it has no text): the search goes on from there.
     let start = current
-        .and_then(|current| items.iter().position(|(index, _)| *index == current))
+        .and_then(|current| items.iter().position(|(index, _)| *index >= current))
         .unwrap_or(0);
 
     items[start..]
@@ -1652,6 +1654,16 @@ mod tests {
         let cities = [(0, "İstanbul"), (1, "İzmir")];
         assert_eq!(next_match("İ", cities, Some(0)), Some(1));
         assert_eq!(next_match("İİ", cities, Some(1)), Some(0));
+    }
+
+    #[test]
+    fn the_search_goes_on_after_a_current_item_without_text() {
+        // The item 1, highlighted, has no text to type ahead.
+        let fruits = [(0, "Apple"), (2, "Avocado")];
+        assert_eq!(next_match("a", fruits, Some(1)), Some(2));
+        assert_eq!(next_match("av", fruits, Some(1)), Some(2));
+        // After the last item, the search wraps around.
+        assert_eq!(next_match("a", fruits, Some(5)), Some(0));
     }
 
     #[test]

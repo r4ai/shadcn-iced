@@ -698,29 +698,29 @@ impl State {
                 if open_delay.is_zero() || immediate {
                     Hover::Open
                 } else {
-                    shell.request_redraw_at(now + open_delay);
+                    super::redraw_after(shell, now, open_delay);
                     Hover::Opening(now)
                 }
             }
             Hover::Opening(_) if !hovered => Hover::Idle,
             Hover::Opening(_) if immediate => Hover::Open,
-            Hover::Opening(at) if now >= at + open_delay => Hover::Open,
+            Hover::Opening(at) if super::elapsed(at, open_delay, now) => Hover::Open,
             Hover::Opening(at) => {
-                shell.request_redraw_at(at + open_delay);
+                super::redraw_after(shell, at, open_delay);
                 Hover::Opening(at)
             }
             Hover::Open if !hovered => {
                 if close_delay.is_zero() {
                     Hover::Idle
                 } else {
-                    shell.request_redraw_at(now + close_delay);
+                    super::redraw_after(shell, now, close_delay);
                     Hover::Closing(now)
                 }
             }
             Hover::Closing(_) if hovered => Hover::Open,
-            Hover::Closing(at) if now >= at + close_delay => Hover::Idle,
+            Hover::Closing(at) if super::elapsed(at, close_delay, now) => Hover::Idle,
             Hover::Closing(at) => {
-                shell.request_redraw_at(at + close_delay);
+                super::redraw_after(shell, at, close_delay);
                 Hover::Closing(at)
             }
             hover => hover,
