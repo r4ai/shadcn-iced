@@ -135,8 +135,16 @@ pub const fn weekday(days: i64) -> u32 {
 /// the first date of an `i32` year or after the last one, where
 /// [`civil_from_days`] would repeat them.
 pub fn month_grid_day(year: i32, month: u32, index: i64) -> Option<i64> {
-    let first = days_from_civil(year, month, 1);
-    let day = (first - i64::from(weekday(first))).checked_add(index)?;
+    grid_day(days_from_civil(year, month, 1), index)
+}
+
+/// The day of the cell `index` of a grid of weeks showing the day `first`
+/// (see [`month_grid_day`]), from the Sunday on or before it: `None` out of
+/// the days of the `i32` years.
+fn grid_day(first: i64, index: i64) -> Option<i64> {
+    let day = first
+        .checked_sub(i64::from(weekday(first)))?
+        .checked_add(index)?;
 
     (MIN_DAYS..=MAX_DAYS).contains(&day).then_some(day)
 }
@@ -1051,18 +1059,19 @@ mod verification {
         }
     }
 
-    /// The cells of the grid of a month are consecutive days, from a
-    /// Sunday, and none is out of the dates of the `i32` years.
+    /// The cells of a grid of weeks are consecutive days, from the Sunday
+    /// on or before its first day, and none is out of the dates of the
+    /// `i32` years. With `days_from_civil_never_overflows`, it holds for the
+    /// grid of every month.
     #[kani::proof]
-    fn month_grid_days_are_consecutive_and_dated() {
-        let year: i32 = kani::any();
-        let month: u32 = kani::any_where(|month| (1..=12).contains(month));
+    fn grid_days_are_consecutive_and_dated() {
+        let first: i64 = kani::any_where(|first| (MIN_DAYS..=MAX_DAYS).contains(first));
         let index: i64 = kani::any_where(|index| (0..42).contains(index));
-
-        let first = days_from_civil(year, month, 1);
         let start = first - i64::from(weekday(first));
 
-        match month_grid_day(year, month, index) {
+        assert!(weekday(start) == 0);
+
+        match grid_day(first, index) {
             Some(day) => {
                 assert!(day == start + index);
                 assert!((MIN_DAYS..=MAX_DAYS).contains(&day));
@@ -1070,8 +1079,14 @@ mod verification {
             None => assert!(start + index < MIN_DAYS || start + index > MAX_DAYS),
         }
 
-        // The first day of the month is always in its grid, at its weekday.
-        assert!(month_grid_day(year, month, i64::from(weekday(first))) == Some(first));
+        // The first day is in its grid, at its weekday.
+        assert!(grid_day(first, i64::from(weekday(first))) == Some(first));
+    }
+
+    /// For any day, even out of the dates of the `i32` years.
+    #[kani::proof]
+    fn grid_day_is_total() {
+        let _ = grid_day(kani::any(), kani::any());
     }
 
     #[kani::proof]
