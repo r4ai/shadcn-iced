@@ -20,9 +20,9 @@ use shadcn_iced_core::primitive::{Labelled, Pressable, Roving};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, space, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, space, text};
 use iced::{Alignment, Background, Color, Font, Padding, Theme, border};
 
 /// The direction in which options are laid out.
@@ -167,7 +167,7 @@ fn item<'a, Message: Clone + 'a>(
                     if invalid { p.destructive } else { p.foreground },
                     opacity,
                 )),
-        selection: None,
+                selection: None,
             }
         });
 

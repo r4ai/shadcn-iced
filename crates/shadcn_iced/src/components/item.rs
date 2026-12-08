@@ -19,10 +19,10 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
 
 /// The visual style of an [`Item`].
@@ -123,14 +123,20 @@ impl<'a, Message: Clone + 'a> Item<'a, Message> {
     }
 
     /// Shows custom media, e.g. an avatar (`ItemMedia`).
-    pub fn media(mut self, media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn media(
+        mut self,
+        media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.media = Some(Media::Default(media._boxed()));
         self
     }
 
     /// Shows an image, cropped to a rounded square
     /// (`ItemMedia variant="image"`).
-    pub fn image(mut self, image: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn image(
+        mut self,
+        image: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.media = Some(Media::Image(image._boxed()));
         self
     }
@@ -142,19 +148,28 @@ impl<'a, Message: Clone + 'a> Item<'a, Message> {
     }
 
     /// Appends an action, displayed on the right (`ItemActions`).
-    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.actions.push(action._boxed());
         self
     }
 
     /// Sets a full-width header above the item's content (`ItemHeader`).
-    pub fn header(mut self, header: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn header(
+        mut self,
+        header: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.header = Some(header._boxed());
         self
     }
 
     /// Sets a full-width footer below the item's content (`ItemFooter`).
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }

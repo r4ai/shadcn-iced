@@ -17,12 +17,12 @@ use shadcn_iced_core::primitive::{Labelled, Pressable};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Tree, Widget};
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
-use iced::Renderer;
 use iced::{Alignment, Background, Font, Length, Padding, Size, Theme, Vector};
 
 /// The layout of a [`Field`].
@@ -69,7 +69,9 @@ pub fn field<'a, Message: 'a>(
 }
 
 /// Creates a [`Field`] without a label.
-pub fn unlabeled<'a, Message: 'a>(control: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Field<'a, Message> {
+pub fn unlabeled<'a, Message: 'a>(
+    control: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+) -> Field<'a, Message> {
     Field {
         label: None,
         ..field(String::new(), control)
@@ -126,7 +128,7 @@ impl<'a, Message: 'a> Field<'a, Message> {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }
 
@@ -308,7 +310,10 @@ impl<'a, Message: 'a> FieldSet<'a, Message> {
     }
 
     /// Appends a field (or any element).
-    pub fn push(mut self, field: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn push(
+        mut self,
+        field: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.fields.push(field._boxed());
         self
     }

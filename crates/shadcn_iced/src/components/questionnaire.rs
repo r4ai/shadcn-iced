@@ -28,10 +28,10 @@ use shadcn_iced_core::primitive::typeset::{TABULAR_NUMS, typeset};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::Status;
 use iced::widget::{Column, Row, container, space, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Border, Length, Padding, Theme, border};
 
 use std::borrow::Cow;
@@ -238,8 +238,8 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
                 .feature(TABULAR_NUMS)
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.muted_foreground),
-                selection: None,
-    })
+                    selection: None,
+                })
         });
 
         // The title is a `legend`, outside of the `gap-4` of the item;
@@ -377,14 +377,13 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
                 .line_height(style::text::leading(style::text::SM))
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.destructive),
-                selection: None,
-    }),
+                    selection: None,
+                }),
             )
             .padding(Padding::ZERO.top(8))
         });
 
-        let mut item_children: Vec<Element<'a, Message>> =
-            vec![heading._boxed(), choices._boxed()];
+        let mut item_children: Vec<Element<'a, Message>> = vec![heading._boxed(), choices._boxed()];
         if let Some(error) = error {
             item_children.push(error._boxed());
         }

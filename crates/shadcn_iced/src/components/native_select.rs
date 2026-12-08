@@ -32,6 +32,7 @@ use shadcn_iced_core::primitive::listbox;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::shell::Bus;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, operation, tree};
@@ -41,7 +42,6 @@ use iced::overlay::menu;
 use iced::time::Instant;
 use iced::widget::pick_list::{Handle, Icon, PickList, Status, Style};
 use iced::widget::text;
-use iced::Renderer;
 use iced::{
     Background, Border, Color, Event, Length, Padding, Pixels, Rectangle, Size as Dimensions,
     Theme, Vector, border, mouse, touch,
@@ -577,9 +577,7 @@ where
                     }
                     keyboard::Key::Character(c) if plain => self.type_ahead(tree, c, now, current),
                     _ => {
-                        self.forward(
-                            tree, event, layout, cursor, renderer, shell, viewport,
-                        );
+                        self.forward(tree, event, layout, cursor, renderer, shell, viewport);
                         return;
                     }
                 };
@@ -602,9 +600,7 @@ where
             _ => {}
         }
 
-        self.forward(
-            tree, event, layout, cursor, renderer, shell, viewport,
-        );
+        self.forward(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -696,13 +692,8 @@ where
             };
         }
 
-        self.pick.mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.pick
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(

@@ -28,11 +28,11 @@ use shadcn_iced_core::primitive::toaster::{
 };
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::keyboard::{Modifiers, key::Named};
 use iced::time::Duration;
 use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Length, Theme};
 
 /// The type of a [`Toast`], which decides its icon (`type`).
@@ -167,7 +167,7 @@ impl<'a, Message: Clone + 'a> Toaster<'a, Message> {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }
 
@@ -178,7 +178,7 @@ fn view<'a, Message: Clone + 'a>(toast: &Toast<Message>) -> Element<'a, Action<M
     let icon = kind.icon().map(|icon| {
         icon.sized(16).style(move |theme: &Theme| text::Style {
             color: (kind == Kind::Error).then(|| tokens(theme).palette.destructive),
-        selection: None,
+            selection: None,
         })
     });
 
@@ -315,12 +315,12 @@ impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message
             container(stack).width(Length::Fill.max(384.0)),
             open,
         )
-            .backdrop(None)
-            .modal(false)
-            .animation(shadcn_iced_core::primitive::layer::Animation::None)
-            .align_x(iced::alignment::Horizontal::Right)
-            .align_y(iced::alignment::Vertical::Bottom)
-            .padding(16)
-            ._boxed()
+        .backdrop(None)
+        .modal(false)
+        .animation(shadcn_iced_core::primitive::layer::Animation::None)
+        .align_x(iced::alignment::Horizontal::Right)
+        .align_y(iced::alignment::Vertical::Bottom)
+        .padding(16)
+        ._boxed()
     }
 }

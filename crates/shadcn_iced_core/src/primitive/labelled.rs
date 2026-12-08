@@ -8,12 +8,12 @@
 //! and presses it.
 use super::focus::Focus;
 use super::pointer::{Gesture, Press};
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 use std::any::Any;
@@ -30,7 +30,9 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Wraps the given content, which contains the label and its control.
-    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         let content: Element<'a, Message, Theme, Renderer> = content._boxed();
         let size = content.size();
 
@@ -140,7 +142,8 @@ where
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let limits = limits.width(self.width).height(self.height);
 
-        self.content.layout(&mut tree.children[0], renderer, &limits);
+        self.content
+            .layout(&mut tree.children[0], renderer, &limits);
 
         tree.size = limits.resolve(self.width, self.height, tree.children[0].size);
         tree.children[0].translation = Vector::ZERO;
@@ -267,8 +270,15 @@ where
     ) {
         let child = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content
-            .draw(&tree.children[0], renderer, theme, style, child, cursor, viewport);
+        self.content.draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            child,
+            cursor,
+            viewport,
+        );
     }
 
     fn mouse_interaction(

@@ -17,10 +17,10 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::theme::{alpha, tokens};
 use shadcn_iced_core::{Element, font, style};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button;
 use iced::widget::{Row, container, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Border, Color, Padding, Theme, border, mouse};
 
 /// The visual style of a [`Badge`].
@@ -66,7 +66,9 @@ pub fn badge<'a, Message: 'a>(label: impl text::IntoFragment<'a>) -> Badge<'a, M
 
 impl<'a, Message: 'a> Badge<'a, Message> {
     /// Creates a [`Badge`] with arbitrary content.
-    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         Self {
             content: content._boxed(),
             leading: None,
@@ -93,13 +95,19 @@ impl<'a, Message: 'a> Badge<'a, Message> {
     }
 
     /// Adds a leading element, e.g. a 12px [`spinner`](super::spinner).
-    pub fn leading(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn leading(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.leading = Some(element._boxed());
         self
     }
 
     /// Adds a trailing element, e.g. a 12px [`spinner`](super::spinner).
-    pub fn trailing(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn trailing(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.trailing = Some(element._boxed());
         self
     }

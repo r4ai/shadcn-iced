@@ -22,12 +22,12 @@ use shadcn_iced_core::primitive::{Disclosure, Pressable, pointer, roving};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, tree};
 use iced::widget::{Column, Row, container, space, text};
-use iced::Renderer;
 use iced::{Alignment, Background, Color, Event, Length, Rectangle, Size, Theme, mouse};
 
 struct Item<'a, Message> {
@@ -73,7 +73,11 @@ impl<'a, Message: Clone + 'a> Accordion<'a, Message> {
     }
 
     /// Appends an item.
-    pub fn item(self, title: impl Into<String>, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn item(
+        self,
+        title: impl Into<String>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.push(title, content, false, false)
     }
 
@@ -251,11 +255,8 @@ impl<'a, Message: Clone + 'a> From<Accordion<'a, Message>> for Element<'a, Messa
 
                 // `not-last:border-b`
                 if index + 1 < count {
-                    Column::with_children([
-                        item._boxed(),
-                        super::separator::separator()._boxed(),
-                    ])
-                    ._boxed()
+                    Column::with_children([item._boxed(), super::separator::separator()._boxed()])
+                        ._boxed()
                 } else {
                     item._boxed()
                 }

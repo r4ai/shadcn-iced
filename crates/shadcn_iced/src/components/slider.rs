@@ -16,12 +16,12 @@ use shadcn_iced_core::primitive::pointer::{self, Pointer};
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, math, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
-use iced::advanced::Shell;
 use iced::keyboard::{self, key::Named};
-use iced::Renderer;
 use iced::{
     Background, Border, Color, Event, Length, Rectangle, Size, Theme, border, mouse, touch,
 };
@@ -329,12 +329,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
         }
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        _renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) {
+    fn layout(&mut self, tree: &mut Tree, _renderer: &iced::Renderer, limits: &layout::Limits) {
         let size = if self.vertical() {
             // `data-vertical:min-h-40`
             let height = match self.height {

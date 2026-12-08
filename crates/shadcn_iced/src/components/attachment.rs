@@ -15,13 +15,13 @@ use shadcn_iced_core::primitive::{Pressable, dashed, focus};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Renderer as _};
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::widget::button::Status;
 use iced::widget::{Column, Row, Stack, container, image, text};
-use iced::Renderer;
 use iced::{
     Alignment, Background, Border, Color, Event, Length, Padding, Rectangle, Size as Bounds, Theme,
     Vector, border, mouse, touch,
@@ -180,7 +180,10 @@ impl<'a, Message: Clone + 'a> Attachment<'a, Message> {
     }
 
     /// Appends an action, e.g. [`action`].
-    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.actions.push(action._boxed());
         self
     }

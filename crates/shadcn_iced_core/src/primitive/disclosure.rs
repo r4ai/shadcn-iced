@@ -19,9 +19,9 @@ use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
 
-use iced::time::Instant;
 use iced::Renderer;
 use iced::Theme;
+use iced::time::Instant;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, window};
 
 /// A trigger that shows and hides some content.
@@ -167,8 +167,10 @@ where
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Disclosure<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Disclosure<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Disclosure<'a, Message, Theme, Renderer>
 where
@@ -208,11 +210,7 @@ where
             }
         }
 
-        tree.diff_children(&mut [
-            &mut self.closed,
-            &mut self.opened,
-            &mut self.content,
-        ]);
+        tree.diff_children(&mut [&mut self.closed, &mut self.opened, &mut self.content]);
     }
 
     fn size(&self) -> Size<Length> {
@@ -273,9 +271,9 @@ where
         let mut height = trigger_height;
 
         if visible {
-            self.content.layout(&mut tree.children[2], renderer, &limits);
-            tree.children[2].translation =
-                Vector::new(0.0, trigger_height + self.spacing);
+            self.content
+                .layout(&mut tree.children[2], renderer, &limits);
+            tree.children[2].translation = Vector::new(0.0, trigger_height + self.spacing);
 
             width = width.max(tree.children[2].size.width);
             height += (self.spacing + tree.children[2].size.height) * progress;
@@ -299,16 +297,31 @@ where
         operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
             if open {
-                self.opened
-                    .operate(&mut tree.children[1], trigger, viewport, renderer, operation);
+                self.opened.operate(
+                    &mut tree.children[1],
+                    trigger,
+                    viewport,
+                    renderer,
+                    operation,
+                );
 
                 if let Some(content) = content {
-                    self.content
-                        .operate(&mut tree.children[2], content, viewport, renderer, operation);
+                    self.content.operate(
+                        &mut tree.children[2],
+                        content,
+                        viewport,
+                        renderer,
+                        operation,
+                    );
                 }
             } else {
-                self.closed
-                    .operate(&mut tree.children[0], trigger, viewport, renderer, operation);
+                self.closed.operate(
+                    &mut tree.children[0],
+                    trigger,
+                    viewport,
+                    renderer,
+                    operation,
+                );
             }
         });
     }
@@ -386,18 +399,39 @@ where
         }
 
         if open {
-            self.opened
-                .update(&mut tree.children[1], event, trigger, cursor, renderer, shell, viewport);
+            self.opened.update(
+                &mut tree.children[1],
+                event,
+                trigger,
+                cursor,
+                renderer,
+                shell,
+                viewport,
+            );
 
             if let Some(content) = content_layout(layout, tree) {
                 let cursor = content_cursor(tree.state.downcast_ref::<State>(), layout, cursor);
 
-                self.content
-                    .update(&mut tree.children[2], event, content, cursor, renderer, shell, viewport);
+                self.content.update(
+                    &mut tree.children[2],
+                    event,
+                    content,
+                    cursor,
+                    renderer,
+                    shell,
+                    viewport,
+                );
             }
         } else {
-            self.closed
-                .update(&mut tree.children[0], event, trigger, cursor, renderer, shell, viewport);
+            self.closed.update(
+                &mut tree.children[0],
+                event,
+                trigger,
+                cursor,
+                renderer,
+                shell,
+                viewport,
+            );
         }
 
         if shell.is_event_captured() || self.disabled {
@@ -505,11 +539,25 @@ where
         let trigger = trigger_layout(layout, tree, open);
 
         if open {
-            self.opened
-                .draw(&tree.children[1], renderer, theme, style, trigger, cursor, viewport);
+            self.opened.draw(
+                &tree.children[1],
+                renderer,
+                theme,
+                style,
+                trigger,
+                cursor,
+                viewport,
+            );
         } else {
-            self.closed
-                .draw(&tree.children[0], renderer, theme, style, trigger, cursor, viewport);
+            self.closed.draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                trigger,
+                cursor,
+                viewport,
+            );
         }
 
         let clipped = animating || state.laid_out < 1.0;
@@ -562,9 +610,13 @@ where
         let trigger = trigger_layout(layout, tree, open);
 
         let interaction = if open {
-            let trigger_interaction = self
-                .opened
-                .mouse_interaction(&tree.children[1], trigger, cursor, viewport, renderer);
+            let trigger_interaction = self.opened.mouse_interaction(
+                &tree.children[1],
+                trigger,
+                cursor,
+                viewport,
+                renderer,
+            );
 
             let content_interaction = content_layout(layout, tree).map(|content| {
                 self.content.mouse_interaction(
@@ -665,7 +717,11 @@ where
 fn trigger_layout(layout: Layout, tree: &Tree, open: bool) -> Layout {
     let index = if open { 1 } else { 0 };
 
-    layout.iter(&tree.children[index..index + 1]).next().unwrap().0
+    layout
+        .iter(&tree.children[index..index + 1])
+        .next()
+        .unwrap()
+        .0
 }
 
 /// The layout of the content slot (2), if it was laid out: slots that were

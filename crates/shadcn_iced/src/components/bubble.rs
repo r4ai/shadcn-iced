@@ -12,13 +12,13 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Renderer as _};
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::advanced::{Shell, overlay};
 use iced::widget::button::Status;
 use iced::widget::{Column, container, text};
-use iced::Renderer;
 use iced::{
     Background, Border, Color, Event, Length, Padding, Rectangle, Size, Theme, Vector, border,
     mouse,
@@ -86,7 +86,9 @@ pub fn bubble<'a, Message: Clone + 'a>(
 
 impl<'a, Message: Clone + 'a> Bubble<'a, Message> {
     /// Creates a [`Bubble`] with arbitrary content (`BubbleContent`).
-    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         Self {
             content: content._boxed(),
             variant: Variant::Default,
@@ -124,7 +126,10 @@ impl<'a, Message: Clone + 'a> Bubble<'a, Message> {
 
     /// Shows arbitrary reactions, e.g. a small button
     /// (`has-[button]:p-0`).
-    pub fn reactions_content(mut self, reactions: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn reactions_content(
+        mut self,
+        reactions: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.reactions = Some(
             container(reactions)
                 .style(|theme: &Theme| {

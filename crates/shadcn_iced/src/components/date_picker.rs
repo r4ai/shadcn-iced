@@ -214,7 +214,7 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
                 .wrapping(text::Wrapping::None)
                 .style(move |theme: &Theme| text::Style {
                     color: empty.then(|| tokens(theme).palette.muted_foreground),
-        selection: None,
+                    selection: None,
                 }),
         )
         .variant(Variant::Outline)
@@ -247,9 +247,8 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
         }
 
         // `PopoverContent className="w-auto p-0"`
-        let content = super::popover::shadow(
-            container(Element::from(calendar)).style(super::popover::style),
-        );
+        let content =
+            super::popover::shadow(container(Element::from(calendar)).style(super::popover::style));
 
         let anchored = Anchored::new(Element::from(trigger), content)
             .side(Side::Bottom)

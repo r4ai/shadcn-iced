@@ -5,12 +5,12 @@
 use shadcn_iced_core::theme::{alpha, tokens};
 use shadcn_iced_core::{Element, animation};
 
+use iced::Renderer;
+use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Tree, Widget};
-use iced::advanced::Shell;
 use iced::time::Instant;
-use iced::Renderer;
 use iced::{Background, Event, Length, Rectangle, Size, Theme, border, mouse, window};
 
 use std::sync::LazyLock;
@@ -54,12 +54,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Skeleton {
         Size::new(self.width, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        _renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) {
+    fn layout(&mut self, tree: &mut Tree, _renderer: &iced::Renderer, limits: &layout::Limits) {
         tree.size = layout::atomic(limits, self.width, self.height);
     }
 

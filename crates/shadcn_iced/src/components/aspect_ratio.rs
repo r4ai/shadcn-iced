@@ -3,11 +3,11 @@
 //! Port of <https://ui.shadcn.com/docs/components/aspect-ratio>.
 use shadcn_iced_core::Element;
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
 use iced::{Event, Length, Rectangle, Size, Theme, Vector, mouse};
 
 /// Content kept at a fixed width-to-height ratio. See the

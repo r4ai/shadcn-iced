@@ -19,9 +19,9 @@ use shadcn_iced_core::primitive::Layer;
 use shadcn_iced_core::primitive::layer::{Animation, Edge};
 use shadcn_iced_core::{Element, tokens};
 
-use iced::widget::{Column, Row, container, space};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, space};
 use iced::{Alignment, Background, Border, Length, Padding, Theme, border};
 
 /// The direction a [`Drawer`] is swiped to close it, i.e. the edge of the
@@ -110,13 +110,19 @@ impl<'a, Message: Clone + 'a> Drawer<'a, Message> {
 
     /// Appends content, in a `flex-1 p-4` area between the header and the
     /// footer.
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer (`mt-auto gap-2 p-4 pt-0`).
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }
@@ -142,29 +148,25 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
         let vertical = direction.is_vertical();
 
         // `gap-0.5 p-4 pb-0`, centered on the y axis.
-        let header =
-            (drawer.title.is_some() || drawer.description.is_some()).then(|| {
-                let mut children: Vec<Element<'a, Message>> = Vec::new();
-                if let Some(title) = drawer.title.clone() {
-                    children.push(super::dialog::title_text(title)._boxed());
-                }
-                // `text-balance`
-                if let Some(description) = drawer.description.clone() {
-                    children.push(super::dialog::balanced_description(
-                        description,
-                        vertical,
-                    ));
-                }
-                Column::with_children(children)
-                    .spacing(2)
-                    .padding(Padding::new(16.0).bottom(0))
-                    .align_x(if vertical {
-                        Alignment::Center
-                    } else {
-                        Alignment::Start
-                    })
-                    .width(Length::Fill)
-            });
+        let header = (drawer.title.is_some() || drawer.description.is_some()).then(|| {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(title) = drawer.title.clone() {
+                children.push(super::dialog::title_text(title)._boxed());
+            }
+            // `text-balance`
+            if let Some(description) = drawer.description.clone() {
+                children.push(super::dialog::balanced_description(description, vertical));
+            }
+            Column::with_children(children)
+                .spacing(2)
+                .padding(Padding::new(16.0).bottom(0))
+                .align_x(if vertical {
+                    Alignment::Center
+                } else {
+                    Alignment::Start
+                })
+                .width(Length::Fill)
+        });
 
         let content = (!drawer.content.is_empty()).then(|| {
             container(Column::with_children(drawer.content).spacing(16))
@@ -203,11 +205,9 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
             // TODO(port): Column/Container max_width is gone in HEAD;
             // Fit.max on the column width caps it the same way (guessed),
             // then the outer container centers it.
-            Some(max_width) if vertical => {
-                container(body.width(Length::Fit.max(max_width)))
-                    .center_x(Length::Fill)
-                    ._boxed()
-            }
+            Some(max_width) if vertical => container(body.width(Length::Fit.max(max_width)))
+                .center_x(Length::Fill)
+                ._boxed(),
             _ => body._boxed(),
         };
 

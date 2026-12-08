@@ -15,8 +15,8 @@ use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::{Element, font, math, tokens};
 
-use iced::widget::{Row, container, text};
 use iced::advanced::Widget as _;
+use iced::widget::{Row, container, text};
 use iced::{Alignment, Length, Padding, Theme};
 
 /// A pagination. See the [module documentation](self).
@@ -168,8 +168,8 @@ impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Mess
                     None => container(lucide::ELLIPSIS.sized(16).style(|theme: &Theme| {
                         iced::widget::text::Style {
                             color: Some(tokens(theme).palette.foreground),
-                        selection: None,
-    }
+                            selection: None,
+                        }
                     }))
                     .center(32)
                     ._boxed(),

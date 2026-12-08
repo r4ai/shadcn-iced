@@ -7,12 +7,12 @@
 use shadcn_iced_core::primitive::{scroll_keys, scrollbars};
 use shadcn_iced_core::{Element, tokens};
 
+use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::Scrollable;
 use iced::widget::scrollable::{
     self, Direction, Rail, Scrollbar, Scroller, Status, Style, Viewport,
 };
-use iced::Renderer;
 use iced::{Background, Color, Length, Theme, border};
 
 /// A scroll area. See the [module documentation](self).
@@ -44,7 +44,11 @@ pub fn both_scroll_area<'a, Message: 'a>(
 }
 
 impl<'a, Message: 'a> ScrollArea<'a, Message> {
-    fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a, vertical: bool, horizontal: bool) -> Self {
+    fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        vertical: bool,
+        horizontal: bool,
+    ) -> Self {
         let direction = match (vertical, horizontal) {
             (true, true) => Direction::Both {
                 vertical: Scrollbar::hidden(),
@@ -55,7 +59,9 @@ impl<'a, Message: 'a> ScrollArea<'a, Message> {
         };
 
         Self {
-            scrollable: Scrollable::new(content._boxed()).direction(direction).style(style),
+            scrollable: Scrollable::new(content._boxed())
+                .direction(direction)
+                .style(style),
             vertical,
             horizontal,
         }

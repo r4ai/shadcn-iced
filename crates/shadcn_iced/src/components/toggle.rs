@@ -15,10 +15,10 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::theme::{alpha, over};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Border, Color, Length, Padding, Theme};
 
 /// The visual style of a [`Toggle`].

@@ -10,13 +10,13 @@
 //!
 //! [`tab_stop(false)`]: super::Pressable::tab_stop
 use super::focus;
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 /// The arrow keys that move the focus of a [`Roving`] group.
@@ -45,7 +45,9 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Wraps the given group.
-    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         Self {
             content: content._boxed(),
             keys: Keys::Horizontal,
@@ -110,8 +112,10 @@ where
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Roving<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Roving<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Roving<'a, Message, Theme, Renderer>
 where
@@ -145,7 +149,8 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.operate(tree, layout, viewport, renderer, operation);
+        self.content
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(

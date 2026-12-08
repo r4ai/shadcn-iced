@@ -19,9 +19,9 @@ use shadcn_iced_core::primitive::dashed_border;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, container, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, container, text};
 use iced::{Alignment, Background, Length, Padding, Theme, border};
 
 /// An empty state. See the [module documentation](self).
@@ -59,7 +59,10 @@ impl<'a, Message: 'a> Empty<'a, Message> {
 
     /// Shows custom media (e.g. an avatar) above the title
     /// (`EmptyMedia variant="default"`).
-    pub fn media(mut self, media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn media(
+        mut self,
+        media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.media = Some(media._boxed());
         self
     }
@@ -72,13 +75,19 @@ impl<'a, Message: 'a> Empty<'a, Message> {
 
     /// Sets the content displayed below the header, usually actions
     /// (`EmptyContent`).
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content = Some(content._boxed());
         self
     }
 
     /// Appends an element below the content, e.g. a "Learn More" link.
-    pub fn extra(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn extra(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.extra.push(element._boxed());
         self
     }

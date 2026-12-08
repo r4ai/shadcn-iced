@@ -22,8 +22,8 @@ use super::button::Button;
 
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, space, text};
 use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, space, text};
 use iced::{Background, Length, Theme};
 
 /// The direction of a [`ButtonGroup`].

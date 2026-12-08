@@ -12,13 +12,13 @@
 //! ._boxed()
 //! # }
 //! ```
+use iced::Renderer;
 use iced::advanced::graphics::geometry::Renderer as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Renderer as _};
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::advanced::{Shell, overlay};
 use iced::widget::canvas::{self, Frame, Path, Stroke};
-use iced::Renderer;
 use iced::{Color, Element, Event, Length, Point, Rectangle, Size, Theme, Vector, mouse};
 
 /// The dashes of a 1px dashed border, as browsers draw them: 3px dashes

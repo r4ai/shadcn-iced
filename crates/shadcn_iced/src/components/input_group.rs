@@ -22,9 +22,9 @@ use shadcn_iced_core::primitive::focus::{self, FocusWithin};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Row, container, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Row, container, text};
 use iced::{Alignment, Background, Border, Color, Length, Padding, Theme, border};
 
 /// What an addon holds, which adjusts its padding.
@@ -81,8 +81,8 @@ fn muted_text<'a, Message: 'a>(content: String) -> Element<'a, Message> {
         .font(font::medium())
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.muted_foreground),
-        selection: None,
-    })
+            selection: None,
+        })
         ._boxed()
 }
 
@@ -91,8 +91,8 @@ fn muted_icon<'a, Message: 'a>(icon: Icon) -> Element<'a, Message> {
     icon.sized(16)
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.muted_foreground),
-        selection: None,
-    })
+            selection: None,
+        })
         ._boxed()
 }
 
@@ -115,13 +115,19 @@ pub fn group_icon_button<'a, Message: Clone + 'a>(icon: Icon) -> Button<'a, Mess
 
 impl<'a, Message: Clone + 'a> InputGroup<'a, Message> {
     /// Adds an element before the input (`align="inline-start"`).
-    pub fn leading(mut self, addon: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn leading(
+        mut self,
+        addon: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.leading.push(addon._boxed());
         self
     }
 
     /// Adds an element after the input (`align="inline-end"`).
-    pub fn trailing(mut self, addon: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn trailing(
+        mut self,
+        addon: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.trailing.push(addon._boxed());
         self
     }

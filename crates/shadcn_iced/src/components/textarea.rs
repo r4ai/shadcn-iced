@@ -14,10 +14,10 @@
 use shadcn_iced_core::primitive::breakpoint::{self, adaptive};
 use shadcn_iced_core::{Element, font, style};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::text_editor::{self, Status, Style};
 use iced::widget::{TextEditor, text_input};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Length, Pixels, Theme};
 
 pub use text_editor::{Action, Content};

@@ -19,6 +19,8 @@
 //! hand the keyboard to the listbox only while the focus is within it.
 use super::focus;
 use super::pointer::{self, Gesture};
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::operation::Animation as OpAnimation;
@@ -27,8 +29,6 @@ use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key};
 use iced::time::{Duration, Instant};
-use iced::Renderer;
-use iced::Theme;
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Rectangle, Size, Vector, mouse,
     touch,
@@ -142,7 +142,10 @@ where
 
     /// Appends an item that can be highlighted but does nothing when
     /// selected, e.g. a submenu trigger.
-    pub fn passive(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn passive(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.children.push(Child {
             content: content._boxed(),
             on_select: None,
@@ -154,7 +157,10 @@ where
     }
 
     /// Appends a non-selectable element (a label, a separator...).
-    pub fn push(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn push(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.children.push(Child {
             content: content._boxed(),
             on_select: None,
@@ -515,12 +521,20 @@ pub fn next_match<'t>(
         .filter(|index| Some(*index) != current)
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Listbox<'a, Message, Theme, Renderer>
+{
+}
 
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Listbox<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Region<'a, Message, Theme, Renderer>
+{
+}
 
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Region<'a, Message, Theme, Renderer> {}
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for ItemRow<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for ItemRow<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Listbox<'a, Message, Theme, Renderer>
 where
@@ -1142,8 +1156,8 @@ impl Operation for ScrollBy {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Region<'a, Message, Theme, Renderer>
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Region<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {
@@ -1337,8 +1351,8 @@ impl<'a, Message, Theme, Renderer> ItemRow<'a, Message, Theme, Renderer> {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for ItemRow<'a, Message, Theme, Renderer>
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for ItemRow<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {

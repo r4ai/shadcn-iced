@@ -4,13 +4,13 @@
 //! character as a text of its own, adding the spacing after each of them
 //! like CSS `letter-spacing` does (including after the last one). It still
 //! behaves as a single text for operations (e.g. finding a text).
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::advanced::{self, Shell};
 use iced::widget::text::{self, LineHeight};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Font, Length, Padding, Pixels, Rectangle, Size, mouse};
 
 /// Text with letter spacing. See the [module documentation](self).

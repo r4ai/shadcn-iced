@@ -48,7 +48,9 @@ use iced::advanced::widget::operation::{Focusable, focusable};
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::{Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, touch};
+use iced::{
+    Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, touch,
+};
 
 use std::cell::Cell as Flag;
 
@@ -353,7 +355,10 @@ where
     }
 }
 
-impl<'a, K, Message, Theme, Renderer> iced::advanced::widget::Meta for FocusGrid<'a, K, Message, Theme, Renderer> {}
+impl<'a, K, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for FocusGrid<'a, K, Message, Theme, Renderer>
+{
+}
 
 impl<'a, K, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for FocusGrid<'a, K, Message, Theme, Renderer>
@@ -444,8 +449,13 @@ where
         // Shown by a key (in a popover opened with the keyboard): the focus
         // moves to the fallback cell, away from the controls of the content.
         if self.focus_on_show && FOCUS_ON_SHOW.with(|flag| flag.replace(false)) {
-            self.content
-                .operate(&mut tree.children[0], content, viewport, renderer, &mut focusable::unfocus());
+            self.content.operate(
+                &mut tree.children[0],
+                content,
+                viewport,
+                renderer,
+                &mut focusable::unfocus(),
+            );
 
             let state = tree.state.downcast_mut::<State<K>>();
             state.focused = self.fallback.clone();
@@ -507,8 +517,15 @@ where
             _ => {}
         }
 
-        self.content
-            .update(&mut tree.children[0], event, content, cursor, renderer, shell, viewport);
+        self.content.update(
+            &mut tree.children[0],
+            event,
+            content,
+            cursor,
+            renderer,
+            shell,
+            viewport,
+        );
     }
 
     fn draw(
@@ -589,8 +606,14 @@ where
     ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
 
-        self.content
-            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
+        self.content.overlay(
+            child_tree,
+            child_layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }
 

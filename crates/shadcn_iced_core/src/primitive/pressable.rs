@@ -31,11 +31,11 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 
+use iced::Renderer;
+use iced::Theme;
 use iced::keyboard::{self, key::Named};
 use iced::time::Instant;
 use iced::widget::button::{Status, Style};
-use iced::Renderer;
-use iced::Theme;
 use iced::{
     Background, Color, Element, Event, Length, Padding, Rectangle, Size, Vector, mouse, touch,
     window,
@@ -97,7 +97,9 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Creates a new [`Pressable`] with the given content.
-    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         let content: Element<'a, Message, Theme, Renderer> = content._boxed();
         let size = content.size();
 
@@ -448,8 +450,10 @@ pub fn mix_styles(from: &Style, to: &Style, t: f32) -> Style {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Pressable<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Pressable<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Pressable<'a, Message, Theme, Renderer>
 where
@@ -544,8 +548,15 @@ where
 
         let content_layout = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content
-            .update(&mut tree.children[0], event, content_layout, cursor, renderer, shell, viewport);
+        self.content.update(
+            &mut tree.children[0],
+            event,
+            content_layout,
+            cursor,
+            renderer,
+            shell,
+            viewport,
+        );
 
         let bounds = layout.bounds();
         // Where the pointer is, for presses, and whether it hovers, for
@@ -900,9 +911,9 @@ where
     ) -> mouse::Interaction {
         let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
 
-        let content = self
-            .content
-            .mouse_interaction(child_tree, child_layout, cursor, viewport, renderer);
+        let content =
+            self.content
+                .mouse_interaction(child_tree, child_layout, cursor, viewport, renderer);
 
         if content != mouse::Interaction::None {
             return content;
@@ -930,8 +941,14 @@ where
     ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
 
-        self.content
-            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
+        self.content.overlay(
+            child_tree,
+            child_layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }
 

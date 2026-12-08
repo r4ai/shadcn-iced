@@ -24,9 +24,9 @@ use shadcn_iced_core::primitive::layer::auto_focus;
 use shadcn_iced_core::primitive::{Breakpoint, Layer};
 use shadcn_iced_core::{Element, tokens};
 
-use iced::widget::{Column, Row, container, space};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, space};
 use iced::{Alignment, Background, Length, Padding, Theme, border};
 
 /// The size of an [`AlertDialog`].
@@ -193,10 +193,7 @@ fn header<'a, Message: 'a>(
     }
     // `text-balance` (`md:text-pretty` on wide screens)
     if let Some(description) = description {
-        text_children.push(super::dialog::balanced_description(
-            description,
-            centered,
-        ));
+        text_children.push(super::dialog::balanced_description(description, centered));
     }
     let text = Column::with_children(text_children)
         .spacing(6)
@@ -274,8 +271,7 @@ fn buttons<'a, Message: Clone + 'a>(
 
     match footer {
         Footer::Row => {
-            let mut children: Vec<Element<'a, Message>> =
-                vec![space::horizontal()._boxed()];
+            let mut children: Vec<Element<'a, Message>> = vec![space::horizontal()._boxed()];
             if let Some(cancel) = cancel {
                 children.push(cancel);
             }

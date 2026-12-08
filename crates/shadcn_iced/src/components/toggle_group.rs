@@ -24,8 +24,8 @@ use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::primitive::Roving;
 use shadcn_iced_core::primitive::roving::Keys;
 
-use iced::advanced::Widget as _;
 use iced::Length;
+use iced::advanced::Widget as _;
 use iced::widget::Row;
 
 /// A toggle group. See the [module documentation](self).

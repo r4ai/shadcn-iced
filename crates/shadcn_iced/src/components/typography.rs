@@ -4,18 +4,18 @@
 use shadcn_iced_core::primitive::typeset::{Typeset, typeset};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::widget::{Column, Row, Text, container, text};
-use iced::Renderer;
 use iced::{Background, Event, Font, Length, Rectangle, Size, Theme, Vector, border, mouse};
 
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }
 
@@ -196,7 +196,9 @@ pub fn list<'a, Message: 'a>(
 /// balance(iced::widget::text("A heading long enough to wrap"))._boxed()
 /// # }
 /// ```
-pub fn balance<'a, Message: 'a>(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Balance<'a, Message> {
+pub fn balance<'a, Message: 'a>(
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+) -> Balance<'a, Message> {
     Balance {
         content: content._boxed(),
     }

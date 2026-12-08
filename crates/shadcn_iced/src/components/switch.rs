@@ -14,13 +14,13 @@ use shadcn_iced_core::primitive::{Labelled, Pressable};
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Tree, Widget, tree};
-use iced::advanced::Shell;
 use iced::time::Instant;
 use iced::widget::{Row, container, text};
-use iced::Renderer;
 use iced::{Alignment, Background, Color, Event, Length, Rectangle, Theme, border, mouse, window};
 
 /// The size of a [`Switch`].
@@ -125,7 +125,7 @@ impl<'a, Message: Clone + 'a> From<Switch<'a, Message>> for Element<'a, Message>
                                 1.0
                             },
                         )),
-        selection: None,
+                        selection: None,
                     }
                 })
         });

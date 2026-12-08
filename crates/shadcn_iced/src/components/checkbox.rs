@@ -15,8 +15,8 @@ use shadcn_iced_core::primitive::{Labelled, Pressable};
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, text};
 use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Background, Color, Font, Padding, Theme};
 
 /// A checkbox. See the [module documentation](self).

@@ -37,16 +37,16 @@ use super::pointer::{self, Pointer};
 use super::tab;
 use crate::animation::{self, Easing, Fade, Transition};
 
-use iced::advanced::layout::{self, Layout};
-use iced::advanced::renderer;
-use iced::advanced::widget::operation::{Focusable, focusable};
-use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
-use iced::advanced::Shell;
-use iced::advanced::shell::Invalidation;
-use iced::time::{Duration, Instant};
-use iced::widget::container;
 use iced::Renderer;
 use iced::Theme;
+use iced::advanced::Shell;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::shell::Invalidation;
+use iced::advanced::widget::operation::{Focusable, focusable};
+use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
+use iced::time::{Duration, Instant};
+use iced::widget::container;
 use iced::{
     Background, Color, Element, Event, Length, Point, Rectangle, Size, Transformation, Vector,
     keyboard, mouse, touch, window,
@@ -1248,8 +1248,10 @@ impl Operation for FocusAt {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Toaster<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Toaster<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Toaster<'a, Message, Theme, Renderer>
 where
@@ -1366,8 +1368,11 @@ where
         operation: &mut dyn Operation,
     ) {
         // Newest first, the order of sonner's list and of the focus.
-        for (toast, (child_layout, child_tree)) in
-            self.toasts.iter_mut().zip(layout.iter_mut(&mut tree.children)).rev()
+        for (toast, (child_layout, child_tree)) in self
+            .toasts
+            .iter_mut()
+            .zip(layout.iter_mut(&mut tree.children))
+            .rev()
         {
             toast
                 .content
@@ -1424,8 +1429,11 @@ where
         let mut actions = Vec::new();
         let mut captured = false;
 
-        for ((toast, (child_layout, child)), cursor) in
-            self.toasts.iter_mut().zip(layout.iter_mut(&mut tree.children)).zip(cursors)
+        for ((toast, (child_layout, child)), cursor) in self
+            .toasts
+            .iter_mut()
+            .zip(layout.iter_mut(&mut tree.children))
+            .zip(cursors)
         {
             let toast_id = toast.id;
 
@@ -1439,7 +1447,15 @@ where
             let mut bus = iced::advanced::shell::Bus::<Action<Message>>::new();
             let mut inner = shell.local(&mut bus);
 
-            toast.content.update(child, event, child_layout, cursor, renderer, &mut inner, viewport);
+            toast.content.update(
+                child,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                &mut inner,
+                viewport,
+            );
 
             if inner.is_event_captured() {
                 captured = true;
@@ -1488,7 +1504,14 @@ where
                 state.focused = focused;
 
                 if !focused {
-                    self.hover(state, layout, &tree.children, pointer::hover(cursor), now, shell);
+                    self.hover(
+                        state,
+                        layout,
+                        &tree.children,
+                        pointer::hover(cursor),
+                        now,
+                        shell,
+                    );
                 }
 
                 shell.request_redraw();
@@ -1514,9 +1537,14 @@ where
                     self.hover(state, layout, &tree.children, cursor, now, shell);
                 }
             }
-            Some(Input::Left) => {
-                self.hover(state, layout, &tree.children, mouse::Cursor::Unavailable, now, shell)
-            }
+            Some(Input::Left) => self.hover(
+                state,
+                layout,
+                &tree.children,
+                mouse::Cursor::Unavailable,
+                now,
+                shell,
+            ),
             Some(Input::Pressed(pressed, position)) => {
                 if state.press.is_some() {
                     // Another finger, while the first one swipes.
@@ -1560,7 +1588,14 @@ where
                 } else if pressed != Pointer::Mouse {
                     // A tap elsewhere is how a finger leaves the toasts
                     // (the `mouseleave` mobile browsers emulate).
-                    self.hover(state, layout, &tree.children, mouse::Cursor::Unavailable, now, shell);
+                    self.hover(
+                        state,
+                        layout,
+                        &tree.children,
+                        mouse::Cursor::Unavailable,
+                        now,
+                        shell,
+                    );
                 }
             }
             Some(Input::Released(released)) if state.press == Some(released) => {

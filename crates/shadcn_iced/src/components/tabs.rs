@@ -22,12 +22,12 @@ use shadcn_iced_core::primitive::{Pressable, Roving};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Tree, Widget, tree};
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
-use iced::Renderer;
 use iced::{Alignment, Background, Border, Color, Length, Theme, border};
 
 /// The visual style of the tab list.
@@ -100,7 +100,10 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> Tabs<'a, T, Message> {
 
     /// Sets the content of the selected tab, displayed below (or beside)
     /// the list.
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content = Some(content._boxed());
         self
     }
@@ -332,7 +335,7 @@ fn trigger_label<'a, Message: 'a>(
 ) -> Element<'a, Message> {
     let hidden = move |_: &Theme| text::Style {
         color: Some(Color::TRANSPARENT),
-            selection: None,
+        selection: None,
     };
 
     let mut children: Vec<Element<'a, Message>> = Vec::new();
@@ -345,14 +348,7 @@ fn trigger_label<'a, Message: 'a>(
         .font(font::medium())
         .line_height(iced::Pixels(20.0))
         .wrapping(text::Wrapping::None);
-    children.push(
-        if visible {
-            label
-        } else {
-            label.style(hidden)
-        }
-        ._boxed(),
-    );
+    children.push(if visible { label } else { label.style(hidden) }._boxed());
     Row::with_children(children)
         .spacing(6)
         .align_y(Alignment::Center)

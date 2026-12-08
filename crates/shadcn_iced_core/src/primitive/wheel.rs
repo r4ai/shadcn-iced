@@ -53,14 +53,14 @@
 use crate::animation;
 use crate::primitive::pointer;
 
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::shell::{Bus, Invalidation};
 use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
-use iced::Renderer;
-use iced::Theme;
 use iced::{
     Element, Event, Length, Point, Rectangle, Size, Vector, keyboard, mouse, touch, window,
 };
@@ -723,13 +723,8 @@ where
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
@@ -842,9 +837,8 @@ fn touch<Message, Theme, Renderer>(
 {
     let now = Instant::now();
     let pressed = matches!(touch, touch::Event::FingerPressed { .. });
-    let before = pressed.then(|| {
-        translations(content, &mut tree.children[0], layout, viewport, renderer)
-    });
+    let before =
+        pressed.then(|| translations(content, &mut tree.children[0], layout, viewport, renderer));
 
     content.update(
         &mut tree.children[0],
@@ -946,8 +940,7 @@ fn fling<Message, Theme, Renderer>(
     if small {
         fling.pending = step;
     } else {
-        let before =
-            translations(content, &mut tree.children[0], layout, viewport, renderer);
+        let before = translations(content, &mut tree.children[0], layout, viewport, renderer);
 
         let _ = scroll(
             content,
@@ -961,8 +954,7 @@ fn fling<Message, Theme, Renderer>(
         );
 
         // A scroll that reaches the end stops.
-        moved =
-            translations(content, &mut tree.children[0], layout, viewport, renderer) != before;
+        moved = translations(content, &mut tree.children[0], layout, viewport, renderer) != before;
     }
 
     if over || !moved {

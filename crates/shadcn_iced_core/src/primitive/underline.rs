@@ -1,10 +1,10 @@
 //! Underlines some text while the pointer is over it (`hover:underline`).
 use super::pointer;
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
 use iced::{
     Background, Color, Element, Event, Length, Padding, Rectangle, Size, Theme, Vector, mouse,
 };
@@ -214,13 +214,8 @@ where
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(

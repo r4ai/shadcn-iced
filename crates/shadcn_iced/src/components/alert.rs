@@ -7,9 +7,9 @@ use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, text};
-use iced::Renderer;
 use iced::{Background, Length, Padding, Theme};
 
 /// The visual style of an [`Alert`].
@@ -70,14 +70,20 @@ impl<'a, Message: 'a> Alert<'a, Message> {
     }
 
     /// Sets a custom description element.
-    pub fn description_element(mut self, description: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn description_element(
+        mut self,
+        description: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.description = Some(Description::Element(description._boxed()));
         self
     }
 
     /// Sets an action displayed in the top-right corner (`AlertAction`,
     /// `absolute top-2 right-2`), e.g. an extra small button.
-    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.action = Some(action._boxed());
         self
     }

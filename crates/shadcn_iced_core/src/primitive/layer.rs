@@ -32,9 +32,9 @@ use iced::advanced::widget::{self, Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
 
-use iced::keyboard::{self, key};
 use iced::Renderer;
 use iced::Theme;
+use iced::keyboard::{self, key};
 use iced::{
     Background, Color, Element, Event, Length, Padding, Point, Rectangle, Size, Vector, alignment,
     mouse, touch, window,
@@ -376,10 +376,15 @@ where
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Layer<'a, Message, Theme, Renderer>
+{
+}
 
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Layer<'a, Message, Theme, Renderer> {}
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for AutoFocus<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for AutoFocus<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Layer<'a, Message, Theme, Renderer>
 where
@@ -1687,8 +1692,8 @@ pub fn auto_focus<'a, Message, Theme, Renderer>(
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for AutoFocus<'a, Message, Theme, Renderer>
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for AutoFocus<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {

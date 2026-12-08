@@ -11,9 +11,9 @@
 use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::{Element, style, tokens};
 
-use iced::widget::{Column, Row, container, rule, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, rule, text};
 use iced::{Alignment, Length, Padding, Theme};
 
 /// The visual style of a [`Marker`].
@@ -81,7 +81,7 @@ impl Marker {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }
 
@@ -139,22 +139,14 @@ impl<'a, Message: 'a> From<Marker> for Element<'a, Message> {
         // `gap-2`, and `before:mr-1 after:ml-1` around the lines.
         let mut row_children: Vec<Element<'a, Message>> = Vec::new();
         if separator {
-            row_children.push(
-                container(line())
-                    .padding(Padding::ZERO.right(4))
-                    ._boxed(),
-            );
+            row_children.push(container(line()).padding(Padding::ZERO.right(4))._boxed());
         }
         if let Some(icon) = icon {
             row_children.push(icon);
         }
         row_children.push(label);
         if separator {
-            row_children.push(
-                container(line())
-                    .padding(Padding::ZERO.left(4))
-                    ._boxed(),
-            );
+            row_children.push(container(line()).padding(Padding::ZERO.left(4))._boxed());
         }
         let row = Row::with_children(row_children)
             .spacing(8)
@@ -163,9 +155,7 @@ impl<'a, Message: 'a> From<Marker> for Element<'a, Message> {
 
         match marker.variant {
             Variant::Border => Column::with_children(vec![
-                container(row)
-                    .padding(Padding::ZERO.bottom(8))
-                    ._boxed(),
+                container(row).padding(Padding::ZERO.bottom(8))._boxed(),
                 line(),
             ])
             .width(Length::Fill)

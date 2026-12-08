@@ -23,12 +23,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 /// The `sm` breakpoint of Tailwind CSS (40rem).
@@ -313,8 +313,13 @@ where
         let index = self.index();
         let child = layout.iter(&tree.children).nth(index).unwrap().0;
 
-        self.active_mut()
-            .operate(&mut tree.children[index], child, viewport, renderer, operation);
+        self.active_mut().operate(
+            &mut tree.children[index],
+            child,
+            viewport,
+            renderer,
+            operation,
+        );
     }
 
     fn update(

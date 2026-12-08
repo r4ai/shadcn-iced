@@ -5,12 +5,12 @@
 //! focusable descendant (a text input, a text editor...) is focused, and
 //! styles itself accordingly. Components use it to draw shadcn/ui's focus
 //! ring around inputs, input groups and OTP fields.
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
-use iced::Theme;
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Rectangle, Size, Vector, border,
     mouse, touch,
@@ -155,8 +155,10 @@ impl Operation for FocusQuery {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for FocusWithin<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for FocusWithin<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for FocusWithin<'a, Message, Theme, Renderer>
 where
@@ -244,8 +246,13 @@ where
 
         let mut query = FocusQuery { focused: false };
 
-        self.content
-            .operate(&mut tree.children[0], content_layout, viewport, renderer, &mut query);
+        self.content.operate(
+            &mut tree.children[0],
+            content_layout,
+            viewport,
+            renderer,
+            &mut query,
+        );
 
         let state = tree.state.downcast_mut::<State>();
 
@@ -340,8 +347,14 @@ where
     ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
 
-        self.content
-            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
+        self.content.overlay(
+            child_tree,
+            child_layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }
 

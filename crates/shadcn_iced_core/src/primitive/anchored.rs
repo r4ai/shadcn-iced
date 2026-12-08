@@ -33,10 +33,10 @@ use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
 use iced::advanced::widget::{self, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 
-use iced::keyboard::{self, key};
-use iced::time::{Duration, Instant};
 use iced::Renderer;
 use iced::Theme;
+use iced::keyboard::{self, key};
+use iced::time::{Duration, Instant};
 use iced::{
     Background, Border, Color, Element, Event, Length, Point, Rectangle, Size, Vector, mouse,
     touch, window,
@@ -820,12 +820,20 @@ fn opened_with_keyboard(state: &mut State, menu: bool, key: key::Named) {
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Anchored<'a, Message, Theme, Renderer>
+{
+}
 
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Anchored<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Group<'a, Message, Theme, Renderer>
+{
+}
 
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Group<'a, Message, Theme, Renderer> {}
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Toggle<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Toggle<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Anchored<'a, Message, Theme, Renderer>
 where
@@ -2524,8 +2532,8 @@ struct GroupState {
     request: Option<(usize, bool)>,
 }
 
-
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Group<'a, Message, Theme, Renderer>
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Group<'a, Message, Theme, Renderer>
 where
     Message: Clone + 'a,
     Theme: Fade + 'a,
@@ -2805,8 +2813,8 @@ pub fn toggle<'a, Message, Theme, Renderer>(
 #[derive(Debug, Default)]
 struct ToggleMarker;
 
-
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Toggle<'a, Message, Theme, Renderer>
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Toggle<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {

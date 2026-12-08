@@ -19,10 +19,10 @@ use shadcn_iced_core::primitive::anchored::AnchorTracker;
 use shadcn_iced_core::primitive::{Align, Anchored, Side};
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::time::Duration;
 use iced::widget::canvas::{self, Canvas, Frame, Path};
 use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
 use iced::{Alignment, Background, Length, Point, Rectangle, Renderer, Theme, border, mouse};
 
 /// The width of the visible part of the arrow: a `size-2.5` square turned

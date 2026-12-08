@@ -23,8 +23,8 @@ use shadcn_iced_core::primitive::{listbox, tracked};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, scrollable, space, text};
 use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, scrollable, space, text};
 use iced::{Alignment, Background, Length, Padding, Theme, border};
 
 /// An item of a [`Command`].
@@ -291,8 +291,8 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                             .font(font::medium())
                             .style(|theme: &Theme| text::Style {
                                 color: Some(tokens(theme).palette.muted_foreground),
-                            selection: None,
-    }),
+                                selection: None,
+                            }),
                     )
                     .padding([6, 8]),
                 );
@@ -390,10 +390,9 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
 
         // The keys move the highlight while the search field is focused, and
         // the highlighted item scrolls into view.
-        let content = listbox::region(
-            Column::with_children([input._boxed(), body]).width(Length::Fill),
-        )
-        .focus_within(true);
+        let content =
+            listbox::region(Column::with_children([input._boxed(), body]).width(Length::Fill))
+                .focus_within(true);
 
         // `rounded-xl bg-popover p-1`, inside the border.
         container(content)

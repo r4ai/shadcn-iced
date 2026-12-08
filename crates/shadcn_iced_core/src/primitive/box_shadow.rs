@@ -17,11 +17,11 @@
 //! [`style::SHADOW_MD`]: crate::style::SHADOW_MD
 use crate::theme::tokens;
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
 use iced::{Color, Element, Event, Length, Rectangle, Size, Theme, Vector, mouse};
 
 /// A layer of a [`BoxShadow`], in logical pixels.
@@ -89,8 +89,10 @@ pub fn quads(
         Quad {
             bounds,
             border: iced::Border {
-                radius: ((radius + layer.spread).max(0.0).min((bounds.width.min(bounds.height) / 2.0).max(0.0))).into()
-                    ,
+                radius: ((radius + layer.spread)
+                    .max(0.0)
+                    .min((bounds.width.min(bounds.height) / 2.0).max(0.0)))
+                .into(),
                 ..iced::Border::default()
             },
             shadow: iced::Shadow {
@@ -118,8 +120,7 @@ where
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
-        self.content
-            .layout(&mut tree.children[0], renderer, limits);
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
         tree.size = tree.children[0].size;
     }
@@ -184,8 +185,15 @@ where
 
         let child = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content
-            .draw(&tree.children[0], renderer, theme, style, child, cursor, viewport);
+        self.content.draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            child,
+            cursor,
+            viewport,
+        );
     }
 
     fn mouse_interaction(

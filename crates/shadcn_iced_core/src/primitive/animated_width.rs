@@ -7,13 +7,13 @@
 //! while it grows.
 use crate::animation::{self, Transition};
 
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, window};
 
 /// The duration of the transition (`duration-200`).

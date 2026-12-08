@@ -19,10 +19,10 @@ use shadcn_iced_core::primitive::{Pressable, underline};
 use shadcn_iced_core::theme::{alpha, mix, tokens};
 use shadcn_iced_core::{Element, font, style};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
 
 /// The visual style of a [`Button`].
@@ -212,7 +212,9 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
     }
 
     /// Creates a [`Button`] with arbitrary content.
-    pub fn new(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         Self::from_content(Content::Custom(content._boxed()))
     }
 

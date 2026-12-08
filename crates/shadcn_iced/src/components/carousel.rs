@@ -22,11 +22,11 @@ use shadcn_iced_core::Element;
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::{keys, track};
 
-use iced::keyboard::{self, key};
-use iced::widget::{Column, Row, container};
-use iced::advanced::Widget as _;
 use iced::Renderer;
 use iced::Theme;
+use iced::advanced::Widget as _;
+use iced::keyboard::{self, key};
+use iced::widget::{Column, Row, container};
 use iced::{Alignment, Length};
 
 /// The scrolling direction of a [`Carousel`].
@@ -70,7 +70,10 @@ pub fn carousel<'a, Message: Clone + 'a>(
 
 impl<'a, Message: Clone + 'a> Carousel<'a, Message> {
     /// Appends an item.
-    pub fn item(mut self, item: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn item(
+        mut self,
+        item: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.items.push(item._boxed());
         self
     }

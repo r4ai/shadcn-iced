@@ -17,9 +17,9 @@ use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::primitive::focus::{self, focus_within};
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Stack, container, image, space, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Stack, container, image, space, text};
 use iced::{Background, Color, Length, Padding, Theme, border};
 
 /// The size of an [`Avatar`].

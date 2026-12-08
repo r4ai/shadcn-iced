@@ -19,9 +19,9 @@ use super::bubble::{Align, Bubble};
 
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Length, Padding, Theme};
 
 /// A chat message. See the [module documentation](self).
@@ -58,7 +58,7 @@ fn caption<'a, M: 'a>(content: String) -> Element<'a, M> {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }
 

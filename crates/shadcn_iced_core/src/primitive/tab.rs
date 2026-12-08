@@ -17,14 +17,14 @@
 //! capture it, and the focus stays. [`cycle`] and [`focus_first`] run the
 //! same traversal over the content of an overlay, so that a modal dialog
 //! keeps the focus within it (a focus trap).
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::operation::{Focusable, Operation};
 use iced::advanced::widget::{Id, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 /// Moves the focus to the next focusable widget that `operate` visits, or
@@ -157,8 +157,10 @@ pub fn tab_order<'a, Message, Theme, Renderer>(
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for TabOrder<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for TabOrder<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for TabOrder<'a, Message, Theme, Renderer>
 where
@@ -192,7 +194,8 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.operate(tree, layout, viewport, renderer, operation);
+        self.content
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(

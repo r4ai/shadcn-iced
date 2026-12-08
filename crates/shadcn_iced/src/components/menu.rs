@@ -21,10 +21,10 @@ use shadcn_iced_core::primitive::{Align, Anchored, Side, box_shadow, listbox, tr
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, Tokens, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::time::Duration;
 use iced::widget::{Row, container, space, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Color, Length, Padding, Theme, border};
 
 /// The tokens menu surfaces read their colors from.
@@ -282,7 +282,10 @@ impl<'a, Message: Clone + 'a> Menu<'a, Message> {
     }
 
     /// Appends a custom element.
-    pub fn push(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn push(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.entries.push(Entry::Custom(element._boxed()));
         self
     }
@@ -367,7 +370,7 @@ fn label_text<'a>(label: String, disabled: bool, destructive: bool) -> text::Tex
         .line_height(iced::Pixels(20.0))
         .style(move |theme: &Theme| text::Style {
             color: item_color(theme, disabled, destructive),
-        selection: None,
+            selection: None,
         })
 }
 
@@ -375,7 +378,7 @@ fn icon_of<'a, Message: 'a>(icon: Icon, disabled: bool, destructive: bool) -> El
     icon.sized(16)
         .style(move |theme: &Theme| text::Style {
             color: item_color(theme, disabled, destructive),
-        selection: None,
+            selection: None,
         })
         ._boxed()
 }
@@ -387,7 +390,7 @@ fn indicator<'a, Message: 'a>(checked: bool, disabled: bool) -> Element<'a, Mess
             .sized(16)
             .style(move |theme: &Theme| text::Style {
                 color: item_color(theme, disabled, false),
-        selection: None,
+                selection: None,
             })
     }))
     .width(16)
@@ -560,8 +563,8 @@ pub fn group_label<'a, Message: 'a>(label: impl Into<String>, inset: bool) -> El
             .line_height(iced::Pixels(16.0))
             .style(|theme: &Theme| text::Style {
                 color: Some(menu_tokens(theme).palette.muted_foreground),
-            selection: None,
-    }),
+                selection: None,
+            }),
     )
     .padding(if inset {
         ITEM_PADDING.left(INSET)
@@ -656,12 +659,9 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
                     let row = if kind == Kind::Menubar {
                         // `pl-7 pr-1.5`, indicator at `left-1.5`.
                         listbox::row(
-                            Row::with_children(vec![
-                                indicator(on, disabled),
-                                content._boxed(),
-                            ])
-                            .spacing(GAP)
-                            .align_y(Alignment::Center),
+                            Row::with_children(vec![indicator(on, disabled), content._boxed()])
+                                .spacing(GAP)
+                                .align_y(Alignment::Center),
                             None,
                         )
                         .padding(ITEM_PADDING)

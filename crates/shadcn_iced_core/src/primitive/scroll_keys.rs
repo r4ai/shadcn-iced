@@ -23,14 +23,14 @@
 //!     ._boxed()
 //! # }
 //! ```
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key};
 use iced::widget::scrollable::{AbsoluteOffset, RelativeOffset};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Border, Color, Element, Event, Length, Rectangle, Size, Vector, mouse, touch};
 
 /// How far an arrow key scrolls, like browsers do.
@@ -175,8 +175,10 @@ impl Operation for ScrollOperation {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for ScrollKeys<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for ScrollKeys<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for ScrollKeys<'a, Message, Theme, Renderer>
 where
@@ -243,8 +245,15 @@ where
 
         let content_layout = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content
-            .update(&mut tree.children[0], event, content_layout, cursor, renderer, shell, viewport);
+        self.content.update(
+            &mut tree.children[0],
+            event,
+            content_layout,
+            cursor,
+            renderer,
+            shell,
+            viewport,
+        );
 
         if shell.is_event_captured() || super::composition::is_for_ime(event) {
             return;
@@ -327,8 +336,15 @@ where
     ) {
         let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
 
-        self.content
-            .draw(child_tree, renderer, theme, style, child_layout, cursor, viewport);
+        self.content.draw(
+            child_tree,
+            renderer,
+            theme,
+            style,
+            child_layout,
+            cursor,
+            viewport,
+        );
 
         let Some(outline) = &self.outline else {
             return;
@@ -373,8 +389,14 @@ where
     ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
 
-        self.content
-            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
+        self.content.overlay(
+            child_tree,
+            child_layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }
 

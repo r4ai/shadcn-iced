@@ -5,10 +5,10 @@ use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Theme};
 
 enum Item<'a, Message> {
@@ -52,7 +52,10 @@ impl<'a, Message: Clone + 'a> Breadcrumb<'a, Message> {
     }
 
     /// Appends a custom item, e.g. a dropdown menu.
-    pub fn item(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn item(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.items.push(Item::Custom(element._boxed()));
         self
     }
@@ -110,8 +113,8 @@ impl<'a, Message: Clone + 'a> From<Breadcrumb<'a, Message>> for Element<'a, Mess
                     .line_height(style::text::leading(style::text::SM))
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.foreground),
-                    selection: None,
-    })
+                        selection: None,
+                    })
                     ._boxed(),
                 Item::Ellipsis => iced::widget::container(lucide::ELLIPSIS.sized(16).style(muted))
                     // `size-5 [&>svg]:size-4`
@@ -141,6 +144,6 @@ impl<'a, Message: Clone + 'a> From<Breadcrumb<'a, Message>> for Element<'a, Mess
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }

@@ -18,10 +18,10 @@ use shadcn_iced_core::primitive::layer::{Animation, Edge};
 use shadcn_iced_core::primitive::{Layer, box_shadow};
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, space};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Background, Length, Theme};
 
 /// The edge of the window a [`Sheet`] slides from.
@@ -91,13 +91,19 @@ impl<'a, Message: Clone + 'a> Sheet<'a, Message> {
     }
 
     /// Appends content, padded with `px-4`.
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer (`mt-auto p-4`), pushed to the bottom.
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }
@@ -147,7 +153,10 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
         // left above the footer.
         // TODO(port): iced HEAD has no `size_hint()`; `size()` stands in
         // for the hint.
-        let fills = sheet.content.iter().any(|element| element.size().height.is_fill());
+        let fills = sheet
+            .content
+            .iter()
+            .any(|element| element.size().height.is_fill());
 
         let content = (!sheet.content.is_empty()).then(|| {
             Column::with_children(sheet.content.into_iter().map(|element| {
@@ -225,9 +234,7 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
         let framed: Element<'a, Message> = match side {
             Side::Right => Row::with_children(vec![edge()._boxed(), layers._boxed()])._boxed(),
             Side::Left => Row::with_children(vec![layers._boxed(), edge()._boxed()])._boxed(),
-            Side::Bottom => {
-                Column::with_children(vec![edge()._boxed(), layers._boxed()])._boxed()
-            }
+            Side::Bottom => Column::with_children(vec![edge()._boxed(), layers._boxed()])._boxed(),
             Side::Top => Column::with_children(vec![layers._boxed(), edge()._boxed()])._boxed(),
         };
 

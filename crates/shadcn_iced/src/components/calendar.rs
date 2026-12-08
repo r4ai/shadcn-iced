@@ -465,7 +465,7 @@ fn nav_button<'a, Message: Clone + 'a>(
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
-    selection: None,
+        selection: None,
     }
 }
 
@@ -536,8 +536,7 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
                 any_inside |= !outside;
 
                 if outside && !self.outside_days {
-                    row_children
-                        .push(iced::widget::space().width(cell).height(cell)._boxed());
+                    row_children.push(iced::widget::space().width(cell).height(cell)._boxed());
                     continue;
                 }
 
@@ -733,31 +732,31 @@ fn dropdown<'a, Message: Clone + 'a>(
     // TODO(port): HEAD `pick_list(selected, options, to_string)` plus
     // `.on_select(..)` replaces the old `(options, selected, on_select)`.
     let list = pick_list(selected, choices, |choice: &Choice| choice.label.clone())
-    .on_select(move |choice: Choice| on_select(choice.value))
-    .width(Length::Fill)
-    .padding(0)
-    .text_size(style::text::SM)
-    .line_height(style::text::leading(style::text::SM))
-    .style(|_theme, _status| pick_list::Style {
-        text_color: Color::TRANSPARENT,
-        placeholder_color: Color::TRANSPARENT,
-        handle_color: Color::TRANSPARENT,
-        background: Background::Color(Color::TRANSPARENT),
-        border: Border::default(),
-    })
-    .menu_style(|theme: &Theme| {
-        let t = tokens(theme);
-        let p = &t.palette;
+        .on_select(move |choice: Choice| on_select(choice.value))
+        .width(Length::Fill)
+        .padding(0)
+        .text_size(style::text::SM)
+        .line_height(style::text::leading(style::text::SM))
+        .style(|_theme, _status| pick_list::Style {
+            text_color: Color::TRANSPARENT,
+            placeholder_color: Color::TRANSPARENT,
+            handle_color: Color::TRANSPARENT,
+            background: Background::Color(Color::TRANSPARENT),
+            border: Border::default(),
+        })
+        .menu_style(|theme: &Theme| {
+            let t = tokens(theme);
+            let p = &t.palette;
 
-        iced::overlay::menu::Style {
-            background: Background::Color(p.popover),
-            border: style::ring_border(&t, t.radius_md()),
-            text_color: p.popover_foreground,
-            selected_text_color: p.accent_foreground,
-            selected_background: Background::Color(p.accent),
-            shadow: style::shadow_md(),
-        }
-    });
+            iced::overlay::menu::Style {
+                background: Background::Color(p.popover),
+                border: style::ring_border(&t, t.radius_md()),
+                text_color: p.popover_foreground,
+                selected_text_color: p.accent_foreground,
+                selected_background: Background::Color(p.accent),
+                shadow: style::shadow_md(),
+            }
+        });
 
     stack![caption, list]._boxed()
 }

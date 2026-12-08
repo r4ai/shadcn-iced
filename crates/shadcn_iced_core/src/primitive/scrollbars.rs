@@ -32,13 +32,13 @@
 use super::pointer::{self, Pointer};
 use crate::math;
 
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
 use iced::widget::scrollable::AbsoluteOffset;
-use iced::Renderer;
-use iced::Theme;
 use iced::{
     Background, Element, Event, Length, Point, Rectangle, Size, Vector, border, mouse, touch,
 };
@@ -281,8 +281,13 @@ impl<'a, Message, Theme, Renderer> Scrollbars<'a, Message, Theme, Renderer> {
         let mut query = Query(None);
         let viewport = layout.bounds();
 
-        self.content
-            .operate(&mut tree.children[0], layout, &viewport, renderer, &mut query);
+        self.content.operate(
+            &mut tree.children[0],
+            layout,
+            &viewport,
+            renderer,
+            &mut query,
+        );
 
         tree.state.downcast_mut::<State>().metrics = query.0;
     }
@@ -365,8 +370,10 @@ impl Operation for ScrollTo {
     }
 }
 
-
-impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta for Scrollbars<'a, Message, Theme, Renderer> {}
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Scrollbars<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Scrollbars<'a, Message, Theme, Renderer>
 where
@@ -552,8 +559,15 @@ where
             return;
         }
 
-        self.content
-            .update(&mut tree.children[0], event, content, cursor, renderer, shell, viewport);
+        self.content.update(
+            &mut tree.children[0],
+            event,
+            content,
+            cursor,
+            renderer,
+            shell,
+            viewport,
+        );
 
         let before = tree.state.downcast_ref::<State>().metrics;
         self.refresh(tree, content, renderer);
@@ -575,8 +589,15 @@ where
     ) {
         let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
 
-        self.content
-            .draw(child_tree, renderer, theme, style, child_layout, cursor, viewport);
+        self.content.draw(
+            child_tree,
+            renderer,
+            theme,
+            style,
+            child_layout,
+            cursor,
+            viewport,
+        );
 
         let Some(metrics) = tree.state.downcast_ref::<State>().metrics else {
             return;
@@ -637,8 +658,14 @@ where
     ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
 
-        self.content
-            .overlay(child_tree, child_layout, renderer, viewport, translation, window)
+        self.content.overlay(
+            child_tree,
+            child_layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }
 
@@ -683,7 +710,15 @@ mod tests {
         let mut shell = Shell::new(&window, iced::advanced::shell::Waker::noop(), &mut bus);
         let viewport = Rectangle::with_size(Size::new(100.0, 200.0));
 
-        bars.update(tree, &event, Layout::new(tree.size), cursor, &(), &mut shell, &viewport);
+        bars.update(
+            tree,
+            &event,
+            Layout::new(tree.size),
+            cursor,
+            &(),
+            &mut shell,
+            &viewport,
+        );
     }
 
     /// The vertical bar, laid out again.

@@ -33,10 +33,10 @@
 //! # }
 //! ```
 use iced::advanced::InputMethod;
+use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
-use iced::advanced::Shell;
 use iced::time::{Duration, Instant};
 use iced::widget::text_input::{self, TextInput};
 use iced::{

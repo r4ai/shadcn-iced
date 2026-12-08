@@ -20,9 +20,9 @@ use shadcn_iced_core::primitive::focus::{self, focus_within};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, text};
 use iced::{Background, Border, Length, Padding, Theme, border};
 
 /// The size of a [`Card`].
@@ -90,7 +90,10 @@ impl<'a, Message: 'a> Card<'a, Message> {
     }
 
     /// Sets a custom title element.
-    pub fn title_element(mut self, title: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn title_element(
+        mut self,
+        title: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.title = Some(Title::Element(title._boxed()));
         self
     }
@@ -111,33 +114,48 @@ impl<'a, Message: 'a> Card<'a, Message> {
     }
 
     /// Sets a custom description element.
-    pub fn description_element(mut self, description: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn description_element(
+        mut self,
+        description: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.description = Some(description._boxed());
         self
     }
 
     /// Sets an element displayed in the top-right corner of the header
     /// (`CardAction`).
-    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.action = Some(action._boxed());
         self
     }
 
     /// Shows an edge-to-edge element, usually an image, at the top of the
     /// card (`has-[>img:first-child]:pt-0`).
-    pub fn media(mut self, media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn media(
+        mut self,
+        media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.media = Some(media._boxed());
         self
     }
 
     /// Appends content to the body of the card.
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer (`border-t bg-muted/50`).
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }

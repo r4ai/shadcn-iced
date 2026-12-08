@@ -33,8 +33,8 @@ use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, listbox};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
-use iced::widget::{Row, container, scrollable, text};
 use iced::advanced::Widget as _;
+use iced::widget::{Row, container, scrollable, text};
 use iced::{Alignment, Length, Padding, Theme};
 
 /// A combobox. See the [module documentation](self).
@@ -170,8 +170,8 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                             .sized(16)
                             .style(|theme: &Theme| text::Style {
                                 color: Some(tokens(theme).palette.muted_foreground),
-                            selection: None,
-    }),
+                                selection: None,
+                            }),
                     )
                     .align_y(Alignment::Center)
                     .height(Length::Fill),
@@ -264,8 +264,8 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                     .line_height(iced::Pixels(20.0))
                     .style(|theme: &Theme| text::Style {
                         color: Some(menu_tokens(theme).palette.muted_foreground),
-                    selection: None,
-    }),
+                        selection: None,
+                    }),
             )
             .padding([8, 0])
             .center_x(Length::Fill)

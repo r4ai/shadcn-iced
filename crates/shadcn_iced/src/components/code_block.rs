@@ -24,9 +24,9 @@ use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, Stack, container, scrollable, space, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, Stack, container, scrollable, space, text};
 use iced::{Alignment, Background, Border, Length, Padding, Pixels, Theme, border};
 
 /// The visual style of a [`CodeBlock`].
@@ -168,7 +168,10 @@ impl<'a, Message: Clone + 'a> CodeBlock<'a, Message> {
 
     /// Appends an action to the header (`CodeBlockActions`), e.g. an
     /// [`action`] button.
-    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.actions.push(Action::Element(action._boxed()));
         self
     }
@@ -189,7 +192,10 @@ impl<'a, Message: Clone + 'a> CodeBlock<'a, Message> {
     }
 
     /// Sets the footer (`CodeBlockFooter`), e.g. a "Show more" button.
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }
@@ -391,8 +397,8 @@ fn code<'a, Message: 'a>(
             .wrapping(text::Wrapping::None)
             .style(move |theme: &Theme| text::Style {
                 color: Some(highlight::color(theme, token)),
-            selection: None,
-    })
+                selection: None,
+            })
             ._boxed()
     }));
 
@@ -435,7 +441,7 @@ fn marker<'a, Message: 'a>(line: Line, size: Size) -> Option<Element<'a, Message
                         } else {
                             p.muted_foreground
                         }),
-            selection: None,
+                        selection: None,
                     }
                 }),
         )
@@ -464,8 +470,8 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     .line_height(Pixels(line_height))
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.muted_foreground),
-                    selection: None,
-    }),
+                        selection: None,
+                    }),
             )
             .align_right(Length::Fixed(
                 (digits as f32 * size.text_size() * 0.6).max(24.0),
@@ -505,8 +511,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     if numbers {
                         row_children.push(number(index)._boxed());
                     }
-                    row_children
-                        .push(code(content, highlights.next().flatten(), size, true));
+                    row_children.push(code(content, highlights.next().flatten(), size, true));
                     let row = Row::with_children(row_children).spacing(12);
 
                     let line_row = container(row)
@@ -518,9 +523,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                         });
 
                     match marker(line, size) {
-                        Some(marker) => {
-                            Stack::with_children([line_row._boxed(), marker])._boxed()
-                        }
+                        Some(marker) => Stack::with_children([line_row._boxed(), marker])._boxed(),
                         None => line_row._boxed(),
                     }
                 });
@@ -543,9 +546,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     });
 
                 match marker(line, size) {
-                    Some(marker) => {
-                        Stack::with_children([background._boxed(), marker])._boxed()
-                    }
+                    Some(marker) => Stack::with_children([background._boxed(), marker])._boxed(),
                     None => background._boxed(),
                 }
             }))
@@ -557,8 +558,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     if numbers {
                         row_children.push(number(index)._boxed());
                     }
-                    row_children
-                        .push(code(content, highlights.next().flatten(), size, false));
+                    row_children.push(code(content, highlights.next().flatten(), size, false));
                     Row::with_children(row_children).spacing(12)._boxed()
                 },
             ))
@@ -727,12 +727,12 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
         }
 
         container(Column::with_children(column_children).width(Length::Fill))
-        .width(Length::Fill)
-        // Inside the 1px border.
-        .padding(1)
-        .clip(true)
-        .style(move |theme: &Theme| self::style(theme, variant))
-        ._boxed()
+            .width(Length::Fill)
+            // Inside the 1px border.
+            .padding(1)
+            .clip(true)
+            .style(move |theme: &Theme| self::style(theme, variant))
+            ._boxed()
     }
 }
 

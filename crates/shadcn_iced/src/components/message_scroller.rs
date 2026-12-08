@@ -30,10 +30,10 @@ use shadcn_iced_core::primitive::scroll_keys;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::scrollable::{self, Viewport};
 use iced::widget::{Column, Id, Scrollable, Stack, container};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Background, Border, Color, Length, Padding, Task, Theme};
 
 /// The width of the stable scrollbar gutter (`scrollbar-thin
@@ -199,5 +199,8 @@ pub fn is_at_end(viewport: &Viewport) -> bool {
 
 /// Scrolls the scroller with the given id to the newest message.
 pub fn scroll_to_end<Message: Send + 'static>(id: impl Into<Id>) -> Task<Message> {
-    iced::widget::operation::scrollable::snap_to_end(id, iced::widget::operation::Animation::Instant)
+    iced::widget::operation::scrollable::snap_to_end(
+        id,
+        iced::widget::operation::Animation::Instant,
+    )
 }

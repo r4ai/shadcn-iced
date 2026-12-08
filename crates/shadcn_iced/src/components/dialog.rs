@@ -27,9 +27,9 @@ use shadcn_iced_core::primitive::{Breakpoint, Layer};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, Stack, container, space, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, Stack, container, space, text};
 use iced::{Alignment, Background, Border, Color, Length, Padding, Theme, border};
 
 /// A dialog. See the [module documentation](self).
@@ -84,14 +84,20 @@ impl<'a, Message: Clone + 'a> Dialog<'a, Message> {
     }
 
     /// Appends content below the header, `gap-4` apart.
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer: a muted band at the bottom of the dialog
     /// (`bg-muted/50 border-t p-4`), its content aligned to the right.
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }
@@ -189,8 +195,8 @@ pub fn title_text<'a>(title: String) -> text::Text<'a> {
         .line_height(iced::Pixels(24.0))
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.foreground),
-        selection: None,
-    })
+            selection: None,
+        })
 }
 
 /// The description of an alert dialog or a drawer (`text-sm text-balance
@@ -215,8 +221,8 @@ pub fn description_text<'a>(description: String, centered: bool) -> text::Text<'
         })
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.muted_foreground),
-        selection: None,
-    })
+            selection: None,
+        })
 }
 
 /// The close button of dialogs and sheets: a ghost `icon-sm` button with
@@ -328,12 +334,10 @@ pub fn footer_band<'a, Message: 'a>(
             ..container::Style::default()
         });
 
-    container(
-        Column::with_children([
-            rule._boxed(),
-            container(content).padding(16).width(Length::Fill)._boxed(),
-        ]),
-    )
+    container(Column::with_children([
+        rule._boxed(),
+        container(content).padding(16).width(Length::Fill)._boxed(),
+    ]))
     .width(Length::Fill)
     .style(|theme: &Theme| {
         let t = tokens(theme);
@@ -367,8 +371,12 @@ impl<'a, Message: Clone + 'a> From<Dialog<'a, Message>> for Element<'a, Message>
             .spacing(16)
             .width(Length::Fill);
 
-        let mut inner_children: Vec<Element<'a, Message>> =
-            vec![container(body).padding(dialog.padding).width(Length::Fill)._boxed()];
+        let mut inner_children: Vec<Element<'a, Message>> = vec![
+            container(body)
+                .padding(dialog.padding)
+                .width(Length::Fill)
+                ._boxed(),
+        ];
         if let Some(footer) = footer {
             inner_children.push(footer);
         }

@@ -23,11 +23,11 @@ use shadcn_iced_core::primitive::Layer;
 use shadcn_iced_core::primitive::toaster::{self as stack, Action, Direction, Edge, Hotkey};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::keyboard::{Key, Modifiers};
 use iced::time::Duration;
 use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Length, Padding, Theme};
 
 /// The gap between toasts (`--gap`).
@@ -221,8 +221,8 @@ fn view<'a, Message: Clone + 'a>(
     let icon = toast.kind.icon().map(|icon| {
         container(icon.sized(16).style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.popover_foreground),
-        selection: None,
-    }))
+            selection: None,
+        }))
         .padding(Padding::ZERO.left(-3.0).right(4))
     });
 

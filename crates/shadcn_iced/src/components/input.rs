@@ -16,10 +16,10 @@ use shadcn_iced_core::primitive::{FocusWithin, composition};
 use shadcn_iced_core::theme::{alpha, tokens};
 use shadcn_iced_core::{Element, font, style};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::text_input::{self, Status, Style};
 use iced::widget::{Id, TextInput};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Background, Border, Color, Length, Pixels, Theme, border};
 
 /// A text input. See the [module documentation](self).

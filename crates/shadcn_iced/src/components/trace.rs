@@ -23,10 +23,10 @@ use shadcn_iced_core::primitive::{Pressable, disclosure};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status as ButtonStatus, Style};
 use iced::widget::{Column, Row, container, text};
-use iced::advanced::Widget as _;
-use iced::Renderer;
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
 
 /// The status of a [`TraceLine`] (`data-status`).

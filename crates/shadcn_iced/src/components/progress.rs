@@ -4,8 +4,8 @@
 use shadcn_iced_core::primitive::typeset::{TABULAR_NUMS, typeset};
 use shadcn_iced_core::{Element, font, math, style, tokens};
 
-use iced::widget::{Column, ProgressBar, Row, progress_bar, space, text};
 use iced::advanced::Widget as _;
+use iced::widget::{Column, ProgressBar, Row, progress_bar, space, text};
 use iced::{Background, Length, Theme, border};
 
 /// Creates a progress bar (`h-1 rounded-full bg-muted`) for a value in

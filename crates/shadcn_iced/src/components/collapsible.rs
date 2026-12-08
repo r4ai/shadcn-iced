@@ -14,10 +14,10 @@ use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::Disclosure;
 use shadcn_iced_core::{Element, font, style};
 
-use iced::widget::{Row, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
 use iced::Theme;
+use iced::advanced::Widget as _;
+use iced::widget::{Row, text};
 use iced::{Alignment, Length};
 
 /// Creates a collapsible with a text header (`text-sm font-semibold`) and

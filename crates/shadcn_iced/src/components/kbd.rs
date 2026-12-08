@@ -4,9 +4,9 @@
 use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, Row, container, space, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, Row, container, space, text};
 use iced::{Alignment, Background, Theme};
 
 /// Creates a key (`<kbd>`) with a text label (`font-sans text-xs
@@ -37,14 +37,13 @@ pub fn kbd_group<'a, Message: 'a>(
 }
 
 /// `h-5 w-fit min-w-5 gap-1 px-1 inline-flex items-center justify-center`
-fn frame<'a, Message: 'a>(content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Element<'a, Message> {
+fn frame<'a, Message: 'a>(
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+) -> Element<'a, Message> {
     container(
         // A zero-height spacer keeps the key at least 20px wide (`min-w-5`).
-        Column::with_children(vec![
-            space().width(12).height(0)._boxed(),
-            content._boxed(),
-        ])
-        .align_x(Alignment::Center),
+        Column::with_children(vec![space().width(12).height(0)._boxed(), content._boxed()])
+            .align_x(Alignment::Center),
     )
     .padding([0, 4])
     .center_y(20)

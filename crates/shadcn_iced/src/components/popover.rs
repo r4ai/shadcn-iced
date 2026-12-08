@@ -18,9 +18,9 @@
 use shadcn_iced_core::primitive::{Align, Anchored, Side, box_shadow};
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::widget::{Column, container, text};
-use iced::advanced::Widget as _;
 use iced::Renderer;
+use iced::advanced::Widget as _;
+use iced::widget::{Column, container, text};
 use iced::{Background, Length, Theme};
 
 /// Creates a popover showing `content` (in a `w-72 p-2.5` panel) when
@@ -100,8 +100,8 @@ pub fn header<'a, Message: 'a>(
                 .line_height(iced::Pixels(20.0))
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.muted_foreground),
-                selection: None,
-    }),
+                    selection: None,
+                }),
         )
         .spacing(2)
         ._boxed()
@@ -122,7 +122,9 @@ pub fn style(theme: &Theme) -> container::Style {
 
 /// Draws the shadow of a popover panel (`shadow-md`) behind it, which a
 /// container style cannot (see [`box_shadow`]).
-pub fn shadow<'a, Message: 'a>(panel: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Element<'a, Message> {
+pub fn shadow<'a, Message: 'a>(
+    panel: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+) -> Element<'a, Message> {
     box_shadow(panel, style::SHADOW_MD, |theme| tokens(theme).radius_lg())
         // The `ring-1` is outside of the box that casts the shadow.
         .inset(1.0)

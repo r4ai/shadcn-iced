@@ -22,13 +22,13 @@
 //! # }
 //! ```
 use super::focus;
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard;
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, touch};
 
 /// A region turning the keys pressed once it was clicked, or while the focus
@@ -168,8 +168,15 @@ where
     ) {
         let child = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content
-            .draw(&tree.children[0], renderer, theme, style, child, cursor, viewport);
+        self.content.draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            child,
+            cursor,
+            viewport,
+        );
     }
 
     fn mouse_interaction(

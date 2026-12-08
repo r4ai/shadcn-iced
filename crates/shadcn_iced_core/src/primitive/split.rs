@@ -16,13 +16,13 @@
 use super::pointer::{self, Pointer};
 use crate::math;
 
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key};
-use iced::Renderer;
-use iced::Theme;
 use iced::{
     Background, Border, Color, Element, Event, Length, Rectangle, Size, Vector, border, mouse,
     touch,
@@ -679,14 +679,18 @@ where
         let (first, second) = (children[0], children[1]);
         let (a, b) = tree.children.split_at_mut(1);
 
-        let mut overlays = self
-            .first
-            .overlay(&mut a[0], first, renderer, viewport, translation, window);
+        let mut overlays =
+            self.first
+                .overlay(&mut a[0], first, renderer, viewport, translation, window);
 
-        overlays.extend(
-            self.second
-                .overlay(&mut b[0], second, renderer, viewport, translation, window),
-        );
+        overlays.extend(self.second.overlay(
+            &mut b[0],
+            second,
+            renderer,
+            viewport,
+            translation,
+            window,
+        ));
 
         overlays
     }
@@ -755,11 +759,7 @@ mod tests {
             split.layout(&mut tree, &(), &layout::Limits::new(size, size));
 
             for pane in &tree.children {
-                assert!(
-                    pane.size.width >= 0.0,
-                    "{width} {ratio}: {:?}",
-                    pane.size
-                );
+                assert!(pane.size.width >= 0.0, "{width} {ratio}: {:?}", pane.size);
             }
         }
     }

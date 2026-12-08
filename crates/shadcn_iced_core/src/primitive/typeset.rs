@@ -24,16 +24,16 @@
 //! ```
 //!
 //! [cosmic-text]: https://github.com/pop-os/cosmic-text
+use iced::Renderer;
+use iced::Theme;
+use iced::advanced::Shell;
 use iced::advanced::graphics::text::{self as graphics, cosmic_text};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::text::Renderer as _;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
-use iced::advanced::Shell;
 use iced::alignment;
 use iced::widget::text::{self, LineHeight, Wrapping};
-use iced::Theme;
-use iced::Renderer;
 use iced::{Element, Event, Font, Length, Pixels, Rectangle, Size, mouse};
 
 use std::sync::Arc;
@@ -157,7 +157,10 @@ impl<'a, Theme> Typeset<'a, Theme> {
     pub fn color(self, color: impl Into<iced::Color>) -> Self {
         let color = color.into();
 
-        self.style(move |_| text::Style { color: Some(color), selection: None })
+        self.style(move |_| text::Style {
+            color: Some(color),
+            selection: None,
+        })
     }
 }
 
@@ -235,12 +238,7 @@ impl Key {
             };
         }
 
-        buffer.set_text(
-            &self.content,
-            &attrs,
-            cosmic_text::Shaping::Advanced,
-            None,
-        );
+        buffer.set_text(&self.content, &attrs, cosmic_text::Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system, false);
 
         let size = graphics::align(&mut buffer, font_system, self.align_x);

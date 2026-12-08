@@ -16,15 +16,13 @@ use shadcn_iced_core::primitive::pointer;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Renderer as _, Shell, overlay};
 use iced::widget::{Column, container, space, text};
-use iced::Renderer;
-use iced::{
-    Background, Color, Event, Length, Rectangle, Size, Theme, Vector, alignment, mouse,
-};
+use iced::{Background, Color, Event, Length, Rectangle, Size, Theme, Vector, alignment, mouse};
 
 /// A table. See the [module documentation](self).
 pub struct Table<'a, Message> {
@@ -316,8 +314,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
         let unbounded = layout::Limits::new(Size::ZERO, Size::INFINITE);
         let mut content = vec![0.0_f32; columns];
 
-        for (index, (cell, child_tree)) in
-            self.cells.iter_mut().zip(&mut tree.children).enumerate()
+        for (index, (cell, child_tree)) in self.cells.iter_mut().zip(&mut tree.children).enumerate()
         {
             cell.layout(child_tree, renderer, &unbounded);
             let width = child_tree.size.width;
@@ -422,8 +419,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             for (index, (child_layout, child_tree)) in
                 layout.iter_mut(&mut tree.children).enumerate()
             {
-                self.cells[index]
-                    .operate(child_tree, child_layout, viewport, renderer, operation);
+                self.cells[index].operate(child_tree, child_layout, viewport, renderer, operation);
             }
         });
     }
@@ -440,11 +436,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
     ) {
         pointer::observe(event);
 
-        for (index, (child_layout, child_tree)) in
-            layout.iter_mut(&mut tree.children).enumerate()
-        {
+        for (index, (child_layout, child_tree)) in layout.iter_mut(&mut tree.children).enumerate() {
             self.cells[index].update(
-                child_tree, event, child_layout, cursor, renderer, shell, viewport,
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                shell,
+                viewport,
             );
         }
 
@@ -521,7 +521,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
 
         for (index, (child_layout, child_tree)) in layout.iter(&tree.children).enumerate() {
             self.cells[index].draw(
-                child_tree, renderer, theme, &style, child_layout, cursor, viewport,
+                child_tree,
+                renderer,
+                theme,
+                &style,
+                child_layout,
+                cursor,
+                viewport,
             );
         }
     }
@@ -610,8 +616,8 @@ impl<'a, Message: Clone + 'a> From<Table<'a, Message>> for Element<'a, Message> 
                     .line_height(style::text::leading(style::text::SM))
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.muted_foreground),
-                    selection: None,
-    }),
+                        selection: None,
+                    }),
             )
             .padding(iced::Padding::ZERO.top(16))
             .center_x(Length::Fill)

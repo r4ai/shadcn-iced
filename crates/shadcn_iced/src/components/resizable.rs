@@ -15,11 +15,11 @@ use shadcn_iced_core::primitive::Split;
 use shadcn_iced_core::primitive::split::Style;
 use shadcn_iced_core::{Element, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
-use iced::Renderer;
 use iced::{Background, Event, Length, Rectangle, Size, Theme, Vector, border, mouse};
 
 pub use shadcn_iced_core::primitive::split::Axis;

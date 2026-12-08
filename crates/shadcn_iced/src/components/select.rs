@@ -28,15 +28,15 @@ use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, focus, listb
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{Meta, Operation, Tree, tree};
-use iced::advanced::Widget as _;
 use iced::advanced::{Shell, Widget, overlay, renderer};
 use iced::keyboard::{self, key};
 use iced::time::Instant;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, container, scrollable, text};
-use iced::Renderer;
 use iced::{
     Alignment, Background, Border, Color, Event, Length, Rectangle, Theme, Vector, border, mouse,
 };
@@ -234,7 +234,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                         .style(move |theme: &Theme| text::Style {
                             color: (!has_value)
                                 .then(|| alpha(tokens(theme).palette.muted_foreground, opacity)),
-        selection: None,
+                            selection: None,
                         }),
                 )
                 .push(
@@ -242,8 +242,8 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                         .sized(16)
                         .style(move |theme: &Theme| text::Style {
                             color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
-                        selection: None,
-    }),
+                            selection: None,
+                        }),
                 )
                 .spacing(6)
                 .align_y(Alignment::Center)
@@ -349,7 +349,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                                     style::DISABLED_OPACITY,
                                 )
                             }),
-        selection: None,
+                            selection: None,
                         });
 
                     // `absolute right-2 size-4`
@@ -374,8 +374,8 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                             .line_height(iced::Pixels(16.0))
                             .style(|theme: &Theme| text::Style {
                                 color: Some(menu_tokens(theme).palette.muted_foreground),
-                            selection: None,
-    }),
+                                selection: None,
+                            }),
                     )
                     .padding(menu::ITEM_PADDING),
                 ),
@@ -601,13 +601,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(

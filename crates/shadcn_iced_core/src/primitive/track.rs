@@ -16,13 +16,13 @@ use super::pointer::{self, Pointer};
 use crate::animation::{self, Transition};
 use crate::math;
 
+use iced::Renderer;
+use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
-use iced::Renderer;
-use iced::Theme;
 use iced::{Element, Event, Length, Point, Rectangle, Size, Vector, mouse, touch, window};
 
 /// How long the track takes to slide to another item.
@@ -125,11 +125,8 @@ impl<'a, Message, Theme, Renderer> Track<'a, Message, Theme, Renderer> {
 
         let layouts: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
 
-        for ((item, child_tree), layout) in self
-            .items
-            .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layouts)
+        for ((item, child_tree), layout) in
+            self.items.iter_mut().zip(&mut tree.children).zip(layouts)
         {
             item.update(child_tree, event, layout, cursor, renderer, shell, &visible);
         }
@@ -387,7 +384,13 @@ where
                         {
                             state.drag = None;
                             return self.update_items(
-                                tree, event, layout, cursor, renderer, shell, translation,
+                                tree,
+                                event,
+                                layout,
+                                cursor,
+                                renderer,
+                                shell,
+                                translation,
                             );
                         }
 
@@ -472,9 +475,7 @@ where
             }
         }
 
-        self.update_items(
-            tree, event, layout, cursor, renderer, shell, translation,
-        );
+        self.update_items(tree, event, layout, cursor, renderer, shell, translation);
     }
 
     fn draw(

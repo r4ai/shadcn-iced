@@ -24,6 +24,7 @@ use shadcn_iced_core::primitive::{Pressable, Side, animated_width};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
@@ -31,7 +32,6 @@ use iced::advanced::{Shell, overlay};
 use iced::keyboard;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, space, text};
-use iced::Renderer;
 use iced::{Alignment, Background, Length, Theme, border, mouse};
 
 /// The width of an expanded sidebar (`16rem`).
@@ -128,14 +128,20 @@ impl<'a, Message> Item<'a, Message> {
     /// Replaces the label with arbitrary content, e.g. an avatar and two
     /// lines of text in a `size="lg"` item. The label is still used for the
     /// tooltip of a collapsed sidebar.
-    pub fn content(mut self, content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.content = Some(content._boxed());
         self
     }
 
     /// Shows an arbitrary element instead of an icon, e.g. a logo or an
     /// avatar in a `size="lg"` item.
-    pub fn icon_element(mut self, element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn icon_element(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.leading = Some(element._boxed());
         self
     }
@@ -166,7 +172,10 @@ impl<'a, Message> Item<'a, Message> {
 
     /// Shows an element on the right instead of a badge
     /// (`SidebarMenuAction`), e.g. a [`menu_action`] or a dropdown menu.
-    pub fn action(mut self, action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.action = Some(action._boxed());
         self
     }
@@ -234,7 +243,10 @@ pub fn sidebar<'a, Message: Clone + 'a>() -> Sidebar<'a, Message> {
 
 impl<'a, Message: Clone + 'a> Sidebar<'a, Message> {
     /// Sets the header (`SidebarHeader`).
-    pub fn header(mut self, header: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn header(
+        mut self,
+        header: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.header = Some(header._boxed());
         self
     }
@@ -260,7 +272,10 @@ impl<'a, Message: Clone + 'a> Sidebar<'a, Message> {
     }
 
     /// Sets the footer (`SidebarFooter`).
-    pub fn footer(mut self, footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a) -> Self {
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.footer = Some(footer._boxed());
         self
     }
@@ -349,7 +364,7 @@ fn badge<'a, Message: 'a>(badge: String, highlighted: bool) -> Element<'a, Messa
                 } else {
                     p.sidebar_foreground
                 }),
-            selection: None,
+                selection: None,
             }
         });
 
@@ -537,8 +552,8 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                         .font(font::medium())
                         .style(|theme: &Theme| text::Style {
                             color: Some(alpha(tokens(theme).palette.sidebar_foreground, 0.7)),
-                        selection: None,
-    }),
+                            selection: None,
+                        }),
                 )
                 .padding([0, 8])
                 .center_y(32)
@@ -578,12 +593,7 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
 
         let mut body_children: Vec<Element<'a, Message>> = Vec::new();
         if let Some(header) = header {
-            body_children.push(
-                container(header)
-                    .padding(8)
-                    .width(Length::Fill)
-                    ._boxed(),
-            );
+            body_children.push(container(header).padding(8).width(Length::Fill)._boxed());
         }
         body_children.push(
             // `SidebarContent`: `no-scrollbar gap-0`
@@ -595,12 +605,7 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                 ._boxed(),
         );
         if let Some(footer) = footer {
-            body_children.push(
-                container(footer)
-                    .padding(8)
-                    .width(Length::Fill)
-                    ._boxed(),
-            );
+            body_children.push(container(footer).padding(8).width(Length::Fill)._boxed());
         }
         let body = Column::with_children(body_children).height(Length::Fill);
 
@@ -810,13 +815,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
         viewport: &iced::Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn draw(
