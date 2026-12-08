@@ -622,10 +622,11 @@ fn monotone(builder: &mut path::Builder, points: &[Point], move_first: bool) {
             slope(points[i - 1], points[i]),
             slope(points[i], points[i + 1]),
         );
-        let p = if h0 + h1 == 0.0 {
+        let width = h0 + h1;
+        let p = if width == 0.0 {
             0.0
         } else {
-            (s0 * h1 + s1 * h0) / (h0 + h1)
+            (s0 * h1 + s1 * h0) / width
         };
         let tangent = (s0.signum() + s1.signum()) * s0.abs().min(s1.abs()).min(0.5 * p.abs());
 
