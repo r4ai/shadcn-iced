@@ -1143,6 +1143,34 @@ fn assert_cubics(points: &[Point], kind: plot::Curve, expected: &[(Point, Point)
     }
 }
 
+/// Through two points, every curve is the line between them.
+#[test]
+fn plot_curves_through_two_points_are_lines() {
+    use iced::widget::canvas::path::{Builder, lyon_path::Event};
+
+    let (from, to) = (Point::new(0.0, 0.0), Point::new(10.0, 5.0));
+
+    for kind in [
+        plot::Curve::Natural,
+        plot::Curve::Monotone,
+        plot::Curve::Linear,
+    ] {
+        let mut builder = Builder::new();
+        plot::curve(&mut builder, &[from, to], kind, true);
+        let path = builder.build();
+        let events: Vec<_> = path.raw().iter().collect();
+
+        assert!(
+            matches!(
+                events[..],
+                [Event::Begin { .. }, Event::Line { to: end, .. }, Event::End { .. }]
+                    if Point::new(end.x, end.y) == to
+            ),
+            "{kind:?}: {events:?}"
+        );
+    }
+}
+
 /// A step curve goes across at the middle between two points.
 #[test]
 fn plot_steps_turn_halfway() {
