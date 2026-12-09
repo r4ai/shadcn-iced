@@ -947,7 +947,7 @@ where
         let content = self.layout;
         let swipe = self.swipe.map(|edge| (edge, self.state.swipe.value(now)));
 
-        if let Some(backdrop) = self.backdrop {
+        let backdrop = self.backdrop.map(|backdrop| {
             let color = backdrop(theme);
 
             // The backdrop fades as the content is swiped away, like Vaul.
@@ -955,17 +955,11 @@ where
                 (swipe / extent(edge, content.bounds()).max(1.0)).clamp(0.0, 1.0)
             });
 
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds,
-                    ..renderer::Quad::default()
-                },
-                Background::Color(Color {
-                    a: color.a * progress * (1.0 - swiped),
-                    ..color
-                }),
-            );
-        }
+            Color {
+                a: color.a * progress * (1.0 - swiped),
+                ..color
+            }
+        });
 
         let mut appearance = self.animation.appearance(progress, content.bounds());
 
@@ -973,7 +967,20 @@ where
             appearance.offset += towards(edge, swipe);
         }
 
+        // Backdrop and content in one layer above the page: drawn into
+        // the base layer instead, the backdrop would stay under widgets
+        // that draw in a layer of their own (a chart plot, a popover).
         renderer.with_layer(bounds, |renderer| {
+            if let Some(color) = backdrop {
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds,
+                        ..renderer::Quad::default()
+                    },
+                    Background::Color(color),
+                );
+            }
+
             animation::draw(
                 self.content,
                 self.tree,

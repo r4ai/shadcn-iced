@@ -3135,15 +3135,25 @@ impl<Message> overlay::Overlay<Message, Theme, iced::Renderer> for TooltipOverla
         style: &renderer::Style,
         cursor: mouse::Cursor,
     ) {
-        self.tooltip.draw(
-            self.tree,
-            renderer,
-            theme,
-            style,
-            self.layout,
-            cursor,
-            &Rectangle::INFINITE,
-        );
+        // In its own layer, like the plot of the chart: layers are
+        // composited in creation order, so drawn into the base layer the
+        // tooltip background ends up under the plot layer (transparent
+        // over the chart). The layer (and the viewport) is the tooltip
+        // bounds grown by the shadow extent, not the window: an infinite
+        // viewport clips the text of the tooltip away entirely on
+        // vello-cpu.
+        let bounds = self.layout.bounds().expand(32.0);
+        renderer.with_layer(bounds, |renderer| {
+            self.tooltip.draw(
+                self.tree,
+                renderer,
+                theme,
+                style,
+                self.layout,
+                cursor,
+                &bounds,
+            );
+        });
     }
 }
 
