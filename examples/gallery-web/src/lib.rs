@@ -25,7 +25,9 @@ use gallery::{Gallery, Page};
 use shadcn_iced::theme::{Accent, BaseColor, Radius};
 use shadcn_iced::{ApplicationExt, Mode};
 
+use iced::advanced::Widget as _;
 use iced::futures::channel::mpsc;
+use iced::widget::Widget as _;
 use iced::widget::{container, sensor, space};
 use iced::{Element, Fill, Size, Subscription, Task, Theme, event, window};
 use std::cell::RefCell;
@@ -140,7 +142,7 @@ pub fn start() {
         .shadcn_iced()
         // A browser has no fonts for iced: the emoji of the examples (the
         // reactions of Bubble, ...) would be tofu.
-        .font(EMOJI)
+        .fonts([std::borrow::Cow::Borrowed(EMOJI)])
         .run();
 
     if let Err(error) = result {
@@ -296,7 +298,7 @@ impl Previews {
 
     fn view(&self, id: window::Id) -> Element<'_, Message> {
         let Some(preview) = self.windows.get(&id) else {
-            return space().into();
+            return space()._boxed();
         };
 
         // Centered, like the previews of shadcn/ui (the toasters and the
@@ -307,12 +309,13 @@ impl Previews {
             preview.page,
             preview.example,
         ))
-        .center_x(Fill);
+        .center_x(Fill)
+        ._boxed();
 
         // The toasts show in the preview that was clicked last.
         let example = self.gallery.toasters(example, self.active == Some(id));
 
-        let example = sensor(natural::natural(example.map(Message::Gallery)))
+        let example = sensor(natural::natural(example.map(Message::Gallery)._boxed()))
             .on_resize(move |size| Message::Measured(id, size));
 
         // Smooth wheel scrolling (opted in), horizontal with `Shift`.
