@@ -109,6 +109,11 @@ jobs:
   # build from its package alone (`scripts/prepare-publish.sh`).
   package:
     name: Package
+    # Skipped on dev branches: there the `iced` dependency is a git
+    # pre-release that crates.io cannot resolve yet, so packaging (which
+    # verifies the published dependency graph) cannot succeed until iced
+    # itself is released.
+    if: ${{ !contains(github.head_ref || github.ref_name, 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
