@@ -9,8 +9,8 @@
 use gallery::{APPS, CHARTS, Gallery, PAGES, Page};
 use shadcn_iced::Mode;
 
+use iced::advanced::Widget as _;
 use iced::advanced::layout::Limits;
-use iced::advanced::renderer::Headless;
 use iced::advanced::widget::Tree;
 use iced::widget::{container, space};
 use iced::{Element, Fill, Size};
@@ -36,14 +36,17 @@ const EMOJI: &[u8] = include_bytes!("../../../../conformance/fonts/NotoEmoji-Reg
 fn renderer() -> iced::Renderer {
     let mut settings = gallery::settings();
     settings.fonts.push(Cow::Borrowed(EMOJI));
-    let (font, size) = (settings.default_font, settings.default_text_size);
 
     // A simulator loads the fonts, for every renderer.
-    let _ = Simulator::<'_, ()>::with_size(settings, (1.0, 1.0), space());
+    let _ = Simulator::<'_, ()>::with_size(settings.clone(), (1.0, 1.0), space());
 
-    // Only the layout matters: tiny-skia starts at once, wgpu takes a device.
-    iced::futures::executor::block_on(iced::Renderer::new(font, size, Some("tiny-skia")))
-        .expect("headless renderer")
+    // Only the layout matters: vello-cpu starts at once, wgpu takes a device.
+    iced::Renderer::new(iced::advanced::renderer::Settings {
+        font: settings.font,
+        text_size: settings.text_size,
+        line_height: settings.line_height,
+        metrics_hinting: settings.metrics_hinting,
+    })
 }
 
 /// The height of the frame of a preview of an example, `width` wide, as
@@ -59,15 +62,12 @@ fn height(
     let mut example: Element<'_, gallery::Message> =
         container(gallery::view_example(gallery, page, example))
             .center_x(Fill)
-            .into();
-    let mut tree = Tree::new(example.as_widget());
+            ._boxed();
+    let mut tree = Tree::new(&example);
     let limits = Limits::new(Size::ZERO, Size::new(width - 2.0 * PADDING, f32::INFINITY));
 
-    let height = example
-        .as_widget_mut()
-        .layout(&mut tree, renderer, &limits)
-        .size()
-        .height;
+    example.layout(&mut tree, renderer, &limits);
+    let height = tree.size.height;
 
     height.is_finite().then(|| (height + 2.0 * PADDING).ceil())
 }

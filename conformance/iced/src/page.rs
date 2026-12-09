@@ -13,7 +13,7 @@ use crate::store::Msg;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::{Element, Event, Length, Padding, Rectangle, Size, Theme, Vector, mouse};
 
 /// The padding of the page (`p-4`).
@@ -25,62 +25,55 @@ pub struct Page<'a> {
 
 /// Wraps the content of a fixture in the page.
 pub fn page(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    Element::new(Page { content })
+    Page { content }._boxed()
 }
 
-impl Widget<Msg, Theme, iced::Renderer> for Page<'_> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
+impl iced::advanced::widget::Meta for Page<'_> {}
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+impl Widget<Msg, Theme, iced::Renderer> for Page<'_> {
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children::<Msg, Theme, iced::Renderer>(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fill)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let size = limits.max();
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        let size = limits.max;
         let padding = Padding::new(PADDING);
         let width = (size.width - padding.x()).max(0.0);
 
         let unbounded = layout::Limits::new(Size::ZERO, Size::new(width, f32::INFINITY));
-        let mut content =
-            self.content
-                .as_widget_mut()
-                .layout(&mut tree.children[0], renderer, &unbounded);
+        self.content
+            .layout(&mut tree.children[0], renderer, &unbounded);
 
-        if !content.size().height.is_finite() {
+        if !tree.children[0].size.height.is_finite() {
             let bounded = layout::Limits::new(
                 Size::ZERO,
                 Size::new(width, (size.height - padding.y()).max(0.0)),
             );
-            content =
-                self.content
-                    .as_widget_mut()
-                    .layout(&mut tree.children[0], renderer, &bounded);
+            self.content
+                .layout(&mut tree.children[0], renderer, &bounded);
         }
 
-        layout::Node::with_children(size, vec![content.move_to((PADDING, PADDING))])
+        tree.size = size;
+        tree.children[0].translation = Vector::new(PADDING, PADDING);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.operate(
             &mut tree.children[0],
-            layout.children().next().unwrap(),
+            child_layout,
+            viewport,
             renderer,
             operation,
         );
@@ -90,20 +83,19 @@ impl Widget<Msg, Theme, iced::Renderer> for Page<'_> {
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Msg>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.update(
             &mut tree.children[0],
             event,
-            layout.children().next().unwrap(),
+            child_layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -115,16 +107,16 @@ impl Widget<Msg, Theme, iced::Renderer> for Page<'_> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            layout.iter(&tree.children).next().unwrap().0,
             cursor,
             viewport,
         );
@@ -133,14 +125,14 @@ impl Widget<Msg, Theme, iced::Renderer> for Page<'_> {
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
+        self.content.mouse_interaction(
             &tree.children[0],
-            layout.children().next().unwrap(),
+            layout.iter(&tree.children).next().unwrap().0,
             cursor,
             viewport,
             renderer,
@@ -150,17 +142,20 @@ impl Widget<Msg, Theme, iced::Renderer> for Page<'_> {
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Msg, Theme, iced::Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Msg, Theme, iced::Renderer>> {
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.overlay(
             &mut tree.children[0],
-            layout.children().next().unwrap(),
+            child_layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }

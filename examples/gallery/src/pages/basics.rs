@@ -2,6 +2,7 @@
 //! documentation.
 use super::{DemoMessage, Page};
 use crate::{Message, example};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::prelude::*;
 use shadcn_iced::theme::alpha;
@@ -33,53 +34,63 @@ pub const BADGE: Page = Page {
             example(
                 "Demo",
                 row![
-                    badge("Badge"),
-                    badge("Secondary").variant(badge::Variant::Secondary),
-                    badge("Destructive").variant(badge::Variant::Destructive),
-                    badge("Outline").variant(badge::Variant::Outline),
+                    iced::Element::from(badge("Badge")),
+                    iced::Element::from(badge("Secondary").variant(badge::Variant::Secondary)),
+                    iced::Element::from(badge("Destructive").variant(badge::Variant::Destructive)),
+                    iced::Element::from(badge("Outline").variant(badge::Variant::Outline)),
                 ]
                 .spacing(8)
+                ._boxed()
             ),
             example(
                 "Variants",
                 row![
-                    badge("Default"),
-                    badge("Secondary").variant(badge::Variant::Secondary),
-                    badge("Destructive").variant(badge::Variant::Destructive),
-                    badge("Outline").variant(badge::Variant::Outline),
-                    badge("Ghost").variant(badge::Variant::Ghost),
+                    iced::Element::from(badge("Default")),
+                    iced::Element::from(badge("Secondary").variant(badge::Variant::Secondary)),
+                    iced::Element::from(badge("Destructive").variant(badge::Variant::Destructive)),
+                    iced::Element::from(badge("Outline").variant(badge::Variant::Outline)),
+                    iced::Element::from(badge("Ghost").variant(badge::Variant::Ghost)),
                 ]
                 .spacing(8)
+                ._boxed()
             ),
             example(
                 "With Icon",
                 row![
-                    badge("Verified")
-                        .icon(lucide::BADGE_CHECK)
-                        .variant(badge::Variant::Secondary),
-                    badge("Bookmark")
-                        .trailing_icon(lucide::BOOKMARK)
-                        .variant(badge::Variant::Outline),
+                    iced::Element::from(
+                        badge("Verified")
+                            .icon(lucide::BADGE_CHECK)
+                            .variant(badge::Variant::Secondary)
+                    ),
+                    iced::Element::from(
+                        badge("Bookmark")
+                            .trailing_icon(lucide::BOOKMARK)
+                            .variant(badge::Variant::Outline)
+                    ),
                 ]
                 .spacing(8)
+                ._boxed()
             ),
             example(
                 "With Spinner",
                 row![
-                    badge("Deleting")
-                        .leading(
-                            spinner()
-                                .size(12.0)
-                                .style(|theme| { shadcn_iced::tokens(theme).palette.destructive })
-                        )
-                        .variant(badge::Variant::Destructive),
-                    badge("Generating")
-                        .trailing(spinner().size(12.0).style(|theme| {
-                            shadcn_iced::tokens(theme).palette.secondary_foreground
-                        }))
-                        .variant(badge::Variant::Secondary),
+                    iced::Element::from(
+                        badge("Deleting")
+                            .leading(iced::Element::from(spinner().size(12.0).style(|theme| {
+                                shadcn_iced::tokens(theme).palette.destructive
+                            })))
+                            .variant(badge::Variant::Destructive)
+                    ),
+                    iced::Element::from(
+                        badge("Generating")
+                            .trailing(iced::Element::from(spinner().size(12.0).style(|theme| {
+                                shadcn_iced::tokens(theme).palette.secondary_foreground
+                            })))
+                            .variant(badge::Variant::Secondary)
+                    ),
                 ]
                 .spacing(8)
+                ._boxed()
             ),
             example(
                 "Link",
@@ -89,7 +100,7 @@ pub const BADGE: Page = Page {
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -113,17 +124,19 @@ pub const CARD: Page = Page {
                 card()
                     .title("Login to your account")
                     .description("Enter your email below to login to your account")
-                    .action(
+                    .action(iced::Element::from(
                         button("Sign Up")
                             .variant(button::Variant::Link)
-                            .on_press(Message::Noop),
-                    )
+                            .on_press(Message::Noop)
+                    ),)
                     .content(
                         column![
                             column![
                                 label("Email"),
-                                input("m@example.com", &gallery.demo.email)
-                                    .on_input(|value| demo(DemoMessage::Email(value)))
+                                iced::Element::from(
+                                    input("m@example.com", &gallery.demo.email)
+                                        .on_input(|value| demo(DemoMessage::Email(value)))
+                                )
                             ]
                             .spacing(8),
                             column![
@@ -133,9 +146,11 @@ pub const CARD: Page = Page {
                                     sm("Forgot your password?")
                                 ]
                                 .align_y(Center),
-                                input("", &gallery.demo.password)
-                                    .secure(true)
-                                    .on_input(|value| demo(DemoMessage::Password(value)))
+                                iced::Element::from(
+                                    input("", &gallery.demo.password)
+                                        .secure(true)
+                                        .on_input(|value| demo(DemoMessage::Password(value)))
+                                )
                             ]
                             .spacing(8),
                         ]
@@ -143,11 +158,15 @@ pub const CARD: Page = Page {
                     )
                     .footer(
                         column![
-                            button("Login").width(Fill).on_press(Message::Noop),
-                            button("Login with Google")
-                                .variant(button::Variant::Outline)
-                                .width(Fill)
-                                .on_press(Message::Noop),
+                            iced::Element::from(
+                                button("Login").width(Fill).on_press(Message::Noop)
+                            ),
+                            iced::Element::from(
+                                button("Login with Google")
+                                    .variant(button::Variant::Outline)
+                                    .width(Fill)
+                                    .on_press(Message::Noop)
+                            ),
                         ]
                         .spacing(8),
                     )
@@ -170,15 +189,19 @@ pub const CARD: Page = Page {
                     )
                     .footer(
                         column![
-                            button("Set up scheduled reports")
-                                .size(button::Size::Sm)
-                                .width(Fill)
-                                .on_press(Message::Noop),
-                            button("See what's new")
-                                .variant(button::Variant::Outline)
-                                .size(button::Size::Sm)
-                                .width(Fill)
-                                .on_press(Message::Noop),
+                            iced::Element::from(
+                                button("Set up scheduled reports")
+                                    .size(button::Size::Sm)
+                                    .width(Fill)
+                                    .on_press(Message::Noop)
+                            ),
+                            iced::Element::from(
+                                button("See what's new")
+                                    .variant(button::Variant::Outline)
+                                    .size(button::Size::Sm)
+                                    .width(Fill)
+                                    .on_press(Message::Noop)
+                            ),
                         ]
                         .spacing(8),
                     )
@@ -186,7 +209,7 @@ pub const CARD: Page = Page {
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -198,63 +221,74 @@ pub const INPUT: Page = Page {
         column![
             example(
                 "Demo",
-                container(
+                container(iced::Element::from(
                     field(
                         "API Key",
-                        input("sk-...", &gallery.demo.password)
-                            .secure(true)
-                            .on_input(|v| demo(DemoMessage::Password(v)))
+                        iced::Element::from(
+                            input("sk-...", &gallery.demo.password)
+                                .secure(true)
+                                .on_input(|v| demo(DemoMessage::Password(v)))
+                        )
                     )
                     .description("Your API key is encrypted and stored securely.")
-                )
-                .max_width(384)
+                ))
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Basic",
-                container(
+                container(iced::Element::from(
                     input("Enter text", &gallery.demo.name)
                         .on_input(|v| demo(DemoMessage::Name(v)))
-                )
-                .max_width(384)
+                ))
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Disabled",
-                container(
-                    field("Email", input::<Message>("Email", ""))
+                container(iced::Element::from(
+                    field("Email", iced::Element::from(input::<Message>("Email", "")))
                         .description("This field is currently disabled.")
                         .disabled(true)
-                )
-                .max_width(384)
+                ))
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Invalid",
-                container(
+                container(iced::Element::from(
                     field(
                         "Invalid Input",
-                        input("Error", &gallery.demo.username)
-                            .invalid(true)
-                            .on_input(|v| demo(DemoMessage::Username(v)))
+                        iced::Element::from(
+                            input("Error", &gallery.demo.username)
+                                .invalid(true)
+                                .on_input(|v| demo(DemoMessage::Username(v)))
+                        )
                     )
                     .description("This field contains validation errors.")
-                )
-                .max_width(384)
+                ))
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Inline",
                 container(
                     row![
-                        input("Search...", &gallery.demo.search)
-                            .on_input(|v| demo(DemoMessage::Search(v))),
-                        button("Search").on_press(Message::Noop),
+                        iced::Element::from(
+                            input("Search...", &gallery.demo.search)
+                                .on_input(|v| demo(DemoMessage::Search(v)))
+                        ),
+                        iced::Element::from(button("Search").on_press(Message::Noop)),
                     ]
                     .spacing(12)
                     .align_y(Center)
                 )
-                .max_width(384)
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -266,12 +300,13 @@ pub const TEXTAREA: Page = Page {
         column![
             example(
                 "Demo",
-                container(
+                container(iced::Element::from(
                     textarea(&gallery.demo.message)
                         .placeholder("Type your message here.")
                         .on_action(|action| demo(DemoMessage::Edit(action)))
-                )
-                .max_width(384)
+                ))
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Field",
@@ -279,13 +314,16 @@ pub const TEXTAREA: Page = Page {
                     column![
                         label("Message"),
                         sm_muted("Enter your message below."),
-                        textarea(&gallery.demo.message)
-                            .placeholder("Type your message here.")
-                            .on_action(|action| demo(DemoMessage::Edit(action))),
+                        iced::Element::from(
+                            textarea(&gallery.demo.message)
+                                .placeholder("Type your message here.")
+                                .on_action(|action| demo(DemoMessage::Edit(action)))
+                        ),
                     ]
                     .spacing(8)
                 )
-                .max_width(384)
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Disabled",
@@ -298,46 +336,58 @@ pub const TEXTAREA: Page = Page {
                             )),
                             ..Default::default()
                         }),
-                        textarea::<Message>(&gallery.demo.message)
-                            .placeholder("Type your message here."),
+                        iced::Element::from(
+                            textarea::<Message>(&gallery.demo.message)
+                                .placeholder("Type your message here.")
+                        ),
                     ]
                     .spacing(8)
                 )
-                .max_width(384)
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Invalid",
                 container(
                     column![
                         label("Message").style(|theme: &Theme| text::Style {
+                            selection: None,
                             color: Some(shadcn_iced::tokens(theme).palette.destructive),
                         }),
-                        textarea(&gallery.demo.message)
-                            .placeholder("Type your message here.")
-                            .invalid(true)
-                            .on_action(|action| demo(DemoMessage::Edit(action))),
+                        iced::Element::from(
+                            textarea(&gallery.demo.message)
+                                .placeholder("Type your message here.")
+                                .invalid(true)
+                                .on_action(|action| demo(DemoMessage::Edit(action)))
+                        ),
                         sm_muted("Please enter a valid message."),
                     ]
                     .spacing(8)
                 )
-                .max_width(384)
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
             example(
                 "Button",
                 container(
                     column![
-                        textarea(&gallery.demo.message)
-                            .placeholder("Type your message here.")
-                            .on_action(|action| demo(DemoMessage::Edit(action))),
-                        button("Send message").width(Fill).on_press(Message::Noop),
+                        iced::Element::from(
+                            textarea(&gallery.demo.message)
+                                .placeholder("Type your message here.")
+                                .on_action(|action| demo(DemoMessage::Edit(action)))
+                        ),
+                        iced::Element::from(
+                            button("Send message").width(Fill).on_press(Message::Noop)
+                        ),
                     ]
                     .spacing(8)
                 )
-                .max_width(384)
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -350,46 +400,42 @@ pub const ALERT: Page = Page {
             example(
                 "Demo",
                 column![
-                    alert("Payment successful")
+                    iced::Element::from(alert("Payment successful")
                         .icon(lucide::CIRCLE_CHECK)
                         .description(
                             "Your payment of $29.99 has been processed. A receipt has been sent to your email address."
-                        ),
-                    alert("New feature available").icon(lucide::INFO).description(
+                        )),
+                    iced::Element::from(alert("New feature available").icon(lucide::INFO).description(
                         "We've added dark mode support. You can enable it in your account settings."
-                    ),
+                    )),
                 ]
                 .spacing(16)
-                .max_width(448),
+                .width(iced::Length::Fit.max(448))._boxed(),
             ),
             example(
                 "Destructive",
-                container(
-                    alert("Payment failed")
+                container(iced::Element::from(alert("Payment failed")
                         .icon(lucide::CIRCLE_ALERT)
                         .variant(alert::Variant::Destructive)
                         .description(
                             "Your payment could not be processed. Please check your payment method and try again."
-                        )
-                )
-                .max_width(448),
+                        )))
+                .width(iced::Length::Fit.max(448))._boxed(),
             ),
             example(
                 "Action",
-                container(
-                    alert("Dark mode is now available")
+                container(iced::Element::from(alert("Dark mode is now available")
                         .description("Enable it under your profile settings to get started.")
                         .action(
-                            button("Enable")
+                            iced::Element::from(button("Enable")
                                 .size(button::Size::Xs)
-                                .on_press(Message::Noop)
-                        )
-                )
-                .max_width(448),
+                                .on_press(Message::Noop))
+                        )))
+                .width(iced::Length::Fit.max(448))._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -419,7 +465,7 @@ pub const SEPARATOR: Page = Page {
                     ),
                 ]
                 .spacing(16)
-                .max_width(384),
+                .width(iced::Length::Fit.max(384))._boxed(),
             ),
             example(
                 "Vertical",
@@ -432,7 +478,7 @@ pub const SEPARATOR: Page = Page {
                 ]
                 .spacing(16)
                 .height(20)
-                .align_y(Center),
+                .align_y(Center)._boxed(),
             ),
             example(
                 "List",
@@ -444,11 +490,11 @@ pub const SEPARATOR: Page = Page {
                     entry("Item 3", "Value 3"),
                 ]
                 .spacing(8)
-                .max_width(384),
+                .width(iced::Length::Fit.max(384))._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -466,7 +512,7 @@ pub const SKELETON: Page = Page {
                     skeleton(FillPortion(part), height),
                     space().width(FillPortion(whole - part))
                 ]
-                .into()
+                ._boxed()
             }
         };
 
@@ -479,6 +525,7 @@ pub const SKELETON: Page = Page {
                 ]
                 .spacing(16)
                 .align_y(Center)
+                ._boxed()
             ),
             example(
                 "Avatar",
@@ -488,6 +535,7 @@ pub const SKELETON: Page = Page {
                 ]
                 .spacing(16)
                 .align_y(Center)
+                ._boxed()
             ),
             example(
                 "Card",
@@ -504,7 +552,8 @@ pub const SKELETON: Page = Page {
                     fraction(3, 4, 16.0)
                 ]
                 .spacing(8)
-                .max_width(320)
+                .width(iced::Length::Fit.max(320))
+                ._boxed()
             ),
             example(
                 "Form",
@@ -514,95 +563,111 @@ pub const SKELETON: Page = Page {
                     skeleton(96, 32),
                 ]
                 .spacing(28)
-                .max_width(320)
+                .width(iced::Length::Fit.max(320))
+                ._boxed()
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
-pub const SPINNER: Page =
-    Page {
-        id: "spinner",
-        title: "Spinner",
-        description: "An indicator that can be used to show a loading state.",
-        view: |_| {
-            let loading = |label, variant, style: fn(&Theme) -> Color| {
-                button::Button::new(
-                    row![
-                        spinner().size(14.0).style(style),
-                        text(label).size(12.8).font(shadcn_iced::font::medium())
-                    ]
-                    .spacing(4)
-                    .align_y(Center),
-                )
-                .variant(variant)
-                .size(button::Size::Sm)
-                .disabled(true)
-            };
+pub const SPINNER: Page = Page {
+    id: "spinner",
+    title: "Spinner",
+    description: "An indicator that can be used to show a loading state.",
+    view: |_| {
+        let loading = |label, variant, style: fn(&Theme) -> Color| {
+            button::Button::new(
+                row![
+                    iced::Element::from(spinner().size(14.0).style(style)),
+                    text(label).size(12.8).font(shadcn_iced::font::medium())
+                ]
+                .spacing(4)
+                .align_y(Center),
+            )
+            .variant(variant)
+            .size(button::Size::Sm)
+            .disabled(true)
+        };
 
-            column![
-                example(
-                    "Demo",
-                    container(
-                        item("Processing payment...")
-                            .media(spinner())
-                            .action(sm("$100.00"))
-                            .variant(item::Variant::Muted)
-                    )
-                    .max_width(320)
-                ),
-                example(
-                    "Size",
-                    row![
-                        spinner().size(12.0),
-                        spinner(),
-                        spinner().size(24.0),
-                        spinner().size(32.0)
-                    ]
-                    .spacing(24)
-                    .align_y(Center)
-                ),
-                example(
-                    "Button",
-                    column![
-                        // `disabled:opacity-50`
-                        loading("Loading...", button::Variant::Default, |theme| {
-                            alpha(shadcn_iced::tokens(theme).palette.primary_foreground, 0.5)
-                        }),
-                        loading("Please wait", button::Variant::Outline, |theme| {
-                            alpha(shadcn_iced::tokens(theme).palette.foreground, 0.5)
-                        }),
-                        loading("Processing", button::Variant::Secondary, |theme| {
+        column![
+            example(
+                "Demo",
+                container(iced::Element::from(
+                    item("Processing payment...")
+                        .media(iced::Element::from(spinner()))
+                        .action(sm("$100.00"))
+                        .variant(item::Variant::Muted)
+                ))
+                .width(iced::Length::Fit.max(320))
+                ._boxed()
+            ),
+            example(
+                "Size",
+                row![
+                    iced::Element::from(spinner().size(12.0)),
+                    iced::Element::from(spinner()),
+                    iced::Element::from(spinner().size(24.0)),
+                    iced::Element::from(spinner().size(32.0))
+                ]
+                .spacing(24)
+                .align_y(Center)
+                ._boxed()
+            ),
+            example(
+                "Button",
+                column![
+                    // `disabled:opacity-50`
+                    iced::Element::from(loading("Loading...", button::Variant::Default, |theme| {
+                        alpha(shadcn_iced::tokens(theme).palette.primary_foreground, 0.5)
+                    })),
+                    iced::Element::from(loading(
+                        "Please wait",
+                        button::Variant::Outline,
+                        |theme| { alpha(shadcn_iced::tokens(theme).palette.foreground, 0.5) }
+                    )),
+                    iced::Element::from(loading(
+                        "Processing",
+                        button::Variant::Secondary,
+                        |theme| {
                             alpha(shadcn_iced::tokens(theme).palette.secondary_foreground, 0.5)
-                        }),
-                    ]
-                    .spacing(16)
-                    .align_x(Center)
-                ),
-                example(
-                    "Badge",
-                    row![
-                        badge("Syncing").leading(spinner().size(12.0).style(|theme| {
+                        }
+                    )),
+                ]
+                .spacing(16)
+                .align_x(Center)
+                ._boxed()
+            ),
+            example(
+                "Badge",
+                row![
+                    iced::Element::from(badge("Syncing").leading(iced::Element::from(
+                        spinner().size(12.0).style(|theme| {
                             shadcn_iced::tokens(theme).palette.primary_foreground
-                        })),
+                        })
+                    ))),
+                    iced::Element::from(
                         badge("Updating")
-                            .leading(spinner().size(12.0).style(|theme| {
+                            .leading(iced::Element::from(spinner().size(12.0).style(|theme| {
                                 shadcn_iced::tokens(theme).palette.secondary_foreground
-                            }))
-                            .variant(badge::Variant::Secondary),
+                            })))
+                            .variant(badge::Variant::Secondary)
+                    ),
+                    iced::Element::from(
                         badge("Processing")
-                            .leading(spinner().size(12.0))
-                            .variant(badge::Variant::Outline),
-                    ]
-                    .spacing(16)
-                ),
-            ]
-            .spacing(24)
-            .into()
-        },
-    };
+                            .leading(iced::Element::from(spinner().size(12.0)))
+                            .variant(badge::Variant::Outline)
+                    ),
+                ]
+                .spacing(16)
+                ._boxed()
+            ),
+        ]
+        .spacing(24)
+        ._boxed()
+    },
+};
 
 pub const KBD: Page = Page {
     id: "kbd",
@@ -614,10 +679,11 @@ pub const KBD: Page = Page {
                 "Demo",
                 column![
                     kbd_group([kbd("⌘"), kbd("⇧"), kbd("⌥"), kbd("⌃")]),
-                    kbd_group([kbd("Ctrl"), sm("+").into(), kbd("B")]),
+                    kbd_group([kbd("Ctrl"), sm("+")._boxed(), kbd("B")]),
                 ]
                 .spacing(16)
-                .align_x(Center),
+                .align_x(Center)
+                ._boxed(),
             ),
             example(
                 "Group",
@@ -627,7 +693,8 @@ pub const KBD: Page = Page {
                     sm_muted("to open the command palette"),
                 ]
                 .spacing(4)
-                .align_y(Center),
+                .align_y(Center)
+                ._boxed(),
             ),
             example(
                 "Button",
@@ -647,7 +714,7 @@ pub const KBD: Page = Page {
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -666,6 +733,7 @@ pub const PROGRESS: Page = Page {
                     container(progress(value)).width(FillPortion(3)),
                     space().width(FillPortion(1)),
                 ]
+                ._boxed()
             ),
             example(
                 "Label",
@@ -673,7 +741,8 @@ pub const PROGRESS: Page = Page {
                     "Upload progress",
                     56.0
                 ))
-                .max_width(384),
+                .width(iced::Length::Fit.max(384))
+                ._boxed(),
             ),
             example(
                 "Controlled",
@@ -684,11 +753,12 @@ pub const PROGRESS: Page = Page {
                     )),
                 ]
                 .spacing(16)
-                .max_width(384),
+                .width(iced::Length::Fit.max(384))
+                ._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -704,8 +774,8 @@ pub const AVATAR: Page = Page {
             example(
                 "Demo",
                 row![
-                    avatar("CN"),
-                    avatar("ER").badge(Some(green)),
+                    iced::Element::from(avatar("CN")),
+                    iced::Element::from(avatar("ER").badge(Some(green))),
                     avatar_group([
                         avatar("CN"),
                         avatar("LR"),
@@ -715,15 +785,17 @@ pub const AVATAR: Page = Page {
                 ]
                 .spacing(48)
                 .align_y(Center)
+                ._boxed()
             ),
             example(
                 "Badge",
                 row![
-                    avatar("CN").badge(Some(green)),
-                    avatar("PP").badge_icon(lucide::PLUS),
+                    iced::Element::from(avatar("CN").badge(Some(green))),
+                    iced::Element::from(avatar("PP").badge_icon(lucide::PLUS)),
                 ]
                 .spacing(48)
                 .align_y(Center)
+                ._boxed()
             ),
             example(
                 "Avatar Group Count",
@@ -743,20 +815,22 @@ pub const AVATAR: Page = Page {
                 ]
                 .spacing(48)
                 .align_y(Center)
+                ._boxed()
             ),
             example(
                 "Sizes",
                 row![
-                    avatar("CN").size(avatar::Size::Sm),
-                    avatar("CN"),
-                    avatar("CN").size(avatar::Size::Lg),
+                    iced::Element::from(avatar("CN").size(avatar::Size::Sm)),
+                    iced::Element::from(avatar("CN")),
+                    iced::Element::from(avatar("CN").size(avatar::Size::Lg)),
                 ]
                 .spacing(8)
                 .align_y(Center)
+                ._boxed()
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -782,7 +856,7 @@ pub const TYPOGRAPHY: Page = Page {
                 ty::muted_text("Enter your email address."),
             ]
             .spacing(16)
-            .width(Fill),
+            .width(Fill)._boxed(),
         )
     },
 };
@@ -806,7 +880,7 @@ pub const TABLE: Page = Page {
             text(value)
                 .size(14)
                 .font(shadcn_iced::font::medium())
-                .into()
+                ._boxed()
         };
 
         let invoices_table = invoices.iter().fold(
@@ -855,7 +929,7 @@ pub const TABLE: Page = Page {
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -869,12 +943,12 @@ pub const BREADCRUMB: Page = Page {
                 "Demo",
                 breadcrumb()
                     .link("Home", Message::Noop)
-                    .item(
+                    .item(iced::Element::from(
                         button::icon_button(lucide::ELLIPSIS)
                             .size(button::Size::IconSm)
                             .variant(button::Variant::Ghost)
                             .on_press(Message::Noop)
-                    )
+                    ))
                     .link("Components", Message::Noop)
                     .page("Breadcrumb")
             ),
@@ -903,7 +977,7 @@ pub const BREADCRUMB: Page = Page {
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -931,7 +1005,7 @@ pub const PAGINATION: Page = Page {
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -948,13 +1022,13 @@ pub const EMPTY: Page = Page {
                     .description("You haven't created any projects yet. Get started by creating your first project.")
                     .content(
                         row![
-                            button("Create Project").on_press(Message::Noop),
-                            button("Import Project").variant(button::Variant::Outline).on_press(Message::Noop),
+                            iced::Element::from(button("Create Project").on_press(Message::Noop)),
+                            iced::Element::from(button("Import Project").variant(button::Variant::Outline).on_press(Message::Noop)),
                         ]
                         .spacing(8),
                     )
                     .extra(
-                        button::Button::new(
+                        iced::Element::from(button::Button::new(
                             row![
                                 text("Learn More").size(12.8).font(shadcn_iced::font::medium()).style(crate::muted),
                                 lucide::ARROW_UP_RIGHT.sized(14).style(crate::muted),
@@ -964,7 +1038,7 @@ pub const EMPTY: Page = Page {
                         )
                         .variant(button::Variant::Link)
                         .size(button::Size::Sm)
-                        .on_press(Message::Noop),
+                        .on_press(Message::Noop)),
                     ),
             ),
             example(
@@ -973,10 +1047,10 @@ pub const EMPTY: Page = Page {
                     .icon(lucide::CLOUD)
                     .description("Upload files to your cloud storage to access them anywhere.")
                     .content(
-                        button("Upload Files")
+                        iced::Element::from(button("Upload Files")
                             .variant(button::Variant::Outline)
                             .size(button::Size::Sm)
-                            .on_press(Message::Noop),
+                            .on_press(Message::Noop)),
                     )
                     .bordered(true),
             ),
@@ -986,23 +1060,23 @@ pub const EMPTY: Page = Page {
                     .icon(lucide::BELL)
                     .description("You're all caught up. New notifications will appear here.")
                     .content(
-                        button("Refresh")
+                        iced::Element::from(button("Refresh")
                             .icon(lucide::REFRESH_CCW)
                             .variant(button::Variant::Outline)
-                            .on_press(Message::Noop),
+                            .on_press(Message::Noop)),
                     )
                     .muted(true),
             ),
             example(
                 "Avatar",
                 empty("User Offline")
-                    .media(avatar("LR").diameter(48.0))
+                    .media(iced::Element::from(avatar("LR").diameter(48.0)))
                     .description("This user is currently offline. You can leave a message to notify them or try again later.")
-                    .content(button("Leave Message").size(button::Size::Sm).on_press(Message::Noop)),
+                    .content(iced::Element::from(button("Leave Message").size(button::Size::Sm).on_press(Message::Noop))),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -1021,117 +1095,129 @@ pub const ITEM: Page = Page {
 
         let person = |name: &'static str, email: &'static str| {
             item(name)
-                .media(avatar(&name[..1]))
+                .media(iced::Element::from(avatar(&name[..1])))
                 .description(email)
                 .variant(item::Variant::Outline)
-                .action(
+                .action(iced::Element::from(
                     button::icon_button(lucide::PLUS)
                         .variant(button::Variant::Ghost)
                         .rounded(true)
                         .on_press(Message::Noop),
-                )
+                ))
         };
 
         column![
             example(
                 "Demo",
                 column![
-                    item("Basic Item")
-                        .description("A simple item with title and description.")
-                        .variant(item::Variant::Outline)
-                        .action(
-                            button("Action")
-                                .variant(button::Variant::Outline)
-                                .size(button::Size::Sm)
-                                .on_press(Message::Noop)
-                        ),
-                    item("Your profile has been verified.")
-                        .media(lucide::BADGE_CHECK.sized(20))
-                        .variant(item::Variant::Outline)
-                        .size(item::Size::Sm)
-                        .action(lucide::CHEVRON_RIGHT.sized(16))
-                        .on_press(Message::Noop),
+                    iced::Element::from(
+                        item("Basic Item")
+                            .description("A simple item with title and description.")
+                            .variant(item::Variant::Outline)
+                            .action(iced::Element::from(
+                                button("Action")
+                                    .variant(button::Variant::Outline)
+                                    .size(button::Size::Sm)
+                                    .on_press(Message::Noop)
+                            ))
+                    ),
+                    iced::Element::from(
+                        item("Your profile has been verified.")
+                            .media(lucide::BADGE_CHECK.sized(20))
+                            .variant(item::Variant::Outline)
+                            .size(item::Size::Sm)
+                            .action(lucide::CHEVRON_RIGHT.sized(16))
+                            .on_press(Message::Noop)
+                    ),
                 ]
                 .spacing(24)
-                .max_width(448),
+                .width(iced::Length::Fit.max(448))
+                ._boxed(),
             ),
             example(
                 "Variant",
                 column![
-                    inbox(
+                    iced::Element::from(inbox(
                         "Default Variant",
                         "Transparent background with no border.",
                         item::Variant::Default,
                         item::Size::Default
-                    ),
-                    inbox(
+                    )),
+                    iced::Element::from(inbox(
                         "Outline Variant",
                         "Outlined style with a visible border.",
                         item::Variant::Outline,
                         item::Size::Default
-                    ),
-                    inbox(
+                    )),
+                    iced::Element::from(inbox(
                         "Muted Variant",
                         "Muted background for secondary content.",
                         item::Variant::Muted,
                         item::Size::Default
-                    ),
+                    )),
                 ]
                 .spacing(24)
-                .max_width(448),
+                .width(iced::Length::Fit.max(448))
+                ._boxed(),
             ),
             example(
                 "Size",
                 column![
-                    inbox(
+                    iced::Element::from(inbox(
                         "Default Size",
                         "The standard size for most use cases.",
                         item::Variant::Outline,
                         item::Size::Default
-                    ),
-                    inbox(
+                    )),
+                    iced::Element::from(inbox(
                         "Small Size",
                         "A compact size for dense layouts.",
                         item::Variant::Outline,
                         item::Size::Sm
-                    ),
-                    inbox(
+                    )),
+                    iced::Element::from(inbox(
                         "Extra Small Size",
                         "The most compact size available.",
                         item::Variant::Outline,
                         item::Size::Xs
-                    ),
+                    )),
                 ]
                 .spacing(24)
-                .max_width(448),
+                .width(iced::Length::Fit.max(448))
+                ._boxed(),
             ),
             example(
                 "Avatar",
                 column![
-                    item("Evil Rabbit")
-                        .media(avatar("ER").size(avatar::Size::Lg))
-                        .description("Last seen 5 months ago")
-                        .variant(item::Variant::Outline)
-                        .action(
-                            button::icon_button(lucide::PLUS)
-                                .size(button::Size::IconSm)
-                                .variant(button::Variant::Outline)
-                                .rounded(true)
-                                .on_press(Message::Noop)
-                        ),
-                    item("No Team Members")
-                        .media(avatar_group([avatar("CN"), avatar("LR"), avatar("ER")]))
-                        .description("Invite your team to collaborate on this project.")
-                        .variant(item::Variant::Outline)
-                        .action(
-                            button("Invite")
-                                .size(button::Size::Sm)
-                                .variant(button::Variant::Outline)
-                                .on_press(Message::Noop)
-                        ),
+                    iced::Element::from(
+                        item("Evil Rabbit")
+                            .media(iced::Element::from(avatar("ER").size(avatar::Size::Lg)))
+                            .description("Last seen 5 months ago")
+                            .variant(item::Variant::Outline)
+                            .action(iced::Element::from(
+                                button::icon_button(lucide::PLUS)
+                                    .size(button::Size::IconSm)
+                                    .variant(button::Variant::Outline)
+                                    .rounded(true)
+                                    .on_press(Message::Noop)
+                            ))
+                    ),
+                    iced::Element::from(
+                        item("No Team Members")
+                            .media(avatar_group([avatar("CN"), avatar("LR"), avatar("ER")]))
+                            .description("Invite your team to collaborate on this project.")
+                            .variant(item::Variant::Outline)
+                            .action(iced::Element::from(
+                                button("Invite")
+                                    .size(button::Size::Sm)
+                                    .variant(button::Variant::Outline)
+                                    .on_press(Message::Noop)
+                            ))
+                    ),
                 ]
                 .spacing(24)
-                .max_width(512),
+                .width(iced::Length::Fit.max(512))
+                ._boxed(),
             ),
             example(
                 "Group",
@@ -1140,11 +1226,12 @@ pub const ITEM: Page = Page {
                     person("maxleiter", "maxleiter@vercel.com"),
                     person("evilrabbit", "evilrabbit@vercel.com"),
                 ]))
-                .max_width(384),
+                .width(iced::Length::Fit.max(384))
+                ._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -1160,7 +1247,7 @@ fn placeholder<'a>(label: &'a str) -> iced::Element<'a, Message> {
                 ..Default::default()
             }
         })
-        .into()
+        ._boxed()
 }
 
 pub const ASPECT_RATIO: Page = Page {
@@ -1171,15 +1258,22 @@ pub const ASPECT_RATIO: Page = Page {
         column![
             example(
                 "Demo",
-                container(aspect_ratio(16.0 / 9.0, placeholder("16 : 9"))).max_width(384),
+                container(iced::Element::from(aspect_ratio(
+                    16.0 / 9.0,
+                    placeholder("16 : 9")
+                )))
+                .width(iced::Length::Fit.max(384))
+                ._boxed(),
             ),
             example(
                 "Square",
-                container(aspect_ratio(1.0, placeholder("1 : 1"))).max_width(192),
+                container(iced::Element::from(aspect_ratio(1.0, placeholder("1 : 1"))))
+                    .width(iced::Length::Fit.max(192))
+                    ._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -1200,7 +1294,7 @@ pub const SCROLL_AREA: Page = Page {
         let tags = column((1..=50).rev().map(|i| {
             column![sm(format!("v1.2.0-beta.{i}")), separator()]
                 .spacing(8)
-                .into()
+                ._boxed()
         }))
         .spacing(8);
 
@@ -1215,7 +1309,7 @@ pub const SCROLL_AREA: Page = Page {
                     .spacing(4),
                 ]
                 .spacing(8)
-                .into()
+                ._boxed()
             }),
         )
         .spacing(16)
@@ -1224,7 +1318,7 @@ pub const SCROLL_AREA: Page = Page {
         column![
             example(
                 "Demo",
-                container(
+                container(iced::Element::from(
                     scroll_area(
                         column![
                             text("Tags")
@@ -1237,21 +1331,25 @@ pub const SCROLL_AREA: Page = Page {
                         .padding(16),
                     )
                     .height(288),
-                )
+                ))
                 .width(192)
                 .padding(1)
-                .style(frame),
+                .style(frame)
+                ._boxed(),
             ),
             example(
                 "Horizontal",
-                container(shadcn_iced::scroll_area::horizontal_scroll_area(works))
-                    .width(384)
-                    .padding(1)
-                    .style(frame),
+                container(iced::Element::from(
+                    shadcn_iced::scroll_area::horizontal_scroll_area(works),
+                ))
+                .width(384)
+                .padding(1)
+                .style(frame)
+                ._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };
 
@@ -1264,24 +1362,30 @@ pub const LABEL: Page = Page {
             example(
                 "Demo",
                 row![
-                    checkbox(gallery.demo.terms).on_toggle(|v| demo(DemoMessage::Terms(v))),
+                    iced::Element::from(
+                        checkbox(gallery.demo.terms).on_toggle(|v| demo(DemoMessage::Terms(v)))
+                    ),
                     label("Accept terms and conditions"),
                 ]
                 .spacing(8)
-                .align_y(Center),
+                .align_y(Center)
+                ._boxed(),
             ),
             example(
                 "With input",
                 column![
                     label("Email"),
-                    input("m@example.com", &gallery.demo.email)
-                        .on_input(|v| demo(DemoMessage::Email(v)))
+                    iced::Element::from(
+                        input("m@example.com", &gallery.demo.email)
+                            .on_input(|v| demo(DemoMessage::Email(v)))
+                    )
                 ]
                 .spacing(8)
-                .width(280),
+                .width(280)
+                ._boxed(),
             ),
         ]
         .spacing(24)
-        .into()
+        ._boxed()
     },
 };

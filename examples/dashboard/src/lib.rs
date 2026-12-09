@@ -20,6 +20,7 @@ use shadcn_iced::sidebar::{self, group, item, unlabeled_group};
 use shadcn_iced::table::Cell;
 use shadcn_iced::{badge, font, style, toggle, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{column, container, row, space, text};
 use iced::{Center, Color, Element, Fill, Length, Theme};
 
@@ -342,7 +343,7 @@ impl Dashboard {
         let main = column![
             self.site_header(),
             separator(),
-            scroll_area(content).height(Fill),
+            iced::Element::from(scroll_area(content).height(Fill)),
         ];
 
         let layout = sidebar::layout(self.sidebar(), main);
@@ -354,14 +355,18 @@ impl Dashboard {
         sheet(layout, true)
             .title(form.header.clone())
             .description("Showing total visitors for the last 6 months")
-            .content(scroll_area(edit_form(form)).height(Fill))
+            .content(iced::Element::from(
+                scroll_area(edit_form(form)).height(Fill),
+            ))
             .footer(
                 column![
-                    button("Submit").width(Fill).on_press(Message::Submit),
-                    button("Done")
-                        .variant(Variant::Outline)
-                        .width(Fill)
-                        .on_press(Message::CloseSheet),
+                    iced::Element::from(button("Submit").width(Fill).on_press(Message::Submit)),
+                    iced::Element::from(
+                        button("Done")
+                            .variant(Variant::Outline)
+                            .width(Fill)
+                            .on_press(Message::CloseSheet)
+                    ),
                 ]
                 .spacing(8),
             )
@@ -454,7 +459,7 @@ impl Dashboard {
                 .group(secondary)
                 .footer_item(
                     item("shadcn")
-                        .icon_element(avatar("CN"))
+                        .icon_element(iced::Element::from(avatar("CN")))
                         .on_press(Message::Noop),
                 );
         }
@@ -467,19 +472,24 @@ impl Dashboard {
                     .font(font::semibold()),
             ]
             .spacing(8)
-            .align_y(Center),
+            .align_y(Center)
+            ._boxed(),
             Message::Nav("Dashboard"),
         );
 
         let quick_create = row![
-            button("Quick Create")
-                .icon(lucide::CIRCLE_PLUS)
-                .width(Fill)
-                .on_press(Message::AddSection),
-            icon_button(lucide::MAIL)
-                .variant(Variant::Outline)
-                .size(button::Size::Icon)
-                .on_press(Message::Noop),
+            iced::Element::from(
+                button("Quick Create")
+                    .icon(lucide::CIRCLE_PLUS)
+                    .width(Fill)
+                    .on_press(Message::AddSection),
+            ),
+            iced::Element::from(
+                icon_button(lucide::MAIL)
+                    .variant(Variant::Outline)
+                    .size(button::Size::Icon)
+                    .on_press(Message::Noop),
+            ),
         ]
         .spacing(8)
         .align_y(Center);
@@ -492,7 +502,8 @@ impl Dashboard {
                     links.push(sidebar_button(
                         row![icon.sized(16), text(label).size(style::text::SM)]
                             .spacing(8)
-                            .align_y(Center),
+                            .align_y(Center)
+                            ._boxed(),
                         Message::Nav(label),
                     ))
                 });
@@ -500,7 +511,7 @@ impl Dashboard {
         let user = dropdown_menu(
             sidebar_button(
                 row![
-                    avatar("CN"),
+                    iced::Element::from(avatar("CN")),
                     column![
                         text("shadcn").size(style::text::SM).font(font::medium()),
                         text("m@example.com").size(style::text::XS).style(muted),
@@ -557,16 +568,18 @@ impl Dashboard {
                 .size(style::text::BASE)
                 .font(font::medium()),
             space::horizontal(),
-            button("GitHub")
-                .variant(Variant::Ghost)
-                .size(button::Size::Sm)
-                .on_press(Message::Noop),
+            iced::Element::from(
+                button("GitHub")
+                    .variant(Variant::Ghost)
+                    .size(button::Size::Sm)
+                    .on_press(Message::Noop),
+            ),
         ]
         .spacing(4)
         .align_y(Center)
         .height(48)
         .padding([0, 20])
-        .into()
+        ._boxed()
     }
 
     fn section_cards(&self) -> Element<'_, Message> {
@@ -605,7 +618,7 @@ impl Dashboard {
             ),
         ]
         .spacing(16)
-        .into()
+        ._boxed()
     }
 
     /// The visitors of the selected period, desktop over mobile.
@@ -628,8 +641,8 @@ impl Dashboard {
                 "Total for the {}",
                 self.range.label().to_lowercase()
             ))
-            .action(range)
-            .content(
+            .action(iced::Element::from(range))
+            .content(iced::Element::from(
                 chart::area(days.iter().map(|(day, ..)| *day))
                     .series(Series::new("Mobile", days.iter().map(|(_, _, m)| *m)))
                     .series(Series::new("Desktop", days.iter().map(|(_, d, _)| *d)))
@@ -637,7 +650,7 @@ impl Dashboard {
                     .legend(false)
                     .margin([5, 12])
                     .height(250.0),
-            )
+            ))
             .width(Fill)
             .into()
     }
@@ -654,26 +667,32 @@ impl Dashboard {
         });
 
         let toolbar = row![
-            tabs(self.view, Message::View)
-                .tab(View::Outline, "Outline")
-                .tab(View::PastPerformance, "Past Performance")
-                .tab(View::KeyPersonnel, "Key Personnel")
-                .tab(View::FocusDocuments, "Focus Documents"),
+            iced::Element::from(
+                tabs(self.view, Message::View)
+                    .tab(View::Outline, "Outline")
+                    .tab(View::PastPerformance, "Past Performance")
+                    .tab(View::KeyPersonnel, "Key Personnel")
+                    .tab(View::FocusDocuments, "Focus Documents"),
+            ),
             space::horizontal(),
             dropdown_menu(
-                button("Customize Columns")
-                    .icon(lucide::COLUMNS_3)
-                    .trailing_icon(lucide::CHEVRON_DOWN)
-                    .variant(Variant::Outline)
-                    .size(button::Size::Sm),
+                iced::Element::from(
+                    button("Customize Columns")
+                        .icon(lucide::COLUMNS_3)
+                        .trailing_icon(lucide::CHEVRON_DOWN)
+                        .variant(Variant::Outline)
+                        .size(button::Size::Sm),
+                ),
                 customize.min_width(224.0),
             )
             .align(Align::End),
-            button("Add Section")
-                .icon(lucide::PLUS)
-                .variant(Variant::Outline)
-                .size(button::Size::Sm)
-                .on_press(Message::AddSection),
+            iced::Element::from(
+                button("Add Section")
+                    .icon(lucide::PLUS)
+                    .variant(Variant::Outline)
+                    .size(button::Size::Sm)
+                    .on_press(Message::AddSection),
+            ),
         ]
         .spacing(8)
         .align_y(Center);
@@ -681,7 +700,7 @@ impl Dashboard {
         let content: Element<'_, Message> = if self.view == View::Outline {
             column![self.outline(), self.pagination()]
                 .spacing(16)
-                .into()
+                ._boxed()
         } else {
             // `aspect-video rounded-lg border border-dashed`
             container(space())
@@ -694,10 +713,10 @@ impl Dashboard {
                         ..Default::default()
                     }
                 })
-                .into()
+                ._boxed()
         };
 
-        column![toolbar, content].spacing(24).into()
+        column![toolbar, content].spacing(24)._boxed()
     }
 
     /// The sections of the current page.
@@ -733,7 +752,7 @@ impl Dashboard {
                 Cell::Element(
                     container(lucide::GRIP_VERTICAL.sized(12).style(muted))
                         .center(28)
-                        .into(),
+                        ._boxed(),
                 ),
                 Cell::Element(
                     checkbox(section.selected)
@@ -764,7 +783,7 @@ impl Dashboard {
                         .width(64)
                         .into(),
                     TableColumn::Reviewer => match &section.reviewer {
-                        Some(reviewer) => text(reviewer.clone()).size(style::text::SM).into(),
+                        Some(reviewer) => text(reviewer.clone()).size(style::text::SM)._boxed(),
                         None => select(None, move |reviewer: String| {
                             Message::Reviewer(id, reviewer)
                         })
@@ -779,9 +798,11 @@ impl Dashboard {
 
             cells.push(Cell::Element(
                 dropdown_menu(
-                    icon_button(lucide::ELLIPSIS_VERTICAL)
-                        .variant(Variant::Ghost)
-                        .size(button::Size::IconSm),
+                    iced::Element::from(
+                        icon_button(lucide::ELLIPSIS_VERTICAL)
+                            .variant(Variant::Ghost)
+                            .size(button::Size::IconSm),
+                    ),
                     menu()
                         .item(menu_item("Edit").on_select(Message::Edit(id)))
                         .item(menu_item("Make a copy").on_select(Message::Copy(id)))
@@ -802,7 +823,7 @@ impl Dashboard {
         });
 
         // `overflow-hidden rounded-lg border`
-        container(table)
+        container(iced::Element::from(table))
             .padding([0, 8])
             .clip(true)
             .style(|theme: &Theme| {
@@ -812,7 +833,7 @@ impl Dashboard {
                     ..Default::default()
                 }
             })
-            .into()
+            ._boxed()
     }
 
     fn pagination(&self) -> Element<'_, Message> {
@@ -821,10 +842,12 @@ impl Dashboard {
         let page = self.page;
 
         let nav = |icon, target: usize, enabled: bool| {
-            icon_button(icon)
-                .variant(Variant::Outline)
-                .size(button::Size::IconSm)
-                .on_press_maybe(enabled.then_some(Message::Page(target)))
+            iced::Element::from(
+                icon_button(icon)
+                    .variant(Variant::Outline)
+                    .size(button::Size::IconSm)
+                    .on_press_maybe(enabled.then_some(Message::Page(target))),
+            )
         };
 
         row![
@@ -839,10 +862,12 @@ impl Dashboard {
                 text("Rows per page")
                     .size(style::text::SM)
                     .font(font::medium()),
-                select(Some(self.per_page), Message::PerPage)
-                    .options([10, 20, 30, 40, 50])
-                    .size(shadcn_iced::select::Size::Sm)
-                    .width(80),
+                iced::Element::from(
+                    select(Some(self.per_page), Message::PerPage)
+                        .options([10, 20, 30, 40, 50])
+                        .size(shadcn_iced::select::Size::Sm)
+                        .width(80),
+                ),
             ]
             .spacing(8)
             .align_y(Center),
@@ -860,7 +885,7 @@ impl Dashboard {
         .spacing(32)
         .align_y(Center)
         .padding([0, 16])
-        .into()
+        ._boxed()
     }
 }
 
@@ -887,7 +912,9 @@ fn section_card<'a>(
             ]
             .spacing(6),
         )
-        .action(badge(change).variant(badge::Variant::Outline).icon(icon))
+        .action(iced::Element::from(
+            badge(change).variant(badge::Variant::Outline).icon(icon),
+        ))
         .footer(
             column![
                 row![
@@ -913,6 +940,7 @@ fn status<'a>(status: &str) -> Element<'a, Message> {
             let dark = tokens(theme).palette.background.relative_luminance() < 0.5;
             text::Style {
                 // `fill-green-500 dark:fill-green-400`
+                selection: None,
                 color: Some(if dark {
                     Color::from_rgb8(0x4a, 0xde, 0x80)
                 } else {
@@ -963,17 +991,19 @@ fn edit_form(form: &Form) -> Element<'_, Message> {
                         value: &Option<String>,
                         options: &[&str],
                         on_select: fn(String) -> Message| {
-        field(
+        iced::Element::from(field(
             label,
-            select(value.clone(), on_select)
-                .placeholder(placeholder)
-                .options(options.iter().map(|o| o.to_string()))
-                .width(Fill),
-        )
+            iced::Element::from(
+                select(value.clone(), on_select)
+                    .placeholder(placeholder)
+                    .options(options.iter().map(|o| o.to_string()))
+                    .width(Fill),
+            ),
+        ))
     };
 
     column![
-        chart,
+        iced::Element::from(chart),
         separator(),
         row![
             text("Trending up by 5.2% this month").font(font::medium()),
@@ -988,10 +1018,10 @@ fn edit_form(form: &Form) -> Element<'_, Message> {
         .size(style::text::SM)
         .style(muted),
         separator(),
-        field(
+        iced::Element::from(field(
             "Header",
-            input("", &form.header).on_input(Message::FormHeader)
-        ),
+            iced::Element::from(input("", &form.header).on_input(Message::FormHeader)),
+        )),
         row![
             select_field(
                 "Type",
@@ -1010,11 +1040,14 @@ fn edit_form(form: &Form) -> Element<'_, Message> {
         ]
         .spacing(16),
         row![
-            field(
+            iced::Element::from(field(
                 "Target",
-                input("", &form.target).on_input(Message::FormTarget)
-            ),
-            field("Limit", input("", &form.limit).on_input(Message::FormLimit)),
+                iced::Element::from(input("", &form.target).on_input(Message::FormTarget)),
+            )),
+            iced::Element::from(field(
+                "Limit",
+                iced::Element::from(input("", &form.limit).on_input(Message::FormLimit)),
+            )),
         ]
         .spacing(16),
         select_field(
@@ -1027,12 +1060,12 @@ fn edit_form(form: &Form) -> Element<'_, Message> {
     ]
     .spacing(16)
     .width(Length::Fill)
-    .into()
+    ._boxed()
 }
 
 /// A full-width button of the sidebar (`SidebarMenuButton`).
 fn sidebar_button<'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, iced::Theme, iced::Renderer> + 'a,
     on_press: Message,
 ) -> Element<'a, Message> {
     iced::widget::button(content)
@@ -1040,11 +1073,12 @@ fn sidebar_button<'a>(
         .width(Fill)
         .on_press(on_press)
         .style(|theme, status| sidebar::button_style(theme, status, false))
-        .into()
+        ._boxed()
 }
 
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+        selection: None,
     }
 }

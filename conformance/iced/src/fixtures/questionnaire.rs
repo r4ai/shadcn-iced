@@ -4,6 +4,7 @@
 //! on every view.
 use super::Fixture;
 use crate::store::{Msg, Store, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::questionnaire::{Choice, Event, Question, State, questionnaire};
 
@@ -15,7 +16,10 @@ use std::sync::OnceLock;
 
 /// `w-full max-w-md`
 fn md(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    container(content).width(Fill).max_width(448).into()
+    container(content)
+        .width(Fill)
+        .width(iced::Length::Fit.max(448))
+        ._boxed()
 }
 
 fn questions() -> &'static [Question] {

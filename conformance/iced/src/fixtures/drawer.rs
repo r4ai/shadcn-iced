@@ -4,6 +4,7 @@ use crate::store::{Msg, Store, Value};
 use shadcn_iced::button::{Variant, button};
 use shadcn_iced::drawer::{self, drawer};
 
+use iced::advanced::Widget as _;
 use iced::widget::{column, row};
 use iced::{Element, Fill};
 
@@ -29,18 +30,20 @@ fn confirm<'a>(
     swipe_handle: bool,
     close: Msg,
 ) -> Element<'a, Msg> {
-    drawer(trigger, is_open)
+    drawer(trigger.into(), is_open)
         .direction(direction)
         .swipe_handle(swipe_handle)
         .title("Are you absolutely sure?")
         .description("This action cannot be undone.")
         .footer(
             column![
-                button("Submit").width(Fill).on_press(Msg::Noop),
-                button("Cancel")
-                    .variant(Variant::Outline)
-                    .width(Fill)
-                    .on_press(close.clone()),
+                iced::Element::from(button("Submit").width(Fill).on_press(Msg::Noop)),
+                iced::Element::from(
+                    button("Cancel")
+                        .variant(Variant::Outline)
+                        .width(Fill)
+                        .on_press(close.clone())
+                ),
             ]
             .spacing(8),
         )
@@ -77,12 +80,13 @@ fn directions(store: &Store) -> Element<'_, Msg> {
 
     confirm(
         row![
-            trigger("up"),
-            trigger("right"),
-            trigger("down"),
-            trigger("left")
+            iced::Element::from(trigger("up")),
+            iced::Element::from(trigger("right")),
+            iced::Element::from(trigger("down")),
+            iced::Element::from(trigger("left"))
         ]
-        .spacing(8),
+        .spacing(8)
+        ._boxed(),
         current.is_some(),
         direction,
         false,

@@ -7,7 +7,6 @@ use crate::store::{Msg, Store};
 
 use iced::keyboard::{self, Key, Modifiers, key::Named};
 use iced::{Event, Point, Rectangle, Size, Theme, Vector, mouse, window};
-use iced_test::core::clipboard;
 use iced_test::core::renderer::{Headless, Style};
 use iced_test::core::widget::operation::{self, Operation, Outcome};
 use iced_test::renderer::Renderer;
@@ -29,17 +28,15 @@ pub struct Harness {
     cache: Option<user_interface::Cache>,
     cursor: mouse::Cursor,
     modifiers: Modifiers,
-    clipboard: Clipboard,
 }
 
 impl Harness {
     pub fn new(fixture: Fixture, theme: Theme, size: Size) -> Self {
-        let renderer = iced::futures::executor::block_on(Renderer::new(
-            shadcn_iced::font::sans(),
-            iced::Pixels(16.0),
-            Some("tiny-skia"),
-        ))
-        .expect("create a headless renderer");
+        let renderer = Renderer::new(iced::advanced::renderer::Settings {
+            font: shadcn_iced::font::sans(),
+            text_size: iced::Pixels(16.0),
+            ..Default::default()
+        });
 
         let mut store = Store::default();
         (fixture.init)(&mut store);
@@ -53,7 +50,6 @@ impl Harness {
             cache: Some(user_interface::Cache::default()),
             cursor: mouse::Cursor::Unavailable,
             modifiers: Modifiers::default(),
-            clipboard: Clipboard(None),
         };
 
         // Like the iced runtime, tell the widgets about the window (e.g. for
@@ -61,6 +57,7 @@ impl Harness {
         harness.dispatch(Event::Window(window::Event::Opened {
             position: None,
             size,
+            scale_factor: 1.0,
         }));
         harness
     }
@@ -85,7 +82,6 @@ impl Harness {
                 &mut Context {
                     renderer: &mut self.renderer,
                     cursor: self.cursor,
-                    clipboard: &mut self.clipboard,
                     messages: &mut messages,
                     theme: &self.theme,
                 },
@@ -106,13 +102,18 @@ impl Harness {
     /// a widget captured it.
     pub fn dispatch(&mut self, event: Event) -> bool {
         let captured = self.with_interface(|interface, context| {
+            let mut bus = iced::advanced::shell::Bus::new();
             let (_state, statuses) = interface.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &[event],
                 context.cursor,
                 context.renderer,
-                context.clipboard,
-                context.messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                context.messages.push(message);
+            }
 
             statuses.contains(&iced::event::Status::Captured)
         });
@@ -123,15 +124,20 @@ impl Harness {
 
     fn redraw(&mut self) {
         self.with_interface(|interface, context| {
+            let mut bus = iced::advanced::shell::Bus::new();
             let _ = interface.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &[Event::Window(
                     window::Event::RedrawRequested(Instant::now()),
                 )],
                 context.cursor,
                 context.renderer,
-                context.clipboard,
-                context.messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                context.messages.push(message);
+            }
         });
     }
 
@@ -151,13 +157,13 @@ impl Harness {
         self.with_interface(|interface, context| {
             let mut operation = (move |candidate: Candidate<'_>| {
                 let content = match &candidate {
-                    Candidate::Text { content, .. } => *content,
+                    Candidate::Text { content, .. } => std::borrow::Cow::Borrowed(*content),
                     Candidate::TextInput { state, .. } => state.text(),
                     _ => return None,
                 };
 
                 let matches = if exact {
-                    content == text
+                    &*content == text.as_str()
                 } else {
                     content.contains(text.as_str())
                 };
@@ -412,15 +418,20 @@ impl Harness {
 
             // A freshly built interface only draws its overlays once they
             // have been laid out, by an update.
+            let mut bus = iced::advanced::shell::Bus::new();
             let _ = interface.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &[Event::Window(
                     window::Event::RedrawRequested(Instant::now()),
                 )],
                 context.cursor,
                 context.renderer,
-                context.clipboard,
-                context.messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                context.messages.push(message);
+            }
 
             interface.draw(
                 context.renderer,
@@ -448,21 +459,8 @@ impl Harness {
 struct Context<'a> {
     renderer: &'a mut Renderer,
     cursor: mouse::Cursor,
-    clipboard: &'a mut Clipboard,
     messages: &'a mut Vec<Msg>,
     theme: &'a Theme,
-}
-
-struct Clipboard(Option<String>);
-
-impl clipboard::Clipboard for Clipboard {
-    fn read(&self, _kind: clipboard::Kind) -> Option<String> {
-        self.0.clone()
-    }
-
-    fn write(&mut self, _kind: clipboard::Kind, contents: String) {
-        self.0 = Some(contents);
-    }
 }
 
 fn parse_key(name: &str) -> Result<(Key, Option<String>), String> {
@@ -494,6 +492,8 @@ fn parse_key(name: &str) -> Result<(Key, Option<String>), String> {
 mod tests {
     use super::*;
 
+    use iced::advanced::Widget as _;
+
     use iced::widget::{column, container, scrollable, text};
     use iced::{Element, Pixels};
 
@@ -505,18 +505,18 @@ mod tests {
     }
 
     /// Ten lines of 20px: 200px in all.
-    fn items<'a>() -> iced::widget::Column<'a, Msg> {
+    fn items<'a>() -> iced::widget::Column<iced::Element<'a, Msg>> {
         column((0..10).map(|i| {
             text(format!("Item {i}"))
                 .size(14)
                 .line_height(Pixels(20.0))
-                .into()
+                ._boxed()
         }))
     }
 
     #[test]
     fn content_taller_than_the_viewport_overflows() {
-        let mut harness = harness(|_| items().into(), Size::new(200.0, 100.0));
+        let mut harness = harness(|_| items()._boxed(), Size::new(200.0, 100.0));
 
         // Laid out with its own height, not squeezed into the viewport...
         let item = harness.visible_texts("Item 3", true);
@@ -536,7 +536,7 @@ mod tests {
                 container(text("Bottom"))
                     .height(iced::Fill)
                     .align_bottom(iced::Fill)
-                    .into()
+                    ._boxed()
             },
             Size::new(200.0, 100.0),
         );
@@ -549,7 +549,7 @@ mod tests {
     #[test]
     fn wheel_scrolls_by_pixels() {
         let mut harness = harness(
-            |_| scrollable(items()).height(60).into(),
+            |_| scrollable(items()).height(60)._boxed(),
             Size::new(200.0, 120.0),
         );
 
@@ -572,7 +572,7 @@ mod tests {
                     text("Above").line_height(Pixels(20.0)),
                     container(text("x")).id("close").width(40).height(20)
                 ]
-                .into()
+                ._boxed()
             },
             Size::new(200.0, 100.0),
         );

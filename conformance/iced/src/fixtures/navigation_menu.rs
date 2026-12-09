@@ -5,6 +5,7 @@ use shadcn_iced::navigation_menu::{icon_link, link, navigation_menu};
 use shadcn_iced::prelude::lucide;
 
 use iced::Element;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, column};
 
 const COMPONENTS: [(&str, &str); 6] = [
@@ -40,13 +41,13 @@ pub fn get(id: &str) -> Option<Fixture> {
 
 fn example(_: &Store) -> Element<'_, Msg> {
     // `grid w-[500px] gap-2 md:grid-cols-2`
-    let grid = Column::with_children(COMPONENTS.chunks(2).map(|pair| {
-        Row::with_children(
+    let grid = Column::<Element<'_, Msg>>::with_children(COMPONENTS.chunks(2).map(|pair| {
+        Row::<Element<'_, Msg>>::with_children(
             pair.iter()
                 .map(|(title, description)| link(*title, *description, Msg::Noop)),
         )
         .spacing(8)
-        .into()
+        ._boxed()
     }))
     .spacing(8)
     .width(500);

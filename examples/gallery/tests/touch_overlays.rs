@@ -1,5 +1,6 @@
 //! Floating layers with a finger and with the keyboard: menus, tooltips and
 //! hover cards open with taps, long presses and keys.
+use iced::advanced::Widget as _;
 use iced::keyboard::{Key, key::Named};
 use iced::time::{Duration, Instant};
 use iced::widget::{column, container, scrollable, text};
@@ -21,12 +22,16 @@ fn simulator(view: impl Into<Element<'static, Message>>) -> Simulator<'static, M
     Simulator::with_size(
         iced::Settings::default(),
         (600.0, 500.0),
-        container(tab_order(view)).padding(40),
+        container(tab_order(view.into())).padding(40),
     )
 }
 
 /// The center of the text `label`.
 fn center(ui: &mut Simulator<'_, Message>, label: &'static str) -> Point {
+    // HEAD's simulator only refreshes a scrollable's translation on a
+    // redraw, which `find` does not do: draw first, like a frame would.
+    ui.draw(&Theme::Light);
+
     ui.find(label)
         .unwrap_or_else(|_| panic!("{label} is shown"))
         .visible_bounds()
@@ -92,7 +97,7 @@ fn is_shown(ui: &mut Simulator<'_, Message>, label: &'static str) -> bool {
 
 fn dropdown() -> Element<'static, Message> {
     shadcn_iced::dropdown_menu::dropdown_menu(
-        button("Open").variant(Variant::Outline),
+        iced::Element::from(button("Open").variant(Variant::Outline)),
         menu()
             .item(item("Profile").on_select(Message::Picked("Profile")))
             .item(item("Settings").on_select(Message::Picked("Settings"))),
@@ -180,16 +185,19 @@ fn tab_closes_a_menu() {
 
 #[test]
 fn tab_stays_within_an_open_popover() {
-    let mut ui = simulator(column![
-        shadcn_iced::popover::popover(
-            button("Open").variant(Variant::Outline),
-            column![
-                button("First").on_press(Message::Picked("First")),
-                button("Second").on_press(Message::Picked("Second")),
-            ],
-        ),
-        button("Behind").on_press(Message::Picked("Behind")),
-    ]);
+    let mut ui = simulator(
+        column![
+            iced::Element::from(shadcn_iced::popover::popover(
+                iced::Element::from(button("Open").variant(Variant::Outline)),
+                column![
+                    iced::Element::from(button("First").on_press(Message::Picked("First"))),
+                    iced::Element::from(button("Second").on_press(Message::Picked("Second"))),
+                ],
+            )),
+            iced::Element::from(button("Behind").on_press(Message::Picked("Behind"))),
+        ]
+        ._boxed(),
+    );
 
     key(&mut ui, Named::Tab);
     key(&mut ui, Named::Enter);
@@ -215,7 +223,7 @@ fn tab_stays_within_an_open_popover() {
 
 fn submenu() -> Element<'static, Message> {
     shadcn_iced::dropdown_menu::dropdown_menu(
-        button("Open").variant(Variant::Outline),
+        iced::Element::from(button("Open").variant(Variant::Outline)),
         menu()
             .sub(
                 "More",
@@ -286,11 +294,14 @@ fn a_tap_toggles_a_submenu() {
 
 fn tooltip() -> Element<'static, Message> {
     column![
-        shadcn_iced::tooltip::tooltip(button("Save").on_press(Message::Pressed), "Saves the file"),
-        button("Next"),
+        iced::Element::from(shadcn_iced::tooltip::tooltip(
+            iced::Element::from(button("Save").on_press(Message::Pressed)),
+            "Saves the file",
+        )),
+        iced::Element::from(button("Next")),
     ]
     .spacing(20)
-    .into()
+    ._boxed()
 }
 
 #[test]
@@ -342,14 +353,15 @@ fn a_tooltip_opens_on_keyboard_focus() {
 fn a_hover_card_opens_on_a_long_press_until_a_tap_outside() {
     let mut ui = simulator(
         column![
-            shadcn_iced::hover_card::hover_card(
-                button("@nextjs").variant(Variant::Link),
+            iced::Element::from(shadcn_iced::hover_card::hover_card(
+                iced::Element::from(button("@nextjs").variant(Variant::Link)),
                 text("The React Framework"),
-            ),
+            )),
             text("Elsewhere"),
         ]
         // Below the card.
-        .spacing(200),
+        .spacing(200)
+        ._boxed(),
     );
 
     tap(&mut ui, "@nextjs");
@@ -368,7 +380,9 @@ fn a_hover_card_opens_on_a_long_press_until_a_tap_outside() {
 
 fn context_menu() -> Element<'static, Message> {
     shadcn_iced::context_menu::context_menu(
-        container(button("Area")).padding(40),
+        container(iced::Element::from(button("Area")))
+            .padding(40)
+            ._boxed(),
         menu()
             .item(item("Back").on_select(Message::Picked("Back")))
             .item(item("Forward").on_select(Message::Picked("Forward"))),
@@ -562,13 +576,18 @@ fn label(prefix: &str, i: usize) -> &'static str {
 fn a_tap_in_a_scrolled_list_opens_the_menu_of_the_row_tapped() {
     let rows = (0..20).map(|i| {
         shadcn_iced::dropdown_menu::dropdown_menu(
-            button(label("Row", i)).variant(Variant::Outline),
+            iced::Element::from(button(label("Row", i)).variant(Variant::Outline)),
             menu().item(item(label("Edit", i)).on_select(Message::Picked(label("Edit", i)))),
         )
         .into()
     });
-    let mut ui =
-        simulator(scrollable(iced::widget::Column::with_children(rows).spacing(4)).height(300));
+    let mut ui = simulator(
+        scrollable(
+            iced::widget::Column::<iced::Element<'static, Message>>::with_children(rows).spacing(4),
+        )
+        .height(300)
+        ._boxed(),
+    );
 
     // Scrolled by 300px.
     mouse(
@@ -594,7 +613,11 @@ fn a_long_press_in_a_scrolled_list_opens_a_context_menu_at_the_finger() {
         )
         .into()
     });
-    let mut ui = simulator(scrollable(iced::widget::Column::with_children(rows)).height(300));
+    let mut ui = simulator(
+        scrollable(iced::widget::Column::<iced::Element<'static, Message>>::with_children(rows))
+            .height(300)
+            ._boxed(),
+    );
 
     mouse(
         &mut ui,
@@ -716,7 +739,7 @@ fn pressing_a_tooltip_trigger_closes_the_tooltip() {
 #[test]
 fn enter_on_a_trigger_button_that_presses_does_not_open_it() {
     let mut ui = simulator(shadcn_iced::dropdown_menu::dropdown_menu(
-        button("Open").on_press(Message::Pressed),
+        iced::Element::from(button("Open").on_press(Message::Pressed)),
         menu().item(item("Profile").on_select(Message::Picked("Profile"))),
     ));
 
@@ -729,14 +752,14 @@ fn enter_on_a_trigger_button_that_presses_does_not_open_it() {
 
 fn text_popover() -> Element<'static, Message> {
     column![
-        shadcn_iced::popover::popover(
-            button("Open").variant(Variant::Outline),
+        iced::Element::from(shadcn_iced::popover::popover(
+            iced::Element::from(button("Open").variant(Variant::Outline)),
             text("Nothing to focus"),
-        ),
-        button("Behind").on_press(Message::Picked("Behind")),
+        )),
+        iced::Element::from(button("Behind").on_press(Message::Picked("Behind"))),
     ]
     .spacing(200)
-    .into()
+    ._boxed()
 }
 
 #[test]

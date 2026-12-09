@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Button, Variant};
 use shadcn_iced::kbd::{kbd, kbd_group};
@@ -15,14 +16,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                 // The `<span>` inherits the 16px text of the page.
                 kbd_group([
                     kbd("Ctrl"),
-                    text("+").size(16).line_height(Pixels(24.0)).into(),
+                    text("+").size(16).line_height(Pixels(24.0))._boxed(),
                     kbd("B"),
                 ]),
             ]
             .spacing(16)
             .width(Fill)
             .align_x(Center)
-            .into()
+            ._boxed()
         }),
         "group" => Fixture::new(|_| {
             row![
@@ -32,7 +33,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             ]
             .spacing(4)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         // `<Kbd data-icon="inline-end" className="translate-x-0.5">`
         "button" => Fixture::new(|_| {
@@ -63,6 +64,7 @@ fn sm<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
 /// `text-muted-foreground`
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
+        selection: None,
         color: Some(shadcn_iced::tokens(theme).palette.muted_foreground),
     }
 }

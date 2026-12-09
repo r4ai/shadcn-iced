@@ -14,6 +14,7 @@ use shadcn_iced::prelude::*;
 use shadcn_iced::textarea::{Action, Content};
 use shadcn_iced::{Mode, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, column, container, row, space, text};
 use iced::{Center, Element, Fill, Length, Theme};
 
@@ -256,9 +257,11 @@ impl Settings {
         ]
         .spacing(2);
 
-        let nav = Section::ALL
-            .into_iter()
-            .fold(column![].spacing(4).width(200), |nav, section| {
+        let nav = Section::ALL.into_iter().fold(
+            iced::widget::Column::<iced::Element<'_, Message>>::new()
+                .spacing(4)
+                .width(200),
+            |nav, section| {
                 nav.push(
                     // `justify-start`: the label on the left.
                     shadcn_iced::button::Button::new(
@@ -278,9 +281,11 @@ impl Settings {
                         Variant::Ghost
                     })
                     .width(Fill)
-                    .on_press(Message::Section(section)),
+                    .on_press(Message::Section(section))
+                    .into(),
                 )
-            });
+            },
+        );
 
         let form = match self.section {
             Section::Profile => self.profile(),
@@ -290,17 +295,20 @@ impl Settings {
             Section::Display => self.display(),
         };
 
-        let submit = row![button(self.section.submit()).on_press(Message::Save)]
-            .push((self.saved == Some(self.section)).then(|| {
+        let mut submit_children: Vec<iced::Element<'_, Message>> =
+            vec![button(self.section.submit()).on_press(Message::Save).into()];
+        if self.saved == Some(self.section) {
+            submit_children.push(
                 row![
                     lucide::CHECK.sized(16).style(muted),
                     text("Saved.").size(style::text::SM).style(muted),
                 ]
                 .spacing(6)
                 .align_y(Center)
-            }))
-            .spacing(16)
-            .align_y(Center);
+                ._boxed(),
+            );
+        }
+        let submit = row(submit_children).spacing(16).align_y(Center);
 
         let section = column![
             column![
@@ -323,24 +331,27 @@ impl Settings {
         // one page so that both sides of a wide window stay even.
         let page = column![header, separator(), row![nav, section].spacing(48)]
             .spacing(24)
-            .max_width(200.0 + 48.0 + 640.0);
+            .width(Length::Fit.max(200.0 + 48.0 + 640.0));
 
-        container(page).center_x(Fill).padding(40).into()
+        container(page).center_x(Fill).padding(40)._boxed()
     }
 
     fn profile(&self) -> Element<'_, Message> {
-        let urls =
-            self.urls
-                .iter()
-                .enumerate()
-                .fold(Column::new().spacing(8), |urls, (index, url)| {
-                    urls.push(input("https://", url).on_input(move |url| Message::Url(index, url)))
-                });
+        let urls = self.urls.iter().enumerate().fold(
+            Column::<iced::Element<'_, Message>>::new().spacing(8),
+            |urls, (index, url)| {
+                urls.push(
+                    input("https://", url)
+                        .on_input(move |url| Message::Url(index, url))
+                        .into(),
+                )
+            },
+        );
 
         field_group([
             field(
                 "Username",
-                input("shadcn", &self.username).on_input(Message::Username),
+                iced::Element::from(input("shadcn", &self.username).on_input(Message::Username)),
             )
             .description(
                 "This is your public display name. It can be your real name or a pseudonym. \
@@ -350,18 +361,22 @@ impl Settings {
             .into(),
             field(
                 "Email",
-                select(self.email, Message::Email)
-                    .placeholder("Select a verified email to display")
-                    .options(EMAILS)
-                    .width(Fill),
+                iced::Element::from(
+                    select(self.email, Message::Email)
+                        .placeholder("Select a verified email to display")
+                        .options(EMAILS)
+                        .width(Fill),
+                ),
             )
             .description("You can manage verified email addresses in your email settings.")
             .into(),
             field(
                 "Bio",
-                textarea(&self.bio)
-                    .placeholder("Tell us a little bit about yourself")
-                    .on_action(Message::Bio),
+                iced::Element::from(
+                    textarea(&self.bio)
+                        .placeholder("Tell us a little bit about yourself")
+                        .on_action(Message::Bio),
+                ),
             )
             .description("You can @mention other users and organizations to link to them.")
             .into(),
@@ -369,50 +384,56 @@ impl Settings {
                 "URLs",
                 column![
                     urls,
-                    button("Add URL")
-                        .variant(Variant::Outline)
-                        .size(shadcn_iced::button::Size::Sm)
-                        .on_press(Message::AddUrl),
+                    iced::Element::from(
+                        button("Add URL")
+                            .variant(Variant::Outline)
+                            .size(shadcn_iced::button::Size::Sm)
+                            .on_press(Message::AddUrl),
+                    ),
                 ]
                 .spacing(8),
             )
             .description("Add links to your website, blog, or social media profiles.")
             .into(),
         ])
-        .into()
+        ._boxed()
     }
 
     fn account(&self) -> Element<'_, Message> {
         field_group([
             field(
                 "Name",
-                input("Your name", &self.name).on_input(Message::Name),
+                iced::Element::from(input("Your name", &self.name).on_input(Message::Name)),
             )
             .description("This is the name that will be displayed on your profile and in emails.")
             .into(),
             field(
                 "Date of birth",
-                date_picker(self.dob, Message::Dob, self.dob_month, Message::DobMonth)
-                    .placeholder("Pick a date")
-                    .icon(true)
-                    .dropdowns(1940, 2026)
-                    .open(self.dob_open, Message::DobOpen(false))
-                    .on_open(Message::DobOpen(true))
-                    .width(240),
+                iced::Element::from(
+                    date_picker(self.dob, Message::Dob, self.dob_month, Message::DobMonth)
+                        .placeholder("Pick a date")
+                        .icon(true)
+                        .dropdowns(1940, 2026)
+                        .open(self.dob_open, Message::DobOpen(false))
+                        .on_open(Message::DobOpen(true))
+                        .width(240),
+                ),
             )
             .description("Your date of birth is used to calculate your age.")
             .into(),
             field(
                 "Language",
-                select(self.language, Message::Language)
-                    .placeholder("Select language")
-                    .options(LANGUAGES)
-                    .width(240),
+                iced::Element::from(
+                    select(self.language, Message::Language)
+                        .placeholder("Select language")
+                        .options(LANGUAGES)
+                        .width(240),
+                ),
             )
             .description("This is the language that will be used in the app.")
             .into(),
         ])
-        .into()
+        ._boxed()
     }
 
     fn appearance(&self) -> Element<'_, Message> {
@@ -425,7 +446,7 @@ impl Settings {
         field_group([
             field(
                 "Font",
-                select(self.font, Message::Font).options(FONTS).width(200),
+                iced::Element::from(select(self.font, Message::Font).options(FONTS).width(200)),
             )
             .description("Set the font you want to use in the app.")
             .into(),
@@ -433,7 +454,7 @@ impl Settings {
                 .description("Select the theme for the app.")
                 .into(),
         ])
-        .into()
+        ._boxed()
     }
 
     fn notifications(&self) -> Element<'_, Message> {
@@ -448,9 +469,11 @@ impl Settings {
             };
 
             choice_card(
-                field(label, control)
-                    .description(description)
-                    .orientation(field::Orientation::Responsive),
+                iced::Element::from(
+                    field(label, iced::Element::from(control))
+                        .description(description)
+                        .orientation(field::Orientation::Responsive),
+                ),
                 on,
                 message.map(|message| message(!on)),
             )
@@ -459,10 +482,12 @@ impl Settings {
         field_group([
             field(
                 "Notify me about...",
-                radio_group(Some(self.notify), Message::Notify)
-                    .option(Notify::All, "All new messages")
-                    .option(Notify::Mentions, "Direct messages and mentions")
-                    .option(Notify::Nothing, "Nothing"),
+                iced::Element::from(
+                    radio_group(Some(self.notify), Message::Notify)
+                        .option(Notify::All, "All new messages")
+                        .option(Notify::Mentions, "Direct messages and mentions")
+                        .option(Notify::Nothing, "Nothing"),
+                ),
             )
             .into(),
             column![
@@ -495,7 +520,7 @@ impl Settings {
                 ),
             ]
             .spacing(12)
-            .into(),
+            ._boxed(),
             checkbox(self.mobile)
                 .label("Use different settings for my mobile devices")
                 .description(
@@ -504,19 +529,21 @@ impl Settings {
                 .on_toggle(Message::Mobile)
                 .into(),
         ])
-        .into()
+        ._boxed()
     }
 
     fn display(&self) -> Element<'_, Message> {
-        let items = SIDEBAR
-            .into_iter()
-            .fold(column![].spacing(12), |items, item| {
+        let items = SIDEBAR.into_iter().fold(
+            iced::widget::Column::<iced::Element<'_, Message>>::new().spacing(12),
+            |items, item| {
                 items.push(
                     checkbox(self.sidebar.contains(&item))
                         .label(item)
-                        .on_toggle(move |on| Message::Sidebar(item, on)),
+                        .on_toggle(move |on| Message::Sidebar(item, on))
+                        .into(),
                 )
-            });
+            },
+        );
 
         field_group([column![
             text("Sidebar").size(style::text::BASE).font(font::medium()),
@@ -527,8 +554,8 @@ impl Settings {
             items,
         ]
         .spacing(4)
-        .into()])
-        .into()
+        ._boxed()])
+        ._boxed()
     }
 }
 
@@ -556,27 +583,25 @@ fn theme_card<'a>(mode: Mode, selected: Mode) -> Element<'a, Message> {
     };
 
     let bar = move |dot: bool| {
-        container(
-            row![]
-                .push(dot.then(|| shape(line, Length::Fixed(16.0), 16.0)))
-                .push(shape(
-                    line,
-                    Length::Fixed(if dot { 100.0 } else { 80.0 }),
-                    8.0,
-                ))
-                .push((!dot).then(|| shape(line, Length::Fixed(100.0), 8.0)))
-                .spacing(8)
-                .align_y(Center),
-        )
-        .padding(8)
-        .width(Fill)
-        .style(move |_: &Theme| container::Style {
-            background: Some(
-                iced::Color::from_rgb8((block >> 16) as u8, (block >> 8) as u8, block as u8).into(),
-            ),
-            border: style::rounded(6.0),
-            ..Default::default()
-        })
+        let mut children: Vec<iced::Element<'_, Message>> = Vec::new();
+        if dot {
+            children.push(shape(line, Length::Fixed(16.0), 16.0)._boxed());
+        }
+        children.push(shape(line, Length::Fixed(if dot { 100.0 } else { 80.0 }), 8.0)._boxed());
+        if !dot {
+            children.push(shape(line, Length::Fixed(100.0), 8.0)._boxed());
+        }
+        container(row(children).spacing(8).align_y(Center))
+            .padding(8)
+            .width(Fill)
+            .style(move |_: &Theme| container::Style {
+                background: Some(
+                    iced::Color::from_rgb8((block >> 16) as u8, (block >> 8) as u8, block as u8)
+                        .into(),
+                ),
+                border: style::rounded(6.0),
+                ..Default::default()
+            })
     };
 
     let sketch = container(column![bar(false), bar(true), bar(true)].spacing(8))
@@ -620,11 +645,12 @@ fn theme_card<'a>(mode: Mode, selected: Mode) -> Element<'a, Message> {
     )
     .interaction(iced::mouse::Interaction::Pointer)
     .on_press(Message::Mode(mode))
-    .into()
+    ._boxed()
 }
 
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+        selection: None,
     }
 }

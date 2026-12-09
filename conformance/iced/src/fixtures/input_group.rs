@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, set};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::Variant;
 use shadcn_iced::input::input;
@@ -48,17 +49,21 @@ pub fn get(id: &str) -> Option<Fixture> {
         "states" => Fixture::new(|store| {
             narrow({
                 column![
-                    input_group(input("Search...", store.str("query")).on_input(set("query")))
-                        .invalid(true)
-                        .leading_icon(lucide::SEARCH)
-                        .trailing_text("12 results"),
-                    input_group(input::<Msg>("Search...", ""))
-                        .disabled(true)
-                        .leading_icon(lucide::SEARCH)
-                        .trailing_text("12 results"),
+                    iced::Element::from(
+                        input_group(input("Search...", store.str("query")).on_input(set("query")))
+                            .invalid(true)
+                            .leading_icon(lucide::SEARCH)
+                            .trailing_text("12 results")
+                    ),
+                    iced::Element::from(
+                        input_group(input::<Msg>("Search...", ""))
+                            .disabled(true)
+                            .leading_icon(lucide::SEARCH)
+                            .trailing_text("12 results")
+                    ),
                 ]
                 .spacing(12)
-                .into()
+                ._boxed()
             })
         }),
         _ => return None,
@@ -67,5 +72,5 @@ pub fn get(id: &str) -> Option<Fixture> {
 
 /// The page of the fixture is 768px wide (the `md` breakpoint), in a `w-80`.
 fn narrow(content: iced::Element<'_, Msg>) -> iced::Element<'_, Msg> {
-    iced::widget::container(content).width(320).into()
+    iced::widget::container(content).width(320)._boxed()
 }

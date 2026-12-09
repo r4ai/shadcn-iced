@@ -450,7 +450,7 @@ impl Demo {
             DemoMessage::DobOpen(open) => self.dob_open = open,
             DemoMessage::CopyCode(code) => {
                 self.copied = Some(code.clone());
-                return iced::clipboard::write(code);
+                return iced::clipboard::write(code).map(|_| Message::Noop);
             }
             DemoMessage::CodeWrap(wrap) => self.code_wrap = wrap,
             DemoMessage::CodeExpanded(expanded) => self.code_expanded = expanded,
