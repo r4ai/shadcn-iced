@@ -6,6 +6,7 @@
 //! clicked first. Wrap the root of the view with [`tab_order`]:
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::tab_order;
 //! # fn view<'a, Message: 'a>(content: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
 //! tab_order(content)._boxed()

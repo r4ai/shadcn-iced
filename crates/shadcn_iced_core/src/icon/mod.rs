@@ -1,9 +1,10 @@
 //! [Lucide](https://lucide.dev) icons, rendered with the bundled icon font.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! use shadcn_iced_core::icon::{self, lucide};
 //!
-//! let element: iced::Element<'_, ()> = icon::icon(lucide::CHEVRON_DOWN).size(16).into();
+//! let element: iced::Element<'_, ()> = icon::icon(lucide::CHEVRON_DOWN).size(16)._boxed();
 //! ```
 pub mod lucide;
 

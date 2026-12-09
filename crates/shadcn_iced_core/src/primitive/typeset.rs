@@ -14,6 +14,7 @@
 //!   slanted like browsers synthesize one (`font-synthesis-style`).
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::typeset::{self, typeset};
 //! # fn view<'a>() -> iced::Element<'a, ()> {
 //! typeset("Question 1 of 3")

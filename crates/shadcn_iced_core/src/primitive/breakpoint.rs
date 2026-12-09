@@ -8,6 +8,7 @@
 //! in it then show their wide or their narrow variant.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::Breakpoint;
 //! # use iced::widget::{column, row, text};
 //! # fn view<'a>() -> iced::Element<'a, ()> {
@@ -469,6 +470,7 @@ pub struct Adaptive<W> {
 /// the breakpoint.
 ///
 /// ```no_run
+/// # use iced::advanced::Widget as _;
 /// # use shadcn_iced_core::primitive::breakpoint::{self, adaptive};
 /// # use iced::widget::text_input;
 /// # fn view<'a>() -> iced::Element<'a, String> {

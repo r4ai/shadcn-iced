@@ -11,6 +11,7 @@
 //! it like a click does.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::scroll_keys;
 //! # use iced::widget::{scrollable, text};
 //! # fn view<'a, Message: 'a>() -> iced::Element<'a, Message> {

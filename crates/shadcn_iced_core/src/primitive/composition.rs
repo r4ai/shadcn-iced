@@ -14,6 +14,7 @@
 //! <kbd>Tab</kbd>...) ignore them while [`is_composing`].
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::composition::composition;
 //! # #[derive(Clone)] enum Message { Name(String) }
 //! # fn view(name: &str) -> iced::Element<'_, Message> {

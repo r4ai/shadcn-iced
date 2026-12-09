@@ -9,6 +9,7 @@
 //! turns those keys into messages, before the content sees them.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::keys;
 //! # use iced::keyboard::{Key, key::Named};
 //! # #[derive(Clone)] enum Message { Previous, Next }

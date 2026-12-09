@@ -8,7 +8,6 @@ use shadcn_iced_core::primitive::{scroll_keys, scrollbars};
 use shadcn_iced_core::{Element, tokens};
 
 use iced::Renderer;
-use iced::advanced::Widget as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};

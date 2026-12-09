@@ -37,6 +37,7 @@
 //! one).
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # fn view<'a>(content: iced::Element<'a, ()>, list: iced::Element<'a, ()>) -> iced::Element<'a, ()> {
 //! use shadcn_iced_core::primitive::wheel;
 //!

@@ -1,6 +1,7 @@
 //! Dashed borders (`border border-dashed`), which iced quads cannot draw.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! use shadcn_iced_core::primitive::dashed_border;
 //! use shadcn_iced_core::tokens;
 //! # fn view<'a, Message: 'a>(content: iced::Element<'a, Message>) -> iced::Element<'a, Message> {

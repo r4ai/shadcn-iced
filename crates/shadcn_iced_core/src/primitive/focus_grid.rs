@@ -16,6 +16,7 @@
 //! Cells are identified by a key of yours, which survives the views.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::focus::Ring;
 //! # use shadcn_iced_core::primitive::focus_grid::{Cell, Move, focus_grid};
 //! # use iced::Renderer;
@@ -35,7 +36,7 @@
 //!         Move::Right if *day < 6 => Some((day + 1, None)),
 //!         _ => None,
 //!     })
-//!     .ring(|_theme| Ring { color: Color::BLACK, width: 3.0, radius: 6.0._boxed() })
+//!     .ring(|_theme| Ring { color: Color::BLACK, width: 3.0, radius: 6.0.into() })
 //!     ._boxed()
 //! # }
 //! ```

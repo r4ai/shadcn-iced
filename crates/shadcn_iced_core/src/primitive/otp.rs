@@ -14,6 +14,7 @@
 //! (`１２３`) are taken as their ASCII forms (`123`).
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::otp::{Otp, Status};
 //! # use iced::Renderer;
 //! # use iced::{Point, Rectangle, Size};

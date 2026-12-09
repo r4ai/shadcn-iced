@@ -12,10 +12,11 @@
 //! Load them with [`ApplicationExt::shadcn_iced`]:
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! use shadcn_iced_core::ApplicationExt;
 //!
 //! # fn update(_: &mut (), _: ()) {}
-//! # fn view(_: &()) -> iced::Element<'_, ()> { iced::widget::text("").into() }
+//! # fn view(_: &()) -> iced::Element<'_, ()> { iced::widget::text("")._boxed() }
 //! iced::application(|| (), update, view).shadcn_iced().run()
 //! # ;
 //! ```

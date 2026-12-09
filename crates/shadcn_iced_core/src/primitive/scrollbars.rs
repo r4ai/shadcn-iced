@@ -13,6 +13,7 @@
 //! do nothing until it lifts.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::scrollbars;
 //! # use iced::widget::{scrollable, text};
 //! # use iced::widget::scrollable::{Direction, Scrollbar};
@@ -22,7 +23,7 @@
 //!
 //! scrollbars(list)
 //!     .vertical(true)
-//!     .thumb(|_theme| iced::Color::BLACK._boxed())
+//!     .thumb(|_theme| iced::Color::BLACK.into())
 //!     ._boxed()
 //! # }
 //! ```

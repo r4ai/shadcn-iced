@@ -7,6 +7,7 @@
 //! spread.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! use shadcn_iced_core::primitive::box_shadow;
 //! use shadcn_iced_core::{style, tokens};
 //! # fn view<'a, Message: 'a>(panel: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
