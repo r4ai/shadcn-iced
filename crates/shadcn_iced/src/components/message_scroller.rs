@@ -24,6 +24,7 @@
 //! <kbd>PageUp</kbd>, <kbd>PageDown</kbd>, <kbd>Space</kbd>, <kbd>↑</kbd>
 //! and <kbd>↓</kbd>).
 use super::button::{self, icon_button};
+use super::scroll_area::unbounded;
 
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::scroll_keys;
@@ -102,14 +103,16 @@ impl<'a, Message: Clone + 'a> From<MessageScroller<'a, Message>> for Element<'a,
             ..scroller.padding
         };
 
-        let mut scrollable = Scrollable::new(
+        let mut scrollable = Scrollable::new(unbounded(
             container(
                 Column::with_children(scroller.items)
                     .spacing(24)
                     .width(Length::Fill),
             )
             .padding(padding),
-        )
+            true,
+            false,
+        ))
         // The anchor belongs to the scrollbar: set it after the direction.
         .direction(scrollable::Direction::Vertical(
             scrollable::Scrollbar::new()
