@@ -13,7 +13,7 @@ env:
   CARGO_TERM_COLOR: always
   # No debug info: smaller caches and faster builds; panics still say where.
   CARGO_PROFILE_DEV_DEBUG: "0"
-  ICED_TEST_BACKEND: tiny-skia
+  ICED_TEST_BACKEND: vello-cpu
 
 jobs:
   fmt:
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snapshots
-          path: target/snapshots/*-tiny-skia.png
+          path: target/snapshots/*-vello-cpu.png
           retention-days: 14
 
   copy:
