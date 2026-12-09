@@ -20,7 +20,13 @@ shadcn-iced = { path = "../../crates/shadcn_iced" }
 # backend is deliberately not enabled: it gives every canvas its own GL
 # context, and configuring a second preview's surface then fails with
 # "Surface does not support the adapter's queue family".
-iced = { workspace = true, features = ["wgpu"] }
+#
+# `web-colors` keeps the tones right on the canvas: a WebGPU canvas only
+# offers non-sRGB formats, so without it the wgpu backend writes
+# gamma-corrected (linear) values into the surface and every midtone
+# renders too dark. (It is one of iced's default features, which the
+# workspace opts out of.)
+iced = { workspace = true, features = ["wgpu", "web-colors"] }
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["Document", "Window", "console"] }
