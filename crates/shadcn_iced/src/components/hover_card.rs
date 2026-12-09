@@ -6,7 +6,7 @@
 //! # use shadcn_iced::button::{button, Variant};
 //! # use shadcn_iced::hover_card::hover_card;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! hover_card(button("@nextjs").variant(Variant::Link), iced::widget::text("The React Framework"))._boxed()
+//! hover_card(iced::Element::from(button("@nextjs").variant(Variant::Link)), iced::widget::text("The React Framework")).into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::anchored::TouchOpen;

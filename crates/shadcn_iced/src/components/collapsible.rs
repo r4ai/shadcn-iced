@@ -5,7 +5,7 @@
 //! ```no_run
 //! # use shadcn_iced::collapsible::collapsible;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! collapsible("@peduarte starred 3 repositories", iced::widget::text("@radix-ui/primitives"))._boxed()
+//! collapsible("@peduarte starred 3 repositories", iced::widget::text("@radix-ui/primitives")).into()
 //! # }
 //! ```
 use super::button::{self, Variant};

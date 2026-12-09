@@ -17,7 +17,7 @@
 //! navigation_menu()
 //!     .menu("Getting started", link("Introduction", "Re-usable components.", Message::Intro))
 //!     .link("Docs", Message::Docs)
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::{Icon, lucide};

@@ -9,10 +9,11 @@
 //! controls.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced::button::{button, Variant};
 //! # use shadcn_iced::popover::popover;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! popover(button("Open popover").variant(Variant::Outline), iced::widget::text("Content"))._boxed()
+//! popover(iced::Element::from(button("Open popover").variant(Variant::Outline)), iced::widget::text("Content"))._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::{Align, Anchored, Side, box_shadow};

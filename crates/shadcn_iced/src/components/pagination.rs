@@ -6,7 +6,7 @@
 //! # use shadcn_iced::pagination::pagination;
 //! # #[derive(Clone)] enum Message { Page(usize) }
 //! # fn view<'a>(page: usize) -> iced::Element<'a, Message> {
-//! pagination(page, 10, Message::Page)._boxed()
+//! pagination(page, 10, Message::Page).into()
 //! # }
 //! ```
 use super::button::{self, Button, Variant};

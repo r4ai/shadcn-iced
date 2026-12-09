@@ -11,7 +11,7 @@
 //!     .option(0, "Default")
 //!     .option(1, "Comfortable")
 //!     .option(2, "Compact")
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::focus::{self, FocusWithin};

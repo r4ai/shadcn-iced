@@ -5,7 +5,7 @@
 //! ```no_run
 //! # use shadcn_iced::marker::{marker, Variant};
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! marker("Today").variant(Variant::Separator)._boxed()
+//! marker("Today").variant(Variant::Separator).into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;

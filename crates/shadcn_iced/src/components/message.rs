@@ -12,7 +12,7 @@
 //!     .header("shadcn")
 //!     .bubble(bubble("Hello there!").variant(Variant::Muted))
 //!     .footer("Read 2m ago")
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use super::bubble::{Align, Bubble};

@@ -24,7 +24,7 @@
 //! # fn view<'a>(fruit: Option<&'static str>) -> iced::Element<'a, Message> {
 //! native_select(&["Apple", "Banana", "Blueberry"][..], fruit, Message::Fruit)
 //!     .placeholder("Select a fruit")
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::lucide;

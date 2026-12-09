@@ -15,7 +15,7 @@
 //!             .item(item("Inbox").icon(lucide::INBOX).badge("24").on_press(Message::Inbox)),
 //!     );
 //!
-//! shadcn_iced::sidebar::layout(nav, content)._boxed()
+//! shadcn_iced::sidebar::layout(nav, content)
 //! # }
 //! ```
 use shadcn_iced_core::icon::{Icon, lucide};

@@ -7,7 +7,7 @@
 //! # use shadcn_iced_core::icon::lucide;
 //! # #[derive(Clone)] enum Message { Bold(bool) }
 //! # fn view<'a>(bold: bool) -> iced::Element<'a, Message> {
-//! toggle(bold).icon(lucide::BOLD).on_toggle(Message::Bold)._boxed()
+//! toggle(bold).icon(lucide::BOLD).on_toggle(Message::Bold).into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;

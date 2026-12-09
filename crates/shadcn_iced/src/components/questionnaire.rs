@@ -10,7 +10,7 @@
 //! # use shadcn_iced::questionnaire::{questionnaire, Event, Question, State};
 //! # #[derive(Clone)] enum Message { Questionnaire(Event) }
 //! # fn view<'a>(questions: &'a [Question], state: &'a State) -> iced::Element<'a, Message> {
-//! questionnaire(questions, state, Message::Questionnaire)._boxed()
+//! questionnaire(questions, state, Message::Questionnaire).into()
 //! # }
 //! # fn update(questions: &[Question], state: &mut State, event: Event) {
 //! if state.update(questions, event) {

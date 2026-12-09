@@ -13,7 +13,7 @@
 //! # use shadcn_iced::toast::{toaster, Toast};
 //! # #[derive(Clone)] enum Message { Close(u64) }
 //! # fn view<'a>(toasts: &'a [Toast<Message>], content: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
-//! toaster(content, toasts, Message::Close)._boxed()
+//! toaster(content, toasts, Message::Close).into()
 //! # }
 //! ```
 //!

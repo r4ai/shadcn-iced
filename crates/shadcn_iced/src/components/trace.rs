@@ -4,15 +4,16 @@
 //! Port of <https://ui.shadcn.com/docs/components/trace>.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced::trace::{trace, trace_line, Status};
 //! # use shadcn_iced_core::icon::lucide;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
 //! trace([
-//!     trace_line("Ran pnpm install").icon(lucide::CIRCLE_CHECK)._boxed(),
+//!     trace_line("Ran pnpm install").icon(lucide::CIRCLE_CHECK).into(),
 //!     trace_line("Failed to run pnpm lint")
 //!         .icon(lucide::CIRCLE_ALERT)
 //!         .status(Status::Error)
-//!         ._boxed(),
+//!         .into(),
 //! ])
 //! ._boxed()
 //! # }

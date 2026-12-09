@@ -12,7 +12,7 @@
 //!     .tab(Tab::Account, "Account")
 //!     .tab(Tab::Password, "Password")
 //!     .content(iced::widget::text("..."))
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;

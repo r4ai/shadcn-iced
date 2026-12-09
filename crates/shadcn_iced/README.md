@@ -34,6 +34,7 @@ The library is imported as `shadcn_iced`.
 Import the prelude, pick a theme, and call `.shadcn_iced()` on your application to load the bundled fonts and icons:
 
 ```rust,no_run
+# use iced::advanced::Widget as _;
 use shadcn_iced::prelude::*;
 
 #[derive(Debug, Clone)]
@@ -43,13 +44,13 @@ enum Message {
 
 fn view(_state: &()) -> iced::Element<'_, Message> {
     // `tab_order` moves the focus with Tab, like in a browser.
-    tab_order(iced::widget::center(
+    tab_order(iced::widget::center(iced::Element::from(
         card()
             .title("Create project")
             .description("Deploy your new project in one-click.")
-            .footer(button("Deploy").on_press(Message::Save))
+            .footer(iced::Element::from(button("Deploy").on_press(Message::Save)))
             .width(350),
-    ))
+    )))
     ._boxed()
 }
 

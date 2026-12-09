@@ -8,7 +8,7 @@
 //! # use shadcn_iced::textarea::{textarea, Content, Action};
 //! # #[derive(Clone)] enum Message { Edit(Action) }
 //! # fn view(content: &Content) -> iced::Element<'_, Message> {
-//! textarea(content).placeholder("Type your message here.").on_action(Message::Edit)._boxed()
+//! textarea(content).placeholder("Type your message here.").on_action(Message::Edit).into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::breakpoint::{self, adaptive};

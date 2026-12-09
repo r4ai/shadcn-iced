@@ -13,12 +13,12 @@
 //! # fn view<'a>(accepted: bool) -> iced::Element<'a, Message> {
 //! labelled(
 //!     iced::widget::row![
-//!         checkbox(accepted).on_toggle(Message::Terms),
+//!         iced::Element::from(checkbox(accepted).on_toggle(Message::Terms)),
 //!         label("Accept terms and conditions"),
 //!     ]
 //!     .spacing(12),
 //! )
-//! ._boxed()
+//! .into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::Labelled;

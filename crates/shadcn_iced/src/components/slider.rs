@@ -6,7 +6,7 @@
 //! # use shadcn_iced::slider::slider;
 //! # #[derive(Clone)] enum Message { Volume(f32) }
 //! # fn view<'a>(volume: f32) -> iced::Element<'a, Message> {
-//! slider(0.0..=100.0, volume, Message::Volume)._boxed()
+//! slider(0.0..=100.0, volume, Message::Volume).into()
 //! # }
 //! ```
 //!

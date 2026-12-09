@@ -17,7 +17,7 @@
 //! # fn view<'a>() -> iced::Element<'a, Message> {
 //! menubar()
 //!     .menu("File", menu().item(item("New Tab").shortcut("⌘T").on_select(Message::New)))
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use super::menu::{Kind, Menu, menu_tokens};

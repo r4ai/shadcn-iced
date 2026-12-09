@@ -12,7 +12,7 @@
 //!     iced::widget::text("Right click here"),
 //!     menu().item(item("Back").shortcut("⌘[").on_select(Message::Back)),
 //! )
-//! ._boxed()
+//! .into()
 //! # }
 //! ```
 use super::menu::{Kind, Menu};

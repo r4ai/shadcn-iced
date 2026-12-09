@@ -9,7 +9,7 @@
 //!     .row(["INV001", "Paid", "$250.00"])
 //!     .row(["INV002", "Pending", "$150.00"])
 //!     .caption("A list of your recent invoices.")
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::pointer;

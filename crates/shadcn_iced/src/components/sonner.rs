@@ -13,7 +13,7 @@
 //! # use shadcn_iced::sonner::{toaster, Toast};
 //! # #[derive(Clone)] enum Message { Dismiss(u64) }
 //! # fn view<'a>(toasts: &'a [Toast<Message>], content: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
-//! toaster(content, toasts, Message::Dismiss)._boxed()
+//! toaster(content, toasts, Message::Dismiss).into()
 //! # }
 //! ```
 use super::button::{Size, Variant, button};

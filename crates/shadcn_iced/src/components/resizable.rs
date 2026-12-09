@@ -6,6 +6,7 @@
 //! <kbd>End</kbd>.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced::resizable::resizable;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
 //! resizable(iced::widget::text("One"), iced::widget::text("Two")).grip(true)._boxed()

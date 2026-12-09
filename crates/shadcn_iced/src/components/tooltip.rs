@@ -12,7 +12,7 @@
 //! # use shadcn_iced::button::{button, Variant};
 //! # use shadcn_iced::tooltip::tooltip;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! tooltip(button("Hover").variant(Variant::Outline), "Add to library")._boxed()
+//! tooltip(iced::Element::from(button("Hover").variant(Variant::Outline)), "Add to library").into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::anchored::AnchorTracker;

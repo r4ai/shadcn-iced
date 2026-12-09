@@ -191,6 +191,7 @@ pub fn list<'a, Message: 'a>(
 /// similar lengths.
 ///
 /// ```no_run
+/// # use iced::advanced::Widget as _;
 /// # use shadcn_iced::typography::balance;
 /// # fn view<'a>() -> iced::Element<'a, ()> {
 /// balance(iced::widget::text("A heading long enough to wrap"))._boxed()

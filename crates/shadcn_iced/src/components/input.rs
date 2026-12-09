@@ -6,7 +6,7 @@
 //! # use shadcn_iced::input::input;
 //! # #[derive(Clone)] enum Message { Email(String) }
 //! # fn view(email: &str) -> iced::Element<'_, Message> {
-//! input("Email", email).on_input(Message::Email)._boxed()
+//! input("Email", email).on_input(Message::Email).into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;

@@ -13,7 +13,7 @@
 //!     .id("chat")
 //!     .on_scroll(|viewport| Message::Scrolled(message_scroller::is_at_end(&viewport)))
 //!     .button((!at_end).then_some(Message::ScrollToEnd))
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 //!

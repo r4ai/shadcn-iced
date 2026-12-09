@@ -8,10 +8,10 @@
 //! # use shadcn_iced::sheet::sheet;
 //! # #[derive(Clone)] enum Message { Open, Close }
 //! # fn view<'a>(open: bool) -> iced::Element<'a, Message> {
-//! sheet(button("Open").variant(Variant::Outline).on_press(Message::Open), open)
+//! sheet(iced::Element::from(button("Open").variant(Variant::Outline).on_press(Message::Open)), open)
 //!     .title("Edit profile")
 //!     .on_close(Message::Close)
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::layer::{Animation, Edge};

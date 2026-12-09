@@ -18,7 +18,7 @@
 //!     .label("Fruits")
 //!     .option("apple", "Apple")
 //!     .option("banana", "Banana")
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use super::menu::{self, menu_tokens};

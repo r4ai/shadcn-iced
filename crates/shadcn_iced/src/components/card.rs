@@ -11,7 +11,7 @@
 //!     .title("Login to your account")
 //!     .description("Enter your email below to login to your account")
 //!     .content(iced::widget::text("..."))
-//!     .footer(button("Login").on_press(Message::Login))
+//!     .footer(iced::Element::from(button("Login").on_press(Message::Login)))
 //!     .width(360)
 //!     .into()
 //! # }

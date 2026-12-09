@@ -6,7 +6,7 @@
 //! # use shadcn_iced::input_otp::input_otp;
 //! # #[derive(Clone)] enum Message { Code(String) }
 //! # fn view(code: &str) -> iced::Element<'_, Message> {
-//! input_otp(6, code, Message::Code).groups(&[3, 3])._boxed()
+//! input_otp(6, code, Message::Code).groups(&[3, 3]).into()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::Otp;

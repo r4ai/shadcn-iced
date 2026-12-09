@@ -6,7 +6,7 @@
 //! # use shadcn_iced::switch::switch;
 //! # #[derive(Clone)] enum Message { Airplane(bool) }
 //! # fn view<'a>(on: bool) -> iced::Element<'a, Message> {
-//! switch(on).label("Airplane Mode").on_toggle(Message::Airplane)._boxed()
+//! switch(on).label("Airplane Mode").on_toggle(Message::Airplane).into()
 //! # }
 //! ```
 use shadcn_iced_core::animation::{self, Transition};

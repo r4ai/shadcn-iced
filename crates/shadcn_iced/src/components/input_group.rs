@@ -11,7 +11,7 @@
 //! input_group(input("Search...", query).on_input(Message::Search))
 //!     .leading_icon(lucide::SEARCH)
 //!     .trailing_text("12 results")
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use super::button::{self as button, Button};

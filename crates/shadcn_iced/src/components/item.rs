@@ -11,7 +11,7 @@
 //!     .icon(lucide::SHIELD_ALERT)
 //!     .description("New login detected from unknown device.")
 //!     .variant(Variant::Outline)
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;

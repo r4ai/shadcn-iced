@@ -14,7 +14,7 @@
 //! toggle_group(formats, Message::Toggle)
 //!     .icon(Format::Bold, lucide::BOLD)
 //!     .icon(Format::Italic, lucide::ITALIC)
-//!     ._boxed()
+//!     .into()
 //! # }
 //! ```
 use super::toggle::{self, Position, Size, Variant};
