@@ -14,6 +14,13 @@ iced.workspace = true
 shadcn-iced = { path = "../../crates/shadcn_iced" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# The browser previews render through winit's canvas surface, which the
+# wgpu backend owns where a WebGPU adapter exists; where there is none,
+# iced falls back to the vello-cpu compositor of the workspace. The WebGL
+# backend is deliberately not enabled: it gives every canvas its own GL
+# context, and configuring a second preview's surface then fails with
+# "Surface does not support the adapter's queue family".
+iced = { workspace = true, features = ["wgpu"] }
 console_error_panic_hook = "0.1"
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["Document", "Window", "console"] }
