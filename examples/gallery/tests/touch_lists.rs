@@ -1,6 +1,7 @@
 //! Touch and keyboard behaviour of the lists: a tap selects an item and a
 //! drag does not, `Space` selects in a select but types in a command, and
 //! typing ahead moves the highlight.
+use iced::advanced::Widget as _;
 use iced::keyboard::{self, Key, Modifiers, key::Named};
 use iced::{Element, Event, Point, touch};
 use iced_test::simulator::Simulator;
@@ -26,16 +27,16 @@ fn command_view() -> Element<'static, Message> {
 }
 
 fn select_view() -> Element<'static, Message> {
-    iced::widget::container(
+    iced::widget::container(iced::Element::from(
         select(None, Message::Picked)
             .placeholder("Pick")
             .option(1, "Apple")
             .option(2, "Banana")
             .option(3, "Blueberry")
             .option(4, "Cherry"),
-    )
+    ))
     .padding(20)
-    .into()
+    ._boxed()
 }
 
 /// The tests run one at a time: the touch state of the pointer is shared,

@@ -22,11 +22,13 @@ use shadcn_iced_core::{Element, font, math, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
 use iced::widget::button::{Status, Style};
 use iced::widget::text::LineHeight;
 use iced::widget::{Column, Row, container, pick_list, stack, text};
-use iced::{Background, Border, Color, Length, Point, Rectangle, Size, Theme, border, mouse};
+use iced::{
+    Background, Border, Color, Length, Point, Rectangle, Size, Theme, Vector, border, mouse,
+};
 
 use std::fmt;
 use std::rc::Rc;
@@ -463,6 +465,7 @@ fn nav_button<'a, Message: Clone + 'a>(
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+        selection: None,
     }
 }
 
@@ -484,26 +487,26 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
         let cell = self.cell;
 
         // `text-[0.8rem] font-normal text-muted-foreground`
-        let weekdays = Row::new()
-            .push(
-                self.week_numbers
-                    .then(|| iced::widget::space().width(cell).height(1)),
+        let mut weekday_children: Vec<Element<'a, Message>> = Vec::new();
+        if self.week_numbers {
+            weekday_children.push(iced::widget::space().width(cell).height(1)._boxed());
+        }
+        weekday_children.extend(WEEKDAYS.iter().map(|day| {
+            container(
+                text(*day)
+                    .size(WEEKDAY_SIZE)
+                    .line_height(LineHeight::Relative(self.leading))
+                    .style(muted),
             )
-            .extend(WEEKDAYS.iter().map(|day| {
-                container(
-                    text(*day)
-                        .size(WEEKDAY_SIZE)
-                        .line_height(LineHeight::Relative(self.leading))
-                        .style(muted),
-                )
-                .center_x(cell)
-                .into()
-            }));
+            .center_x(cell)
+            ._boxed()
+        }));
+        let weekdays = Row::with_children(weekday_children);
 
         let first = month.first();
         let start = first.add_days(-(first.weekday() as i64));
         // `mt-2` on every week
-        let mut weeks = Column::new().push(weekdays).spacing(WEEK_GAP);
+        let mut weeks: Vec<Element<'a, Message>> = vec![weekdays._boxed()];
 
         let (range_start, range_end) = match self.selection {
             Selection::Range(start, end) => (start, end.or(start)),
@@ -511,18 +514,19 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
         };
 
         for week in 0..6 {
-            let mut row = Row::new();
+            let mut row_children: Vec<Element<'a, Message>> = Vec::new();
             let mut any_inside = false;
 
             if self.week_numbers {
-                row = row.push(
+                row_children.push(
                     container(
                         text(week_number(start.add_days(week * 7 + 6)).to_string())
                             .size(WEEKDAY_SIZE)
                             .line_height(LineHeight::Relative(self.leading))
                             .style(muted),
                     )
-                    .center(cell),
+                    .center(cell)
+                    ._boxed(),
                 );
             }
 
@@ -532,7 +536,7 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
                 any_inside |= !outside;
 
                 if outside && !self.outside_days {
-                    row = row.push(iced::widget::space().width(cell).height(cell));
+                    row_children.push(iced::widget::space().width(cell).height(cell)._boxed());
                     continue;
                 }
 
@@ -576,19 +580,20 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
                     .line_height(1.0);
 
                 let label: Element<'a, Message> = if struck {
-                    let span: iced::widget::text::Span<'a, (), iced::Font> =
+                    let span: iced::widget::text::Span<'a, ()> =
                         iced::widget::span(date.day.to_string()).strikethrough(true);
 
                     // Still a text for whoever looks for the day.
-                    Element::new(Labeled {
+                    Labeled {
                         content: iced::widget::rich_text([span])
                             .size(style::text::SM)
                             .line_height(1.0)
-                            .into(),
+                            ._boxed(),
                         label: date.day.to_string(),
-                    })
+                    }
+                    ._boxed()
                 } else {
-                    label.into()
+                    label._boxed()
                 };
 
                 let day = Pressable::new(container(label).center(cell))
@@ -617,20 +622,20 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
                                     ..container::Style::default()
                                 }
                             })
-                            .into()
+                            ._boxed()
                     }
-                    _ => day.into(),
+                    _ => day._boxed(),
                 };
 
-                row = row.push(day);
+                row_children.push(day);
             }
 
             if any_inside || self.fixed_weeks {
-                weeks = weeks.push(row);
+                weeks.push(Row::with_children(row_children)._boxed());
             }
         }
 
-        weeks.into()
+        Column::with_children(weeks).spacing(WEEK_GAP)._boxed()
     }
 
     fn caption(&self, month: Month) -> Element<'a, Message> {
@@ -640,7 +645,7 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
                 .size(style::text::SM)
                 .line_height(style::text::leading(style::text::SM))
                 .font(font::medium())
-                .into();
+                ._boxed();
         };
 
         let year = month.year;
@@ -677,7 +682,7 @@ impl<'a, Message: Clone + 'a> Calendar<'a, Message> {
             }))
             .spacing(6)
             .align_y(iced::Alignment::Center)
-            .into()
+            ._boxed()
     }
 }
 
@@ -724,35 +729,36 @@ fn dropdown<'a, Message: Clone + 'a>(
         .spacing(4)
         .align_y(iced::Alignment::Center);
 
-    let list = pick_list(choices, selected, move |choice: Choice| {
-        on_select(choice.value)
-    })
-    .width(Length::Fill)
-    .padding(0)
-    .text_size(style::text::SM)
-    .text_line_height(style::text::leading(style::text::SM))
-    .style(|_theme, _status| pick_list::Style {
-        text_color: Color::TRANSPARENT,
-        placeholder_color: Color::TRANSPARENT,
-        handle_color: Color::TRANSPARENT,
-        background: Background::Color(Color::TRANSPARENT),
-        border: Border::default(),
-    })
-    .menu_style(|theme: &Theme| {
-        let t = tokens(theme);
-        let p = &t.palette;
+    // TODO(port): HEAD `pick_list(selected, options, to_string)` plus
+    // `.on_select(..)` replaces the old `(options, selected, on_select)`.
+    let list = pick_list(selected, choices, |choice: &Choice| choice.label.clone())
+        .on_select(move |choice: Choice| on_select(choice.value))
+        .width(Length::Fill)
+        .padding(0)
+        .text_size(style::text::SM)
+        .line_height(style::text::leading(style::text::SM))
+        .style(|_theme, _status| pick_list::Style {
+            text_color: Color::TRANSPARENT,
+            placeholder_color: Color::TRANSPARENT,
+            handle_color: Color::TRANSPARENT,
+            background: Background::Color(Color::TRANSPARENT),
+            border: Border::default(),
+        })
+        .menu_style(|theme: &Theme| {
+            let t = tokens(theme);
+            let p = &t.palette;
 
-        iced::overlay::menu::Style {
-            background: Background::Color(p.popover),
-            border: style::ring_border(&t, t.radius_md()),
-            text_color: p.popover_foreground,
-            selected_text_color: p.accent_foreground,
-            selected_background: Background::Color(p.accent),
-            shadow: style::shadow_md(),
-        }
-    });
+            iced::overlay::menu::Style {
+                background: Background::Color(p.popover),
+                border: style::ring_border(&t, t.radius_md()),
+                text_color: p.popover_foreground,
+                selected_text_color: p.accent_foreground,
+                selected_background: Background::Color(p.accent),
+                shadow: style::shadow_md(),
+            }
+        });
 
-    stack![caption, list].into()
+    stack![caption, list]._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Calendar<'a, Message>> for Element<'a, Message> {
@@ -770,7 +776,7 @@ impl<'a, Message: Clone + 'a> From<Calendar<'a, Message>> for Element<'a, Messag
         let cell = calendar.cell;
         let count = calendar.months;
         let grid_width = cell * if calendar.week_numbers { 8.0 } else { 7.0 };
-        let mut months = Row::new().spacing(MONTH_GAP);
+        let mut month_children: Vec<Element<'a, Message>> = Vec::new();
         let mut month = calendar.month;
 
         let (previous, next) = navigation(calendar.month, count, calendar.dropdowns);
@@ -780,35 +786,36 @@ impl<'a, Message: Clone + 'a> From<Calendar<'a, Message>> for Element<'a, Messag
         for index in 0..count {
             // `month_caption: h-(--cell-size) px-(--cell-size)`, with the
             // navigation at both ends of the months (`nav: absolute`).
-            let header = Row::new()
-                .push(if index == 0 {
+            let header = Row::with_children([
+                if index == 0 {
                     nav_button(lucide::CHEVRON_LEFT, previous.clone(), cell)
                 } else {
-                    iced::widget::space().width(cell).into()
-                })
-                .push(
-                    container(calendar.caption(month))
-                        .center_x(Length::Fill)
-                        .center_y(cell),
-                )
-                .push(if index + 1 == count {
+                    iced::widget::space().width(cell)._boxed()
+                },
+                container(calendar.caption(month))
+                    .center_x(Length::Fill)
+                    .center_y(cell)
+                    ._boxed(),
+                if index + 1 == count {
                     nav_button(lucide::CHEVRON_RIGHT, next.clone(), cell)
                 } else {
-                    iced::widget::space().width(cell).into()
-                })
-                .width(grid_width)
-                .height(cell)
-                .align_y(iced::Alignment::Center);
+                    iced::widget::space().width(cell)._boxed()
+                },
+            ])
+            .width(grid_width)
+            .height(cell)
+            .align_y(iced::Alignment::Center);
 
             // `month: gap-4`
-            months = months.push(
-                Column::new()
-                    .push(header)
-                    .push(calendar.month_grid(month))
-                    .spacing(MONTH_GAP),
+            month_children.push(
+                Column::with_children([header._boxed(), calendar.month_grid(month)])
+                    .spacing(MONTH_GAP)
+                    ._boxed(),
             );
             month = month.next();
         }
+
+        let months = Row::with_children(month_children).spacing(MONTH_GAP);
 
         let bordered = calendar.bordered;
         let transparent = calendar.transparent;
@@ -909,7 +916,7 @@ impl<'a, Message: Clone + 'a> From<Calendar<'a, Message>> for Element<'a, Messag
                     radius: t.radius_md().into(),
                 }
             })
-            .into()
+            ._boxed()
     }
 }
 
@@ -1077,41 +1084,33 @@ struct Labeled<'a, Message> {
     label: String,
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for Labeled<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
+impl<Message> Meta for Labeled<'_, Message> {}
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+impl<Message> Widget<Message, Theme, iced::Renderer> for Labeled<'_, Message> {
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let child = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
-        layout::Node::with_children(child.size(), vec![child])
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         _tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        _viewport: &Rectangle,
         _renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.text(None, layout.bounds(), &self.label);
+        operation.text(None, layout.bounds(), &mut self.label);
     }
 
     fn draw(
@@ -1120,19 +1119,14 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Labeled<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
-            renderer,
-            theme,
-            style,
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-        );
+        let (layout, tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 }
 

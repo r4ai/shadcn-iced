@@ -45,10 +45,101 @@ async function hideWebGpuWithoutAdapter() {
   } as typeof getContext;
 }
 
+/** The ResizeObserver winit registered for each canvas it created. */
+const canvasObservers = new Map<HTMLCanvasElement, { observer: ResizeObserver; callback: ResizeObserverCallback }>();
+
+/**
+ * Reports `rect` as the size of `canvas` to winit. winit learns the size
+ * of its canvas from a ResizeObserver, whose first delivery happens after
+ * the task that creates the window, but iced configures the surface of
+ * the window in that same task: with a size of zero, which both wgpu and
+ * vello-cpu reject with a panic. Reporting the size once the canvas is in
+ * the document (winit read it as zero while the canvas floats detached)
+ * gives it a real size before the surface is configured; the observer
+ * then reports the size of the canvas itself as usual.
+ */
+function seedCanvasSize(canvas: HTMLCanvasElement, rect: DOMRect) {
+  const pending = canvasObservers.get(canvas);
+  if (!pending) return;
+  canvasObservers.delete(canvas);
+
+  if (rect.width <= 0 || rect.height <= 0) return;
+
+  const scale = window.devicePixelRatio || 1;
+  const entry = {
+    target: canvas,
+    contentRect: {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      left: rect.left,
+    },
+    contentBoxSize: [{ inlineSize: rect.width, blockSize: rect.height }],
+    borderBoxSize: [{ inlineSize: rect.width, blockSize: rect.height }],
+    devicePixelContentBoxSize: [{ inlineSize: rect.width * scale, blockSize: rect.height * scale }],
+  } as unknown as ResizeObserverEntry;
+
+  pending.callback([entry], pending.observer);
+}
+
+/** The size a canvas takes over from the element it replaces. */
+function takenSize(canvas: HTMLCanvasElement, before: DOMRect): DOMRect {
+  const after = canvas.getBoundingClientRect();
+  return after.width > 0 && after.height > 0 ? after : before;
+}
+
+/** Remembers the callbacks winit registers for its canvases (see above). */
+function rememberCanvasObservers() {
+  const RealResizeObserver = window.ResizeObserver;
+  class CanvasResizeObserver extends RealResizeObserver {
+    readonly callback: ResizeObserverCallback;
+
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      this.callback = callback;
+    }
+
+    observe(target: Element, options?: ResizeObserverOptions) {
+      if (target instanceof HTMLCanvasElement) {
+        canvasObservers.set(target, { observer: this, callback: this.callback });
+      }
+      super.observe(target, options);
+    }
+  }
+  window.ResizeObserver = CanvasResizeObserver as typeof ResizeObserver;
+
+  const replaceWith = Element.prototype.replaceWith;
+  Element.prototype.replaceWith = function (this: Element, ...nodes: (string | Node)[]) {
+    const before = this.getBoundingClientRect();
+    const result = replaceWith.apply(this, nodes);
+    for (const node of nodes) {
+      if (node instanceof HTMLCanvasElement) {
+        seedCanvasSize(node, takenSize(node, before));
+      }
+    }
+    return result;
+  } as typeof Element.prototype.replaceWith;
+
+  const appendChild = Node.prototype.appendChild;
+  Node.prototype.appendChild = function (this: Node, child: Node) {
+    const result = appendChild.call(this, child);
+    if (child instanceof HTMLCanvasElement) {
+      const parent = this instanceof Element ? this.getBoundingClientRect() : child.getBoundingClientRect();
+      seedCanvasSize(child, takenSize(child, parent));
+    }
+    return result;
+  } as typeof Node.prototype.appendChild;
+}
+
 /** Loads the previews (once). */
 export function loadPreviews(): Promise<Previews> {
   loading ??= (async () => {
     await hideWebGpuWithoutAdapter();
+    rememberCanvasObservers();
     window.addEventListener("error", (event) => {
       if (event.error instanceof WebAssembly.RuntimeError) setCrashed(true);
     });

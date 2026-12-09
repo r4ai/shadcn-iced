@@ -20,6 +20,7 @@ use shadcn_iced_core::primitive::{Labelled, Pressable, Roving};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, space, text};
 use iced::{Alignment, Background, Color, Font, Padding, Theme, border};
 
@@ -165,28 +166,30 @@ fn item<'a, Message: Clone + 'a>(
                     if invalid { p.destructive } else { p.foreground },
                     opacity,
                 )),
+                selection: None,
             }
         });
 
     // `FieldContent`: `gap-0.5`
-    let labels = Column::new()
-        .push(label)
-        .push(description.map(|description| {
+    let mut label_children: Vec<Element<'a, Message>> = vec![label._boxed()];
+    if let Some(description) = description {
+        label_children.push(
             text(description)
                 .size(style::text::SM)
                 .line_height(1.5)
                 .style(move |theme: &Theme| text::Style {
                     color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
+                    selection: None,
                 })
-        }))
-        .spacing(2);
+                ._boxed(),
+        );
+    }
+    let labels = Column::with_children(label_children).spacing(2);
 
     // A horizontal `Field` (`gap-2 items-center`, `items-start` with a
     // description), whose label selects the radio (`htmlFor`).
     Labelled::new(
-        Row::new()
-            .push(indicator)
-            .push(labels)
+        Row::with_children(vec![indicator._boxed(), labels._boxed()])
             .spacing(8)
             .align_y(if has_description {
                 Alignment::Start
@@ -194,7 +197,7 @@ fn item<'a, Message: Clone + 'a>(
                 Alignment::Center
             }),
     )
-    .into()
+    ._boxed()
 }
 
 impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<RadioGroup<'a, T, Message>>
@@ -238,15 +241,15 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<RadioGroup<'a, T, M
 
         // `grid gap-2`; the arrow keys move the focus and select.
         let items: Element<'a, Message> = match group.orientation {
-            Orientation::Vertical => Column::with_children(items).spacing(8).into(),
-            Orientation::Horizontal => Row::with_children(items).spacing(16).into(),
+            Orientation::Vertical => Column::with_children(items).spacing(8)._boxed(),
+            Orientation::Horizontal => Row::with_children(items).spacing(16)._boxed(),
         };
 
         Roving::new(items)
             .keys(Keys::Both)
             .home_end(false)
             .activate_on_focus(true)
-            .into()
+            ._boxed()
     }
 }
 
@@ -260,7 +263,7 @@ pub fn indicator<'a, Message: 'a>(
     FocusWithin::new(dot(selected), move |theme, _status| {
         self::style(theme, selected, disabled, invalid)
     })
-    .into()
+    ._boxed()
 }
 
 /// The `size-4` content of the circle: its dot when selected
@@ -275,7 +278,7 @@ fn dot<'a, Message: 'a>(selected: bool) -> Element<'a, Message> {
         })
     });
 
-    container(dot).center(16).into()
+    container(dot).center(16)._boxed()
 }
 
 /// The radio circle as a control: focusable, selected by a click or
@@ -310,7 +313,7 @@ pub fn control<'a, Message: Clone + 'a>(
         .ring(move |theme, _status, focused| {
             focused_style(theme, selected, disabled, invalid, focused).ring
         })
-        .into()
+        ._boxed()
 }
 
 /// The style of the circle of a radio item, when its keyboard focus is

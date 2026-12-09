@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::font;
 use shadcn_iced::radio_group::{RadioGroup, radio_group};
@@ -15,16 +16,17 @@ pub fn get(id: &str) -> Option<Fixture> {
             let value = store.str("value");
 
             column![
-                density(store),
+                iced::Element::from(density(store)),
                 text(format!("Selected: {value}"))
                     .size(14)
                     .line_height(iced::Pixels(20.0))
                     .style(|theme: &Theme| text::Style {
+                        selection: None,
                         color: Some(tokens(theme).palette.muted_foreground),
                     }),
             ]
             .spacing(12)
-            .into()
+            ._boxed()
         })
         .init(init),
         "description" => Fixture::new(|store| {

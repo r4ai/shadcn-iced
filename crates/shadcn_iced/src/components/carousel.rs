@@ -22,6 +22,9 @@ use shadcn_iced_core::Element;
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::{keys, track};
 
+use iced::Renderer;
+use iced::Theme;
+use iced::advanced::Widget as _;
 use iced::keyboard::{self, key};
 use iced::widget::{Column, Row, container};
 use iced::{Alignment, Length};
@@ -67,8 +70,11 @@ pub fn carousel<'a, Message: Clone + 'a>(
 
 impl<'a, Message: Clone + 'a> Carousel<'a, Message> {
     /// Appends an item.
-    pub fn item(mut self, item: impl Into<Element<'a, Message>>) -> Self {
-        self.items.push(item.into());
+    pub fn item(
+        mut self,
+        item: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.items.push(item._boxed());
         self
     }
 
@@ -163,7 +169,7 @@ impl<'a, Message: Clone + 'a> From<Carousel<'a, Message>> for Element<'a, Messag
             carousel
                 .items
                 .into_iter()
-                .map(|item| container(item).width(Length::Fill).into()),
+                .map(|item| container(item).width(Length::Fill)._boxed()),
             index,
         )
         .per_view(carousel.per_view)
@@ -173,24 +179,18 @@ impl<'a, Message: Clone + 'a> From<Carousel<'a, Message>> for Element<'a, Messag
         .on_change(on_change);
 
         let content: Element<'a, Message> = if horizontal {
-            Row::new()
-                .push(before)
-                .push(slides)
-                .push(after)
+            Row::with_children([before, slides._boxed(), after])
                 // `-left-12` / `-right-12`: 48px from the slides, minus
                 // the 28px button.
                 .spacing(20)
                 .align_y(Alignment::Center)
-                .into()
+                ._boxed()
         } else {
-            Column::new()
-                .push(before)
-                .push(slides)
-                .push(after)
+            Column::with_children([before, slides._boxed(), after])
                 // `-top-12` / `-bottom-12`
                 .spacing(20)
                 .align_x(Alignment::Center)
-                .into()
+                ._boxed()
         };
 
         // `onKeyDownCapture` on the carousel region: ArrowLeft and
@@ -203,7 +203,7 @@ impl<'a, Message: Clone + 'a> From<Carousel<'a, Message>> for Element<'a, Messag
             keyboard::Key::Named(key::Named::ArrowDown) if !horizontal => next_message.clone(),
             _ => None,
         })
-        .into()
+        ._boxed()
     }
 }
 

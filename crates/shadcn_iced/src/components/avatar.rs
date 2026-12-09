@@ -17,6 +17,8 @@ use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::primitive::focus::{self, focus_within};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Stack, container, image, space, text};
 use iced::{Background, Color, Length, Padding, Theme, border};
 
@@ -169,7 +171,7 @@ impl<'a, Message: 'a> From<Avatar> for Element<'a, Message> {
                 })
                 .font(font::sans())
                 .wrapping(text::Wrapping::None)
-                .into(),
+                ._boxed(),
             // `[&>svg]:size-4`, `size-5` / `size-3` in large / small groups
             Fallback::Icon(icon) => icon
                 .sized(match size {
@@ -177,30 +179,39 @@ impl<'a, Message: 'a> From<Avatar> for Element<'a, Message> {
                     Size::Default => 16,
                     Size::Lg => 20,
                 })
-                .into(),
+                ._boxed(),
         };
 
-        let mut stack =
-            Stack::new().push(container(fallback).center(diameter).style(fallback_style));
+        let mut stack_children: Vec<Element<'a, Message>> = vec![
+            container(fallback)
+                .center(diameter)
+                .style(fallback_style)
+                ._boxed(),
+        ];
 
         if let Some(handle) = avatar.image {
-            stack = stack.push(
+            stack_children.push(
                 image(handle)
                     .width(diameter)
                     .height(diameter)
                     .content_fit(iced::ContentFit::Cover)
-                    .border_radius(diameter / 2.0),
+                    .border_radius(diameter / 2.0)
+                    ._boxed(),
             );
         }
 
         // `after:border after:border-border after:rounded-full`
         if !avatar.count {
-            stack = stack.push(container(space()).width(diameter).height(diameter).style(
-                |theme: &Theme| container::Style {
-                    border: style::border(tokens(theme).palette.border, f32::MAX),
-                    ..container::Style::default()
-                },
-            ));
+            stack_children.push(
+                container(space())
+                    .width(diameter)
+                    .height(diameter)
+                    .style(|theme: &Theme| container::Style {
+                        border: style::border(tokens(theme).palette.border, f32::MAX),
+                        ..container::Style::default()
+                    })
+                    ._boxed(),
+            );
         }
 
         if let Some(color) = avatar.badge {
@@ -211,7 +222,7 @@ impl<'a, Message: 'a> From<Avatar> for Element<'a, Message> {
                 .map(|icon| icon.sized(8));
 
             // `absolute right-0 bottom-0 rounded-full ring-2 ring-background`
-            stack = stack.push(
+            stack_children.push(
                 container(ring(
                     container(icon).center(badge).style(move |theme: &Theme| {
                         let p = tokens(theme).palette;
@@ -226,18 +237,19 @@ impl<'a, Message: 'a> From<Avatar> for Element<'a, Message> {
                     badge,
                 ))
                 .align_right(diameter)
-                .align_bottom(diameter),
+                .align_bottom(diameter)
+                ._boxed(),
             );
         }
 
-        let stack = stack
+        let stack = Stack::with_children(stack_children)
             .width(Length::Fixed(diameter))
             .height(Length::Fixed(diameter));
 
         if avatar.ring {
             ring(stack, diameter)
         } else {
-            stack.into()
+            stack._boxed()
         }
     }
 }
@@ -245,7 +257,7 @@ impl<'a, Message: 'a> From<Avatar> for Element<'a, Message> {
 /// Draws a `ring-2 ring-background` outside of a circle of the given
 /// diameter.
 fn ring<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     diameter: f32,
 ) -> Element<'a, Message> {
     focus_within(content, move |theme: &Theme, _| focus::Style {
@@ -256,7 +268,7 @@ fn ring<'a, Message: 'a>(
         }),
         ..focus::Style::default()
     })
-    .into()
+    ._boxed()
 }
 
 /// `bg-muted text-muted-foreground rounded-full`
@@ -294,5 +306,5 @@ pub fn avatar_group<'a, Message: 'a>(
         offset += outer - 8.0;
     }
 
-    stack.width(width).height(height).into()
+    stack.width(width).height(height)._boxed()
 }

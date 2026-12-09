@@ -26,6 +26,7 @@ use shadcn_iced_core::primitive::anchored::group;
 use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, roving};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{container, text};
 use iced::{Background, Length, Theme, border};
@@ -105,6 +106,7 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
                 let anchor_width = menu.anchor_min_width();
 
                 // `align="start" alignOffset={-4} sideOffset={8}`
+                let menu: Element<'a, Message> = menu.into();
                 let anchored = Anchored::new(trigger, menu)
                     .side(Side::Bottom)
                     .align(Align::Start)
@@ -146,6 +148,6 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
                     ..container::Style::default()
                 }
             })
-            .into()
+            ._boxed()
     }
 }

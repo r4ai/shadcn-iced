@@ -12,10 +12,11 @@
 //! Load them with [`ApplicationExt::shadcn_iced`]:
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! use shadcn_iced_core::ApplicationExt;
 //!
 //! # fn update(_: &mut (), _: ()) {}
-//! # fn view(_: &()) -> iced::Element<'_, ()> { iced::widget::text("").into() }
+//! # fn view(_: &()) -> iced::Element<'_, ()> { iced::widget::text("")._boxed() }
 //! iced::application(|| (), update, view).shadcn_iced().run()
 //! # ;
 //! ```
@@ -42,12 +43,12 @@ pub const GEIST_MONO: &str = "Geist Mono";
 /// The default sans-serif font (`font-sans`), Geist.
 ///
 /// Components use [`sans`] instead, which honors [`set_sans`].
-pub const SANS: Font = Font::with_name(GEIST);
+pub const SANS: Font = Font::new(GEIST);
 
 /// The default monospace font (`font-mono`), Geist Mono.
 ///
 /// Components use [`mono`] instead, which honors [`set_mono`].
-pub const MONO: Font = Font::with_name(GEIST_MONO);
+pub const MONO: Font = Font::new(GEIST_MONO);
 
 /// The Shadcn Iced Symbols family (bundled with the `symbols` feature): the
 /// Arrows, Miscellaneous Technical, Control Pictures and Supplemental Arrows
@@ -63,7 +64,7 @@ pub const MONO: Font = Font::with_name(GEIST_MONO);
 pub const SYMBOLS: &str = "Shadcn Iced Symbols";
 
 /// The icon font, Lucide.
-pub const ICONS: Font = Font::with_name("lucide");
+pub const ICONS: Font = Font::new("lucide");
 
 /// Returns the given font with a different weight.
 pub const fn weight(font: Font, weight: Weight) -> Font {
@@ -123,7 +124,7 @@ pub fn set_mono(family: &'static str) {
 
 /// The sans-serif font (`font-sans`) with a regular weight.
 pub fn sans() -> Font {
-    Font::with_name(families(|families| families.sans))
+    Font::new(families(|families| families.sans))
 }
 
 /// `font-medium` (500).
@@ -159,7 +160,7 @@ pub fn heading(weight: Weight) -> Font {
 
 /// The monospace font (`font-mono`).
 pub fn mono() -> Font {
-    Font::with_name(families(|families| families.mono))
+    Font::new(families(|families| families.mono))
 }
 
 /// The bytes of every bundled font.
@@ -204,9 +205,9 @@ pub trait ApplicationExt: Sized {
 
 impl<P: iced::Program> ApplicationExt for iced::Application<P> {
     fn shadcn_iced(self) -> Self {
-        let app = all().into_iter().fold(self, |app, font| app.font(font));
+        let app = all().into_iter().fold(self, |app, font| app.fonts([font]));
 
-        app.default_font(sans())
+        app.font(sans())
     }
 }
 
@@ -214,8 +215,8 @@ impl<P: iced::Program> ApplicationExt for iced::Daemon<P> {
     fn shadcn_iced(self) -> Self {
         let daemon = all()
             .into_iter()
-            .fold(self, |daemon, font| daemon.font(font));
+            .fold(self, |daemon, font| daemon.fonts([font]));
 
-        daemon.default_font(sans())
+        daemon.font(sans())
     }
 }

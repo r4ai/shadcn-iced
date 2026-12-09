@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::bubble::{Align, Side, Variant, bubble, bubble_group};
 
@@ -8,29 +9,40 @@ use iced::{Element, Fill};
 
 /// `w-full max-w-sm`
 fn sm(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    container(content).width(Fill).max_width(384).into()
+    container(content)
+        .width(Fill)
+        .width(iced::Length::Fit.max(384))
+        ._boxed()
 }
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "variants" => Fixture::new(|_| {
             sm(column![
-                bubble("This is the default variant."),
-                bubble("This is the secondary variant.")
-                    .variant(Variant::Secondary)
-                    .align(Align::End),
-                bubble("This is the muted variant.").variant(Variant::Muted),
-                bubble("This is the tinted variant.")
-                    .variant(Variant::Tinted)
-                    .align(Align::End),
-                bubble("This is the outline variant.").variant(Variant::Outline),
-                bubble("This is the destructive variant.")
-                    .variant(Variant::Destructive)
-                    .align(Align::End),
-                bubble("This is the ghost variant.").variant(Variant::Ghost),
+                iced::Element::from(bubble("This is the default variant.")),
+                iced::Element::from(
+                    bubble("This is the secondary variant.")
+                        .variant(Variant::Secondary)
+                        .align(Align::End)
+                ),
+                iced::Element::from(bubble("This is the muted variant.").variant(Variant::Muted)),
+                iced::Element::from(
+                    bubble("This is the tinted variant.")
+                        .variant(Variant::Tinted)
+                        .align(Align::End)
+                ),
+                iced::Element::from(
+                    bubble("This is the outline variant.").variant(Variant::Outline)
+                ),
+                iced::Element::from(
+                    bubble("This is the destructive variant.")
+                        .variant(Variant::Destructive)
+                        .align(Align::End)
+                ),
+                iced::Element::from(bubble("This is the ghost variant.").variant(Variant::Ghost)),
             ]
             .spacing(16)
-            .into())
+            ._boxed())
         }),
         "group-and-reactions" => Fixture::new(|_| {
             sm(column![
@@ -43,18 +55,22 @@ pub fn get(id: &str) -> Option<Fixture> {
                         .reactions("👍")
                         .into(),
                 ]),
-                bubble("Tests passed on the first try.")
-                    .align(Align::End)
-                    .reactions("🎉 👏")
-                    .reactions_side(Side::Top)
-                    .reactions_align(Align::Start),
-                bubble("Find the bug and fix it.")
-                    .align(Align::End)
-                    .reactions("👀")
-                    .reactions_align(Align::Start),
+                iced::Element::from(
+                    bubble("Tests passed on the first try.")
+                        .align(Align::End)
+                        .reactions("🎉 👏")
+                        .reactions_side(Side::Top)
+                        .reactions_align(Align::Start)
+                ),
+                iced::Element::from(
+                    bubble("Find the bug and fix it.")
+                        .align(Align::End)
+                        .reactions("👀")
+                        .reactions_align(Align::Start)
+                ),
             ]
             .spacing(32)
-            .into())
+            ._boxed())
         }),
         "button" => Fixture::new(|store| {
             sm(column![
@@ -78,7 +94,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .size(14),
             ]
             .spacing(16)
-            .into())
+            ._boxed())
         }),
         _ => return None,
     })

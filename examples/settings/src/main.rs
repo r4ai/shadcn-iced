@@ -5,7 +5,10 @@ use shadcn_iced::theme::{BaseColor, Config};
 use iced::{Element, Fill, Theme};
 
 fn view(settings: &Settings) -> Element<'_, Message> {
-    tab_order(scroll_area(settings.view()).height(Fill)).into()
+    tab_order(iced::Element::from(
+        scroll_area(settings.view()).height(Fill),
+    ))
+    .into()
 }
 
 /// The theme of the saved appearance.

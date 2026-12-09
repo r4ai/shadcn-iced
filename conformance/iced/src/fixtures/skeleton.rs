@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::skeleton::skeleton;
 
@@ -15,7 +16,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             ]
             .spacing(16)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "lines" => Fixture::new(|_| {
             column![
@@ -26,8 +27,8 @@ pub fn get(id: &str) -> Option<Fixture> {
                 Element::from(skeleton(96, 32)),
             ]
             .spacing(12)
-            .max_width(384)
-            .into()
+            .width(iced::Length::Fit.max(384))
+            ._boxed()
         }),
         _ => return None,
     })
@@ -44,5 +45,5 @@ fn portion<'a>(part: u16, whole: u16, height: u32) -> Element<'a, Msg> {
         skeleton(FillPortion(part), height as f32),
         space().width(FillPortion(whole - part)),
     ]
-    .into()
+    ._boxed()
 }

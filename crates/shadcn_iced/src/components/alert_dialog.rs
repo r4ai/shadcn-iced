@@ -9,7 +9,7 @@
 //! # use shadcn_iced::alert_dialog::alert_dialog;
 //! # #[derive(Clone)] enum Message { Open, Cancel, Delete }
 //! # fn view<'a>(open: bool) -> iced::Element<'a, Message> {
-//! alert_dialog(button("Show Dialog").variant(Variant::Outline).on_press(Message::Open), open)
+//! alert_dialog(iced::Element::from(button("Show Dialog").variant(Variant::Outline).on_press(Message::Open)), open)
 //!     .title("Are you absolutely sure?")
 //!     .description("This action cannot be undone.")
 //!     .cancel("Cancel", Message::Cancel)
@@ -24,6 +24,8 @@ use shadcn_iced_core::primitive::layer::auto_focus;
 use shadcn_iced_core::primitive::{Breakpoint, Layer};
 use shadcn_iced_core::{Element, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, space};
 use iced::{Alignment, Background, Length, Padding, Theme, border};
 
@@ -52,11 +54,11 @@ pub struct AlertDialog<'a, Message> {
 
 /// Creates an [`AlertDialog`] shown over the whole window when `open`.
 pub fn alert_dialog<'a, Message: Clone + 'a>(
-    base: impl Into<Element<'a, Message>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     open: bool,
 ) -> AlertDialog<'a, Message> {
     AlertDialog {
-        base: base.into(),
+        base: base._boxed(),
         open,
         title: None,
         description: None,
@@ -121,33 +123,33 @@ impl<'a, Message: Clone + 'a> From<AlertDialog<'a, Message>> for Element<'a, Mes
         // Below `sm`, the default size looks like the small one, but for its
         // footer.
         let content = |centered: bool, footer: Footer| {
-            Column::new()
-                .push(
-                    container(header(
-                        alert.title.clone(),
-                        alert.description.clone(),
-                        alert.media,
-                        centered,
-                    ))
-                    .padding(16)
-                    .width(Length::Fill),
-                )
-                .push(super::dialog::footer_band(buttons(
+            Column::with_children([
+                container(header(
+                    alert.title.clone(),
+                    alert.description.clone(),
+                    alert.media,
+                    centered,
+                ))
+                .padding(16)
+                .width(Length::Fill)
+                ._boxed(),
+                super::dialog::footer_band(buttons(
                     alert.cancel.clone(),
                     alert.action.clone(),
                     footer,
-                )))
-                .width(Length::Fill)
+                )),
+            ])
+            .width(Length::Fill)
         };
 
         let (content, wide, narrow): (Element<'a, Message>, _, _) = if small {
             // `max-w-xs`
-            (content(true, Footer::Grid).into(), 320.0, 320.0)
+            (content(true, Footer::Grid)._boxed(), 320.0, 320.0)
         } else {
             // `max-w-xs sm:max-w-sm`
             (
                 sm.either(content(false, Footer::Row), content(true, Footer::Stack))
-                    .into(),
+                    ._boxed(),
                 384.0,
                 320.0,
             )
@@ -160,7 +162,7 @@ impl<'a, Message: Clone + 'a> From<AlertDialog<'a, Message>> for Element<'a, Mes
             .backdrop_with(super::dialog::backdrop)
             .on_dismiss_maybe(on_cancel)
             .dismiss_on_backdrop(false)
-            .into()
+            ._boxed()
     }
 }
 
@@ -185,13 +187,15 @@ fn header<'a, Message: 'a>(
         })
     });
 
-    let text = Column::new()
-        .push(title.map(super::dialog::title_text))
-        // `text-balance` (`md:text-pretty` on wide screens)
-        .push(
-            description
-                .map(|description| super::dialog::balanced_description(description, centered)),
-        )
+    let mut text_children: Vec<Element<'a, Message>> = Vec::new();
+    if let Some(title) = title {
+        text_children.push(super::dialog::title_text(title)._boxed());
+    }
+    // `text-balance` (`md:text-pretty` on wide screens)
+    if let Some(description) = description {
+        text_children.push(super::dialog::balanced_description(description, centered));
+    }
+    let text = Column::with_children(text_children)
         .spacing(6)
         .align_x(if centered {
             Alignment::Center
@@ -202,21 +206,22 @@ fn header<'a, Message: 'a>(
 
     match media {
         // `mb-2` under the media, then `gap-1.5`.
-        Some(media) if centered => Column::new()
-            .push(media)
-            .push(text)
-            .spacing(14)
-            .align_x(Alignment::Center)
-            .width(Length::Fill)
-            .into(),
-        // `row-span-2 gap-x-4`
-        Some(media) => Row::new()
-            .push(media)
-            .push(text)
-            .spacing(16)
-            .width(Length::Fill)
-            .into(),
-        None => text.into(),
+        Some(media) => {
+            if centered {
+                Column::with_children([media._boxed(), text._boxed()])
+                    .spacing(14)
+                    .align_x(Alignment::Center)
+                    .width(Length::Fill)
+                    ._boxed()
+            } else {
+                // `row-span-2 gap-x-4`
+                Row::with_children([media._boxed(), text._boxed()])
+                    .spacing(16)
+                    .width(Length::Fill)
+                    ._boxed()
+            }
+        }
+        None => text._boxed(),
     }
 }
 
@@ -244,44 +249,65 @@ fn buttons<'a, Message: Clone + 'a>(
     // so that a key press does not confirm the action by accident.
     let cancel = cancel.map(|(label, message)| -> Element<'a, Message> {
         let button = button(label).variant(Variant::Outline).on_press(message);
-
-        auto_focus(if fill {
+        let button = if fill {
             button.width(Length::Fill)
         } else {
             button
-        })
-        .into()
+        };
+
+        auto_focus(Element::from(button))._boxed()
     });
 
-    let action = action.map(|(label, message, variant)| {
+    let action = action.map(|(label, message, variant)| -> Element<'a, Message> {
         let button = button(label).variant(variant).on_press(message);
-
-        if fill {
+        let button = if fill {
             button.width(Length::Fill)
         } else {
             button
-        }
+        };
+
+        Element::from(button)
     });
 
     match footer {
-        Footer::Row => Row::new()
-            .push(space::horizontal())
-            .push(cancel)
-            .push(action)
-            .spacing(8)
-            .width(Length::Fill)
-            .into(),
-        Footer::Grid => Row::new()
-            .push(cancel)
-            .push(action)
-            .spacing(8)
-            .width(Length::Fill)
-            .into(),
-        Footer::Stack => Column::new()
-            .push(action)
-            .push(cancel)
-            .spacing(8)
-            .width(Length::Fill)
-            .into(),
+        Footer::Row => {
+            let mut children: Vec<Element<'a, Message>> = vec![space::horizontal()._boxed()];
+            if let Some(cancel) = cancel {
+                children.push(cancel);
+            }
+            if let Some(action) = action {
+                children.push(action);
+            }
+            Row::with_children(children)
+                .spacing(8)
+                .width(Length::Fill)
+                ._boxed()
+        }
+        Footer::Grid => {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(cancel) = cancel {
+                children.push(cancel);
+            }
+            if let Some(action) = action {
+                children.push(action);
+            }
+            Row::with_children(children)
+                .spacing(8)
+                .width(Length::Fill)
+                ._boxed()
+        }
+        Footer::Stack => {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(action) = action {
+                children.push(action);
+            }
+            if let Some(cancel) = cancel {
+                children.push(cancel);
+            }
+            Column::with_children(children)
+                .spacing(8)
+                .width(Length::Fill)
+                ._boxed()
+        }
     }
 }

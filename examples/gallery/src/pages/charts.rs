@@ -3,6 +3,7 @@
 //! card with a chart.
 use super::Page;
 use crate::{Message, example};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::chart::{self, Chart, Curve, GridShape, Indicator, Paint, Series};
 use shadcn_iced::prelude::*;
@@ -80,7 +81,7 @@ fn chart_card<'a>(
     card()
         .title(title)
         .description(description)
-        .content(chart)
+        .content(chart.into())
         .footer(footer)
         .width(380)
         .into()
@@ -92,7 +93,10 @@ fn round_card<'a>(title: &'a str, description: &'a str, chart: Chart) -> Element
     chart_card(
         title,
         description,
-        container(chart).width(250).center_x(iced::Fill),
+        container(iced::Element::from(chart))
+            .width(250)
+            .center_x(iced::Fill)
+            ._boxed(),
     )
 }
 
@@ -256,7 +260,7 @@ pub const AREA: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -422,7 +426,7 @@ pub const BAR: Page = Page {
                 )
             }),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -560,7 +564,7 @@ pub const LINE: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -667,7 +671,7 @@ pub const PIE: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -866,7 +870,7 @@ pub const RADAR: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -979,7 +983,7 @@ pub const RADIAL: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -1087,6 +1091,6 @@ pub const TOOLTIP: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };

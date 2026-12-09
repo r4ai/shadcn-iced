@@ -14,18 +14,19 @@
 //! <kbd>Tab</kbd>...) ignore them while [`is_composing`].
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::composition::composition;
 //! # #[derive(Clone)] enum Message { Name(String) }
 //! # fn view(name: &str) -> iced::Element<'_, Message> {
-//! composition(iced::widget::text_input("Name", name).on_input(Message::Name)).into()
+//! composition(iced::widget::text_input("Name", name).on_input(Message::Name))._boxed()
 //! # }
 //! ```
 use super::focus;
 use iced::advanced::input_method;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::{Element, Event, Length, Rectangle, Size, Vector, keyboard, mouse, touch, window};
 
 use std::cell::Cell;
@@ -70,14 +71,29 @@ fn composing_after(event: &Event) -> Option<bool> {
 /// [module documentation](self).
 pub struct Composition<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
+    purpose: input_method::Purpose,
 }
 
 /// Wraps a text input in a [`Composition`].
 pub fn composition<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Composition<'a, Message, Theme, Renderer> {
     Composition {
-        content: content.into(),
+        content: content._boxed(),
+        purpose: input_method::Purpose::Normal,
+    }
+}
+
+impl<'a, Message, Theme, Renderer> Composition<'a, Message, Theme, Renderer> {
+    /// Asks the IME for secure input (e.g. a password), once the wrapped
+    /// input is focused: iced's text input only ever asks for
+    /// [`input_method::Purpose::Normal`], so the composition restores the
+    /// purpose of a secure input after forwarding the update.
+    pub fn secure(mut self, secure: bool) -> Self {
+        if secure {
+            self.purpose = input_method::Purpose::Secure;
+        }
+        self
     }
 }
 
@@ -86,6 +102,8 @@ struct State {
     /// Whether the input is composing.
     composing: bool,
 }
+
+impl<'a, Message, Theme, Renderer> Meta for Composition<'a, Message, Theme, Renderer> {}
 
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Composition<'a, Message, Theme, Renderer>
@@ -100,53 +118,39 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+        tree.size = tree.children[0].size;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -165,16 +169,21 @@ where
             return;
         }
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
+
+        if self.purpose != input_method::Purpose::Normal
+            && let iced::advanced::InputMethod::Enabled { purpose, .. } = shell.input_method_mut()
+        {
+            *purpose = self.purpose;
+        }
 
         let told = composing_after(event);
 
@@ -228,11 +237,11 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -246,34 +255,31 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.content.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -286,7 +292,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(composition: Composition<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(composition)
+        composition._boxed()
     }
 }
 
@@ -324,25 +330,26 @@ mod tests {
     #[cfg(debug_assertions)]
     #[test]
     fn the_end_of_a_composition_is_told_by_any_input() {
-        use iced::advanced::clipboard;
+        use iced::advanced::shell::{Bus, Waker};
         use iced::widget::Space;
 
         // The input that composed is gone: another one is told the end.
         COMPOSING.set(true);
 
         let mut other: Composition<'static, (), iced::Theme, ()> = composition(Space::new());
-        let mut tree = Tree::new(&other as &dyn Widget<(), iced::Theme, ()>);
-        let node = other.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, Size::ZERO));
-        let mut messages = Vec::new();
-        let mut shell = Shell::new(&mut messages);
+        let mut tree = Tree::new(&other);
+        other.diff(&mut tree);
+        other.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, Size::ZERO));
+        let mut bus = Bus::new();
+        let mut shell = Shell::new(&iced::window::Headless, Waker::noop(), &mut bus);
+        let size = tree.size;
 
         other.update(
             &mut tree,
             &Event::InputMethod(input_method::Event::Closed),
-            Layout::new(&node),
+            Layout::new(size),
             mouse::Cursor::Unavailable,
             &(),
-            &mut clipboard::Null,
             &mut shell,
             &Rectangle::default(),
         );

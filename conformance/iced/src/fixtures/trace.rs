@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::prelude::lucide;
 use shadcn_iced::trace::{Status, trace, trace_line};
@@ -9,7 +10,10 @@ use iced::{Element, Fill};
 
 /// `w-full max-w-sm`
 fn sm(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    container(content).width(Fill).max_width(384).into()
+    container(content)
+        .width(Fill)
+        .width(iced::Length::Fit.max(384))
+        ._boxed()
 }
 
 /// The content of a `TraceCollapsibleContent`: `leading-relaxed`, inheriting
@@ -35,7 +39,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .status(Status::Pending)
                     .into(),
             ])
-            .into())
+            ._boxed())
         }),
         "collapsible" => Fixture::new(|store| {
             sm(trace([
@@ -50,7 +54,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .open(store.bool("ran"), crate::store::set("ran"))
                     .into(),
             ])
-            .into())
+            ._boxed())
         }),
         _ => return None,
     })

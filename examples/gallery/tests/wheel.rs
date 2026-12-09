@@ -1,4 +1,5 @@
 //! Browser-like wheel scrolling (`shadcn_iced::primitive::wheel`).
+use iced::advanced::Widget as _;
 use iced::time::{Duration, Instant};
 use iced::widget::{Column, scrollable, text};
 use iced::{Element, Event, mouse, window};
@@ -16,12 +17,12 @@ fn view(horizontal: bool, notify: bool) -> Element<'static, Message> {
 }
 
 fn area(horizontal: bool, notify: bool) -> Element<'static, Message> {
-    let items = (0..60).map(|i| text(format!("Item {i}")).into());
+    let items = (0..60).map(|i| text(format!("Item {i}"))._boxed());
 
     let content: Element<'static, Message> = if horizontal {
-        iced::widget::Row::with_children(items).spacing(40).into()
+        iced::widget::Row::with_children(items).spacing(40)._boxed()
     } else {
-        Column::with_children(items).into()
+        Column::with_children(items)._boxed()
     };
 
     let area = scrollable(content)
@@ -37,14 +38,14 @@ fn area(horizontal: bool, notify: bool) -> Element<'static, Message> {
     // wheel that scrolls nothing is not captured.
     let area = if notify {
         area.on_scroll(|viewport| {
-            let offset = viewport.absolute_offset();
+            let offset = viewport.viewport.absolute_offset();
             Message::Scrolled(offset.x, offset.y)
         })
     } else {
         area
     };
 
-    area.into()
+    area._boxed()
 }
 
 /// Scrolls with `delta` at the center of the area, then lets `frames`

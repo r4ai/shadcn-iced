@@ -4,6 +4,7 @@
 use shadcn_iced_core::primitive::typeset::{TABULAR_NUMS, typeset};
 use shadcn_iced_core::{Element, font, math, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, ProgressBar, Row, progress_bar, space, text};
 use iced::{Background, Length, Theme, border};
 
@@ -26,32 +27,32 @@ pub fn progress_with_label<'a, Message: 'a>(
     // Not `NaN%`.
     let value = math::clamp(value, 0.0, 100.0);
 
-    Column::new()
-        .push(
-            Row::new()
-                // `text-sm font-medium`
-                .push(
-                    text(label)
-                        .size(style::text::SM)
-                        .line_height(style::text::leading(style::text::SM))
-                        .font(font::medium()),
-                )
-                .push(space::horizontal())
-                // `text-muted-foreground ml-auto text-sm tabular-nums`
-                .push(
-                    typeset(format!("{}%", value.round()))
-                        .size(style::text::SM)
-                        .line_height(style::text::leading(style::text::SM))
-                        .feature(TABULAR_NUMS)
-                        .style(|theme: &Theme| text::Style {
-                            color: Some(tokens(theme).palette.muted_foreground),
-                        }),
-                ),
-        )
-        .push(progress(value))
-        .spacing(12)
-        .width(Length::Fill)
-        .into()
+    Column::with_children(vec![
+        Row::with_children(vec![
+            // `text-sm font-medium`
+            text(label)
+                .size(style::text::SM)
+                .line_height(style::text::leading(style::text::SM))
+                .font(font::medium())
+                ._boxed(),
+            space::horizontal()._boxed(),
+            // `text-muted-foreground ml-auto text-sm tabular-nums`
+            typeset(format!("{}%", value.round()))
+                .size(style::text::SM)
+                .line_height(style::text::leading(style::text::SM))
+                .feature(TABULAR_NUMS)
+                .style(|theme: &Theme| text::Style {
+                    color: Some(tokens(theme).palette.muted_foreground),
+                    selection: None,
+                })
+                ._boxed(),
+        ])
+        ._boxed(),
+        progress(value)._boxed(),
+    ])
+    .spacing(12)
+    .width(Length::Fill)
+    ._boxed()
 }
 
 /// The style of a progress bar (`bg-muted`, `bg-primary` indicator).

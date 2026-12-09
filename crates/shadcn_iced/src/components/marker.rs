@@ -11,6 +11,7 @@
 use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, rule, text};
 use iced::{Alignment, Length, Padding, Theme};
 
@@ -79,6 +80,7 @@ impl Marker {
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(tokens(theme).palette.muted_foreground),
+        selection: None,
     }
 }
 
@@ -91,7 +93,7 @@ fn line<'a, Message: 'a>() -> Element<'a, Message> {
             fill_mode: rule::FillMode::Full,
             snap: true,
         })
-        .into()
+        ._boxed()
 }
 
 impl<'a, Message: 'a> From<Marker> for Element<'a, Message> {
@@ -100,7 +102,7 @@ impl<'a, Message: 'a> From<Marker> for Element<'a, Message> {
 
         let icon: Option<Element<'a, Message>> = match marker.leading {
             Leading::None => None,
-            Leading::Icon(icon) => Some(icon.sized(16).style(muted).into()),
+            Leading::Icon(icon) => Some(icon.sized(16).style(muted)._boxed()),
             Leading::Spinner => Some(super::spinner::spinner().size(16.0).into()),
         };
 
@@ -111,42 +113,53 @@ impl<'a, Message: 'a> From<Marker> for Element<'a, Message> {
             .style(muted);
         let label: Element<'a, Message> = if separator {
             // `flex-none text-center`
-            label.wrapping(text::Wrapping::None).into()
+            label.wrapping(text::Wrapping::None)._boxed()
         } else if marker.vertical {
-            label.center().into()
+            label.center()._boxed()
         } else {
-            label.width(Length::Fill).into()
+            label.width(Length::Fill)._boxed()
         };
 
         if marker.vertical {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(icon) = icon {
+                children.push(icon);
+            }
+            children.push(label);
             return container(
-                Column::new()
-                    .push(icon)
-                    .push(label)
+                Column::with_children(children)
                     .spacing(8)
                     .align_x(Alignment::Center),
             )
             .center_x(Length::Fill)
-            .into();
+            ._boxed();
         }
 
         // `gap-2`, and `before:mr-1 after:ml-1` around the lines.
-        let row = Row::new()
-            .push(separator.then(|| container(line()).padding(Padding::ZERO.right(4))))
-            .push(icon)
-            .push(label)
-            .push(separator.then(|| container(line()).padding(Padding::ZERO.left(4))))
+        let mut row_children: Vec<Element<'a, Message>> = Vec::new();
+        if separator {
+            row_children.push(container(line()).padding(Padding::ZERO.right(4))._boxed());
+        }
+        if let Some(icon) = icon {
+            row_children.push(icon);
+        }
+        row_children.push(label);
+        if separator {
+            row_children.push(container(line()).padding(Padding::ZERO.left(4))._boxed());
+        }
+        let row = Row::with_children(row_children)
             .spacing(8)
             .align_y(Alignment::Center)
             .width(Length::Fill);
 
         match marker.variant {
-            Variant::Border => Column::new()
-                .push(container(row).padding(Padding::ZERO.bottom(8)))
-                .push(line())
-                .width(Length::Fill)
-                .into(),
-            _ => row.into(),
+            Variant::Border => Column::with_children(vec![
+                container(row).padding(Padding::ZERO.bottom(8))._boxed(),
+                line(),
+            ])
+            .width(Length::Fill)
+            ._boxed(),
+            _ => row._boxed(),
         }
     }
 }

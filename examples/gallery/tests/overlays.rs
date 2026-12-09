@@ -1,4 +1,5 @@
 //! Keyboard behaviour of nested floating layers.
+use iced::advanced::Widget as _;
 use iced::widget::{column, container, text};
 use iced::{Element, Event, Rectangle, keyboard, mouse};
 use iced_test::selector::Candidate;
@@ -52,7 +53,10 @@ fn escape_closes_only_the_topmost_layer() {
     .on_open_change(Message::Outer);
 
     assert_eq!(
-        escape_messages(container(outer).padding(20).into(), "Inner"),
+        escape_messages(
+            container(iced::Element::from(outer)).padding(20)._boxed(),
+            "Inner",
+        ),
         vec![
             Message::Outer(true),
             Message::Inner(true),
@@ -69,12 +73,15 @@ fn escape_in_a_select_leaves_its_popover_open() {
 
     let popover = shadcn_iced::popover::popover(
         container(text("Outer")).width(80).height(30),
-        column![text("Outer content"), select],
+        column![text("Outer content"), iced::Element::from(select)],
     )
     .on_open_change(Message::Outer);
 
     assert_eq!(
-        escape_messages(container(popover).padding(20).into(), "Pick"),
+        escape_messages(
+            container(iced::Element::from(popover)).padding(20)._boxed(),
+            "Pick",
+        ),
         vec![Message::Outer(true)]
     );
 }
@@ -94,13 +101,19 @@ fn long_select(y: f32, selected: u8) -> Simulator<'static, Message> {
     Simulator::with_size(
         iced::Settings::default(),
         WINDOW,
-        container(select.width(200)).padding(iced::Padding::ZERO.top(y).left(20.0)),
+        container(iced::Element::from(select.width(200)))
+            .padding(iced::Padding::ZERO.top(y).left(20.0))
+            ._boxed(),
     )
 }
 
 /// The center of the visible part of every text `label`, the one of the
 /// trigger first.
 fn centers(ui: &mut Simulator<'_, Message>, label: &str) -> Vec<f32> {
+    // HEAD's simulator only refreshes a scrollable's translation on a
+    // redraw, which `find` does not do: draw first, like a frame would.
+    ui.draw(&iced::Theme::Light);
+
     let label = label.to_owned();
     let centers = Arc::new(Mutex::new(Vec::new()));
     let found = Arc::clone(&centers);

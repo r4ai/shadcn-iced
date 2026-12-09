@@ -8,7 +8,7 @@
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::{
     Background, Border, Color, Element, Event, Length, Padding, Rectangle, Size, Vector, border,
     mouse, touch,
@@ -82,17 +82,17 @@ where
 {
     /// Wraps the given content.
     pub fn new(
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         style: impl Fn(&Theme, Status) -> Style + 'a,
     ) -> Self {
-        let content = content.into();
-        let size = content.as_widget().size_hint();
+        let content: Element<'a, Message, Theme, Renderer> = content._boxed();
+        let size = content.size();
 
         Self {
             content,
             padding: Padding::ZERO,
-            width: size.width.fluid(),
-            height: size.height.fluid(),
+            width: fluid(size.width),
+            height: fluid(size.height),
             style: Box::new(style),
         }
     }
@@ -113,6 +113,19 @@ where
     pub fn height(mut self, height: impl Into<Length>) -> Self {
         self.height = height.into();
         self
+    }
+}
+
+/// The "fluid" variant of a [`Length`], as `Length::fluid` in iced 0.14:
+/// fill lengths stay filling, everything else shrinks to the content.
+/// HEAD has no `fluid()`; its new `Fit`/`Bounded`/`Fluid` variants are
+/// approximated here (`Fluid` is kept as-is).
+// TODO(port): check `Fit`/`Bounded` lengths in flex parents.
+fn fluid(length: Length) -> Length {
+    match length {
+        Length::Fill | Length::FillPortion(_) => Length::Fill,
+        Length::Fluid(constraint) => Length::Fluid(constraint),
+        _ => Length::Shrink,
     }
 }
 
@@ -140,6 +153,10 @@ impl Operation for FocusQuery {
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for FocusWithin<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for FocusWithin<'a, Message, Theme, Renderer>
 where
@@ -153,66 +170,60 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(self.width, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        layout::padded(limits, self.width, self.height, self.padding, |limits| {
-            self.content
-                .as_widget_mut()
-                .layout(&mut tree.children[0], renderer, limits)
-        })
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        layout::padded(
+            tree,
+            limits,
+            self.width,
+            self.height,
+            self.padding,
+            |child, limits| {
+                self.content.layout(child, renderer, limits);
+                child.size
+            },
+        )
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .operate(child_tree, child_layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let content_layout = layout.children().next().unwrap();
+        let content_layout = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             content_layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -233,9 +244,10 @@ where
 
         let mut query = FocusQuery { focused: false };
 
-        self.content.as_widget_mut().operate(
+        self.content.operate(
             &mut tree.children[0],
             content_layout,
+            viewport,
             renderer,
             &mut query,
         );
@@ -254,7 +266,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -293,14 +305,16 @@ where
             );
         }
 
-        self.content.as_widget().draw(
-            &tree.children[0],
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content.draw(
+            child_tree,
             renderer,
             theme,
             &renderer::Style {
                 text_color: appearance.text_color.unwrap_or(style.text_color),
             },
-            layout.children().next().unwrap(),
+            child_layout,
             cursor,
             viewport,
         );
@@ -309,34 +323,35 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .mouse_interaction(child_tree, child_layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content.overlay(
+            child_tree,
+            child_layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -349,13 +364,13 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(widget: FocusWithin<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(widget)
+        widget._boxed()
     }
 }
 
 /// Creates a new [`FocusWithin`].
 pub fn focus_within<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     style: impl Fn(&Theme, Status) -> Style + 'a,
 ) -> FocusWithin<'a, Message, Theme, Renderer>
 where
@@ -449,22 +464,83 @@ impl operation::Focusable for Focus {
 }
 
 /// Reports whether a descendant of a widget is focused.
+///
+/// The signature is kept from before the port: HEAD's `operate` needs a
+/// viewport, and this helper has none to give, so the widget's own bounds
+/// (`layout.bounds()`) are passed inside.
 pub fn is_focus_within<Message, Theme, Renderer>(
     element: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
 ) -> bool
 where
     Renderer: iced::advanced::Renderer,
 {
     let mut query = FocusQuery { focused: false };
+    let viewport = layout.bounds();
 
-    element
-        .as_widget_mut()
-        .operate(tree, layout, renderer, &mut query);
+    element.operate(tree, layout, &viewport, renderer, &mut query);
 
     query.focused
+}
+
+/// Reports whether a text input (or editor) descendant is focused: the
+/// [`Focusable`] and [`TextInput`](operation::TextInput) visits of one
+/// widget share its bounds, so matching them tells the focused control
+/// apart from a focused text input.
+pub fn is_text_input_focused<Message, Theme, Renderer>(
+    element: &mut Element<'_, Message, Theme, Renderer>,
+    tree: &mut Tree,
+    layout: Layout,
+    renderer: &Renderer,
+) -> bool
+where
+    Renderer: iced::advanced::Renderer,
+{
+    struct Query {
+        focused: Vec<Rectangle>,
+        inputs: Vec<Rectangle>,
+    }
+
+    impl Operation for Query {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+            operate(self);
+        }
+
+        fn focusable(
+            &mut self,
+            _id: Option<&Id>,
+            bounds: Rectangle,
+            state: &mut dyn operation::Focusable,
+        ) {
+            if state.is_focused() {
+                self.focused.push(bounds);
+            }
+        }
+
+        fn text_input(
+            &mut self,
+            _id: Option<&Id>,
+            bounds: Rectangle,
+            _state: &mut dyn operation::TextInput,
+        ) {
+            self.inputs.push(bounds);
+        }
+    }
+
+    let mut query = Query {
+        focused: Vec::new(),
+        inputs: Vec::new(),
+    };
+    let viewport = layout.bounds();
+
+    element.operate(tree, layout, &viewport, renderer, &mut query);
+
+    query
+        .focused
+        .iter()
+        .any(|bounds| query.inputs.contains(bounds))
 }
 
 /// An operation visiting the [`Focus`] states of controls, in order.
@@ -488,16 +564,26 @@ impl<F: FnMut(usize, &mut Focus) + Send> Operation for Controls<F> {
 
 /// Calls `f` with the index and [`Focus`] of every control of a widget, in
 /// order.
+///
+/// The signature is kept from before the port: HEAD's `operate` needs a
+/// viewport, and this helper has none to give, so the widget's own bounds
+/// (`layout.bounds()`) are passed inside.
 pub fn for_each_control<Message, Theme, Renderer>(
     element: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
     f: impl FnMut(usize, &mut Focus) + Send,
 ) where
     Renderer: iced::advanced::Renderer,
 {
-    element
-        .as_widget_mut()
-        .operate(tree, layout, renderer, &mut Controls { index: 0, f });
+    let viewport = layout.bounds();
+
+    element.operate(
+        tree,
+        layout,
+        &viewport,
+        renderer,
+        &mut Controls { index: 0, f },
+    );
 }

@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::native_select::{NativeSelect, invalid, native_select, small};
 
@@ -14,18 +15,24 @@ pub fn get(id: &str) -> Option<Fixture> {
             store.set("status", "In Progress");
         }),
         "sizes" => Fixture::new(|store| {
-            column![status(store), small(status(store))]
-                .spacing(12)
-                .into()
+            column![
+                iced::Element::from(status(store)),
+                iced::Element::from(small(status(store)))
+            ]
+            .spacing(12)
+            ._boxed()
         })
         .init(|store| {
             store.set("status", "Todo");
         }),
         "keyboard" => Fixture::new(|store| status(store).into()),
         "states" => Fixture::new(|store| {
-            column![status(store).disabled(true), invalid(status(store))]
-                .spacing(12)
-                .into()
+            column![
+                iced::Element::from(status(store).disabled(true)),
+                iced::Element::from(invalid(status(store)))
+            ]
+            .spacing(12)
+            ._boxed()
         })
         .init(|store| {
             store.set("status", "Todo");

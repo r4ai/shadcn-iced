@@ -6,6 +6,7 @@
 //! into your project with `cargo shadcn-iced add <component>` and own the code.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! use shadcn_iced::prelude::*;
 //!
 //! #[derive(Debug, Clone)]
@@ -15,7 +16,7 @@
 //!
 //! fn view(_: &()) -> iced::Element<'_, Message> {
 //!     // `tab_order` moves the focus on Tab (iced leaves it to applications).
-//!     tab_order(button("Save").on_press(Message::Save)).into()
+//!     tab_order(iced::Element::from(button("Save").on_press(Message::Save)))._boxed()
 //! }
 //!
 //! fn main() -> iced::Result {

@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::aspect_ratio::aspect_ratio;
 use shadcn_iced::card::card;
@@ -14,34 +15,36 @@ pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "default" | "keyboard" => Fixture::new(|s| {
             // `max-w-xs`, with the buttons outside of it (`px-12`).
-            container(carousel(index(s), go).items((1..=5).map(|n| slide(n, 36.0, true))))
-                .max_width(320 + 96)
-                .into()
+            container(iced::Element::from(
+                carousel(index(s), go).items((1..=5).map(|n| slide(n, 36.0, true))),
+            ))
+            .width(iced::Length::Fit.max(320 + 96))
+            ._boxed()
         }),
         "sizes" => Fixture::new(|s| {
             // `max-w-sm`, `basis-1/3`
-            container(
+            container(iced::Element::from(
                 carousel(index(s), go)
                     .items((1..=5).map(|n| slide(n, 30.0, true)))
                     .per_view(3),
-            )
-            .max_width(384 + 96)
-            .into()
+            ))
+            .width(iced::Length::Fit.max(384 + 96))
+            ._boxed()
         }),
         "vertical" => Fixture::new(|s| {
             // `max-w-xs`, `-mt-1 h-[200px]` (a 196px tall viewport), `pt-1
             // basis-1/2` (the cards are taller than half of it)
-            container(
+            container(iced::Element::from(
                 carousel(index(s), go)
                     .items((1..=5).map(|n| slide(n, 30.0, false)))
                     .per_view(2)
                     .spacing(4.0)
                     .height(196)
                     .orientation(Orientation::Vertical),
-            )
-            .max_width(320)
+            ))
+            .width(iced::Length::Fit.max(320))
             .padding([0, 0])
-            .into()
+            ._boxed()
         }),
         _ => return None,
     })
@@ -70,10 +73,12 @@ fn slide(n: usize, size: f32, square: bool) -> Element<'static, Msg> {
     let content: Element<'static, Msg> = if square {
         aspect_ratio(1.0, number.center_y(Fill)).into()
     } else {
-        number.into()
+        number._boxed()
     };
 
-    container(card().content_padding(24).content(content))
-        .padding(4)
-        .into()
+    container(iced::Element::from(
+        card().content_padding(24).content(content),
+    ))
+    .padding(4)
+    ._boxed()
 }

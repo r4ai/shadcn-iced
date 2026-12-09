@@ -15,6 +15,7 @@ use shadcn_iced_core::primitive::{Labelled, Pressable};
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Background, Color, Font, Padding, Theme};
 
@@ -108,11 +109,11 @@ impl<'a, Message: Clone + 'a> From<Checkbox<'a, Message>> for Element<'a, Messag
 
         let labels = (checkbox.label.is_some() || has_description).then(|| {
             let font = checkbox.font;
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
 
-            // `FieldContent`: `gap-0.5`
-            Column::new()
-                .push(checkbox.label.map(|label| {
-                    // `text-sm leading-snug font-medium`
+            if let Some(label) = checkbox.label.clone() {
+                // `text-sm leading-snug font-medium`
+                children.push(
                     text(label)
                         .size(style::text::SM)
                         .font(font)
@@ -125,32 +126,47 @@ impl<'a, Message: Clone + 'a> From<Checkbox<'a, Message>> for Element<'a, Messag
                                     if invalid { p.destructive } else { p.foreground },
                                     opacity,
                                 )),
+                                selection: None,
                             }
                         })
-                }))
-                .push(checkbox.description.map(|description| {
-                    // `text-muted-foreground text-sm leading-normal`
+                        ._boxed(),
+                );
+            }
+            if let Some(description) = checkbox.description.clone() {
+                // `text-muted-foreground text-sm leading-normal`
+                children.push(
                     text(description)
                         .size(style::text::SM)
                         .line_height(1.5)
                         .style(move |theme: &Theme| text::Style {
                             color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
+                            selection: None,
                         })
-                }))
-                .spacing(2)
+                        ._boxed(),
+                );
+            }
+
+            // `FieldContent`: `gap-0.5`
+            Column::with_children(children).spacing(2)
         });
 
         // `Field orientation="horizontal"`: `gap-2 items-center`, or
         // `items-start` with a description. The labels toggle the checkbox
         // (`htmlFor`).
-        Labelled::new(Row::new().push(indicator).push(labels).spacing(8).align_y(
-            if has_description {
-                Alignment::Start
-            } else {
-                Alignment::Center
-            },
-        ))
-        .into()
+        let mut row_children: Vec<Element<'a, Message>> = vec![indicator._boxed()];
+        if let Some(labels) = labels {
+            row_children.push(labels._boxed());
+        }
+        Labelled::new(
+            Row::with_children(row_children)
+                .spacing(8)
+                .align_y(if has_description {
+                    Alignment::Start
+                } else {
+                    Alignment::Center
+                }),
+        )
+        ._boxed()
     }
 }
 
@@ -164,7 +180,7 @@ pub fn indicator<'a, Message: 'a>(
     FocusWithin::new(check(checked), move |theme, _status| {
         self::style(theme, checked, disabled, invalid)
     })
-    .into()
+    ._boxed()
 }
 
 /// The checkbox square as a control: focusable, pressed by a click or
@@ -197,14 +213,14 @@ pub fn control<'a, Message: Clone + 'a>(
         .ring(move |theme, _status, focused| {
             focused_style(theme, checked, disabled, invalid, focused).ring
         })
-        .into()
+        ._boxed()
 }
 
 /// `[&>svg]:size-3.5`
 fn check<'a, Message: 'a>(checked: bool) -> Element<'a, Message> {
     container(checked.then(|| lucide::CHECK.sized(14)))
         .center(16)
-        .into()
+        ._boxed()
 }
 
 /// The style of the checkbox square, when its keyboard focus is visible or

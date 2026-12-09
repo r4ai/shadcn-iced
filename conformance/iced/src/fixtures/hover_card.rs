@@ -32,6 +32,7 @@ fn card() -> Element<'static, Msg> {
                 .size(12)
                 .line_height(Pixels(16.0))
                 .style(|theme: &Theme| text::Style {
+                    selection: None,
                     color: Some(tokens(theme).palette.muted_foreground),
                 })
         )
@@ -39,5 +40,9 @@ fn card() -> Element<'static, Msg> {
     ]
     .spacing(2);
 
-    hover_card(button("@nextjs").variant(Variant::Link), content).into()
+    hover_card(
+        iced::Element::from(button("@nextjs").variant(Variant::Link)),
+        content,
+    )
+    .into()
 }

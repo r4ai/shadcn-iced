@@ -18,12 +18,12 @@ use crate::math;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, operation, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, operation, tree};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key};
 use iced::{
-    Background, Border, Color, Element, Event, Length, Point, Rectangle, Size, Vector, border,
-    mouse, touch,
+    Background, Border, Color, Element, Event, Length, Rectangle, Size, Vector, border, mouse,
+    touch,
 };
 
 /// How much the arrow keys move the divider, as a ratio of the total size.
@@ -77,13 +77,13 @@ where
 {
     /// Creates a [`Split`] with two panes.
     pub fn new(
-        first: impl Into<Element<'a, Message, Theme, Renderer>>,
-        second: impl Into<Element<'a, Message, Theme, Renderer>>,
+        first: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        second: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         style: impl Fn(&Theme) -> Style + 'a,
     ) -> Self {
         Self {
-            first: first.into(),
-            second: second.into(),
+            first: first._boxed(),
+            second: second._boxed(),
             axis: Axis::Horizontal,
             ratio: None,
             default_ratio: 0.5,
@@ -220,6 +220,8 @@ impl<Message, Theme, Renderer> Split<'_, Message, Theme, Renderer> {
     }
 }
 
+impl<'a, Message, Theme, Renderer> Meta for Split<'a, Message, Theme, Renderer> {}
+
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Split<'a, Message, Theme, Renderer>
 where
@@ -239,28 +241,19 @@ where
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.first), Tree::new(&self.second)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&[self.first.as_widget(), self.second.as_widget()]);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut [&mut self.first, &mut self.second]);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(self.width, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let ratio = self.current(tree.state.downcast_ref::<State>());
         let size = limits.resolve(self.width, self.height, Size::ZERO);
 
-        let (first, second, offset) = match self.axis {
+        let (first_size, second_size, offset) = match self.axis {
             // The ratio is the share of the first pane in the space left by
             // the 1px divider, like the percentages of react-resizable-panels.
             // Without room for the divider, the panes are empty.
@@ -284,49 +277,45 @@ where
             }
         };
 
-        let first = self.first.as_widget_mut().layout(
+        self.first.layout(
             &mut tree.children[0],
             renderer,
-            &layout::Limits::new(first, first),
+            &layout::Limits::new(first_size, first_size),
         );
+        tree.children[0].translation = Vector::ZERO;
 
-        let second = self
-            .second
-            .as_widget_mut()
-            .layout(
-                &mut tree.children[1],
-                renderer,
-                &layout::Limits::new(second, second),
-            )
-            .move_to(Point::ORIGIN + offset);
+        self.second.layout(
+            &mut tree.children[1],
+            renderer,
+            &layout::Limits::new(second_size, second_size),
+        );
+        tree.children[1].translation = offset;
 
-        layout::Node::with_children(size, vec![first, second])
+        tree.size = size;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        let mut children = layout.children();
-        let first = children.next().unwrap();
-        let second = children.next().unwrap();
+        let children: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let (first, second) = (children[0], children[1]);
 
         let ratio = self.current(tree.state.downcast_ref::<State>());
         let divider = self.divider(layout.bounds(), ratio);
 
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
             self.first
-                .as_widget_mut()
-                .operate(&mut tree.children[0], first, renderer, operation);
+                .operate(&mut tree.children[0], first, viewport, renderer, operation);
             // The divider comes between the panes in the focus order.
             operation.focusable(None, divider, tree.state.downcast_mut::<State>());
             self.second
-                .as_widget_mut()
-                .operate(&mut tree.children[1], second, renderer, operation);
+                .operate(&mut tree.children[1], second, viewport, renderer, operation);
         });
     }
 
@@ -334,10 +323,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -491,27 +479,24 @@ where
             }
         }
 
-        let mut children = layout.children();
-        let first = children.next().unwrap();
-        let second = children.next().unwrap();
+        let children: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let (first, second) = (children[0], children[1]);
 
-        self.first.as_widget_mut().update(
+        self.first.update(
             &mut tree.children[0],
             event,
             first,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
-        self.second.as_widget_mut().update(
+        self.second.update(
             &mut tree.children[1],
             event,
             second,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -523,16 +508,16 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         let state = tree.state.downcast_ref::<State>();
         let bounds = layout.bounds();
         let ratio = self.current(state);
-        let mut children = layout.children();
-        let first = children.next().unwrap();
-        let second = children.next().unwrap();
+        let mut children = layout.iter(&tree.children);
+        let first = children.next().unwrap().0;
+        let second = children.next().unwrap().0;
 
         for (element, tree, layout) in [
             (&self.first, &tree.children[0], first),
@@ -545,9 +530,7 @@ where
             };
 
             renderer.with_layer(clip, |renderer| {
-                element
-                    .as_widget()
-                    .draw(tree, renderer, theme, style, layout, cursor, viewport);
+                element.draw(tree, renderer, theme, style, layout, cursor, viewport);
             });
         }
 
@@ -649,7 +632,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -666,14 +649,13 @@ where
             };
         }
 
-        let mut children = layout.children();
-        let first = children.next().unwrap();
-        let second = children.next().unwrap();
+        let mut children = layout.iter(&tree.children);
+        let first = children.next().unwrap().0;
+        let second = children.next().unwrap().0;
 
         self.first
-            .as_widget()
             .mouse_interaction(&tree.children[0], first, cursor, viewport, renderer)
-            .max(self.second.as_widget().mouse_interaction(
+            .max(self.second.mouse_interaction(
                 &tree.children[1],
                 second,
                 cursor,
@@ -685,31 +667,30 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        let mut children = layout.children();
-        let first = children.next().unwrap();
-        let second = children.next().unwrap();
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let children: Vec<Layout> = layout.iter(&tree.children).map(|(l, _)| l).collect();
+        let (first, second) = (children[0], children[1]);
         let (a, b) = tree.children.split_at_mut(1);
 
-        let overlays: Vec<_> = self
-            .first
-            .as_widget_mut()
-            .overlay(&mut a[0], first, renderer, viewport, translation)
-            .into_iter()
-            .chain(self.second.as_widget_mut().overlay(
-                &mut b[0],
-                second,
-                renderer,
-                viewport,
-                translation,
-            ))
-            .collect();
+        let mut overlays =
+            self.first
+                .overlay(&mut a[0], first, renderer, viewport, translation, window);
 
-        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+        overlays.extend(self.second.overlay(
+            &mut b[0],
+            second,
+            renderer,
+            viewport,
+            translation,
+            window,
+        ));
+
+        overlays
     }
 }
 
@@ -721,7 +702,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(widget: Split<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(widget)
+        widget._boxed()
     }
 }
 
@@ -770,16 +751,13 @@ mod tests {
                     focus_ring: None,
                 })
                 .ratio(ratio);
-            let mut tree = Tree::new(&split as &dyn Widget<(), iced::Theme, ()>);
+            let mut tree = Tree::new(&split);
+            split.diff(&mut tree);
             let size = Size::new(width, 100.0);
-            let node = split.layout(&mut tree, &(), &layout::Limits::new(size, size));
+            split.layout(&mut tree, &(), &layout::Limits::new(size, size));
 
-            for pane in node.children() {
-                assert!(
-                    pane.size().width >= 0.0,
-                    "{width} {ratio}: {:?}",
-                    pane.size()
-                );
+            for pane in &tree.children {
+                assert!(pane.size.width >= 0.0, "{width} {ratio}: {:?}", pane.size);
             }
         }
     }

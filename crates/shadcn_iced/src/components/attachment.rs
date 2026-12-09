@@ -15,10 +15,11 @@ use shadcn_iced_core::primitive::{Pressable, dashed, focus};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Renderer as _};
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::widget::button::Status;
 use iced::widget::{Column, Row, Stack, container, image, text};
 use iced::{
@@ -179,8 +180,11 @@ impl<'a, Message: Clone + 'a> Attachment<'a, Message> {
     }
 
     /// Appends an action, e.g. [`action`].
-    pub fn action(mut self, action: impl Into<Element<'a, Message>>) -> Self {
-        self.actions.push(action.into());
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.actions.push(action._boxed());
         self
     }
 
@@ -218,7 +222,7 @@ impl<'a, Message: Clone + 'a> From<Attachment<'a, Message>> for Element<'a, Mess
                 matches!(media, Media::Image(_)) && !matches!(state, State::Idle | State::Done);
 
             let inner: Element<'a, Message> = match media {
-                Media::Icon(icon) => icon.sized(icon_size).into(),
+                Media::Icon(icon) => icon.sized(icon_size)._boxed(),
                 Media::Spinner => super::spinner::spinner().size(icon_size).into(),
                 Media::Image(handle) => image(handle)
                     .width(media_size)
@@ -226,7 +230,7 @@ impl<'a, Message: Clone + 'a> From<Attachment<'a, Message>> for Element<'a, Mess
                     .content_fit(iced::ContentFit::Cover)
                     // `opacity-60`
                     .opacity(if dimmed { 0.6_f32 } else { 1.0_f32 })
-                    .into(),
+                    ._boxed(),
             };
 
             container(inner)
@@ -257,16 +261,20 @@ impl<'a, Message: Clone + 'a> From<Attachment<'a, Message>> for Element<'a, Mess
 
         // `leading-tight`, which the `text-xs` description replaces.
         let content = has_content.then(|| {
-            Column::new()
-                .push(attachment.title.map(|title| {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(title) = attachment.title.clone() {
+                children.push(
                     text(title)
                         .size(size.text_size())
                         .font(font::medium())
                         .wrapping(text::Wrapping::None)
                         .line_height(1.25)
-                }))
-                .push(attachment.description.map(|description| {
-                    // `mt-0.5 text-xs`
+                        ._boxed(),
+                );
+            }
+            if let Some(description) = attachment.description.clone() {
+                // `mt-0.5 text-xs`
+                children.push(
                     text(description)
                         .size(style::text::XS)
                         .line_height(style::text::leading(style::text::XS))
@@ -279,11 +287,13 @@ impl<'a, Message: Clone + 'a> From<Attachment<'a, Message>> for Element<'a, Mess
                                 } else {
                                     p.muted_foreground
                                 }),
+                                selection: None,
                             }
                         })
-                }))
-                .spacing(2)
-                .clip(true)
+                        ._boxed(),
+                );
+            }
+            Column::with_children(children).spacing(2).clip(true)
         });
 
         let actions = (!attachment.actions.is_empty()).then(|| {
@@ -293,25 +303,37 @@ impl<'a, Message: Clone + 'a> From<Attachment<'a, Message>> for Element<'a, Mess
         });
 
         let (body, actions): (Element<'a, Message>, _) = if vertical {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(media) = media {
+                children.push(media._boxed());
+            }
+            // `px-1`
+            if let Some(content) = content {
+                children.push(container(content).padding([0, 4])._boxed());
+            }
             (
-                Column::new()
-                    .push(media)
-                    // `px-1`
-                    .push(content.map(|content| container(content).padding([0, 4])))
+                Column::with_children(children)
                     .spacing(size.gap())
                     .width(Length::Fill)
-                    .into(),
+                    ._boxed(),
                 actions,
             )
         } else {
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(media) = media {
+                children.push(media._boxed());
+            }
+            if let Some(content) = content {
+                children.push(content.width(Length::Fill)._boxed());
+            }
+            if let Some(actions) = actions {
+                children.push(actions._boxed());
+            }
             (
-                Row::new()
-                    .push(media)
-                    .push(content.map(|content| content.width(Length::Fill)))
-                    .push(actions)
+                Row::with_children(children)
                     .spacing(size.gap())
                     .align_y(Alignment::Center)
-                    .into(),
+                    ._boxed(),
                 None,
             )
         };
@@ -352,29 +374,30 @@ impl<'a, Message: Clone + 'a> From<Attachment<'a, Message>> for Element<'a, Mess
                 .into(),
             None => body
                 .style(move |theme| self::style(theme, state, size, Status::Active))
-                .into(),
+                ._boxed(),
         };
 
         let card = match actions {
             // `absolute top-3 right-3`, inside the border.
-            Some(actions) => Stack::new()
-                .push(card)
-                .push(
-                    container(actions)
-                        .align_right(Length::Fill)
-                        .padding(Padding::new(13.0)),
-                )
-                .into(),
+            Some(actions) => Stack::with_children([
+                card,
+                container(actions)
+                    .align_right(Length::Fill)
+                    .padding(Padding::new(13.0))
+                    ._boxed(),
+            ])
+            ._boxed(),
             None => card,
         };
 
         if state == State::Idle || pressable {
-            Element::new(Outline {
+            Outline {
                 content: card,
                 size,
                 dashed: state == State::Idle,
                 focusable: pressable,
-            })
+            }
+            ._boxed()
         } else {
             card
         }
@@ -396,6 +419,8 @@ struct Outline<'a, Message> {
 #[derive(Debug, Clone, Copy, Default)]
 struct Focus(bool);
 
+impl<Message> Meta for Outline<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Outline<'_, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<Focus>()
@@ -405,65 +430,53 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Outline<'_, Message> {
         tree::State::new(Focus::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Bounds<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let child = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
-        layout::Node::with_children(child.size(), vec![child])
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let (layout, tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
+        let (content_layout, content_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content.update(
+            content_tree,
             event,
-            layout.children().next().unwrap(),
+            content_layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -485,7 +498,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Outline<'_, Message> {
             let focused = focus::is_focus_within(
                 &mut self.content,
                 &mut tree.children[0],
-                layout.children().next().unwrap(),
+                content_layout,
                 renderer,
             );
             let state = tree.state.downcast_mut::<Focus>();
@@ -503,16 +516,18 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Outline<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
+        let (content_layout, content_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content.draw(
+            content_tree,
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            content_layout,
             cursor,
             viewport,
         );
@@ -550,35 +565,30 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Outline<'_, Message> {
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let (layout, tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            viewport,
-            translation,
-        )
+        window: Bounds,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        let (layout, tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
@@ -625,7 +635,7 @@ pub fn attachment_group<'a, Message: 'a>(
             iced::widget::scrollable::Scrollbar::hidden(),
         ))
         .width(Length::Fill)
-        .into()
+        ._boxed()
 }
 
 /// A small ghost icon button for attachments (`AttachmentAction`,

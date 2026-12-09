@@ -24,6 +24,8 @@ use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, scrollable, space, text};
 use iced::{Alignment, Background, Border, Length, Padding, Pixels, Theme, border};
 
@@ -166,8 +168,11 @@ impl<'a, Message: Clone + 'a> CodeBlock<'a, Message> {
 
     /// Appends an action to the header (`CodeBlockActions`), e.g. an
     /// [`action`] button.
-    pub fn action(mut self, action: impl Into<Element<'a, Message>>) -> Self {
-        self.actions.push(Action::Element(action.into()));
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.actions.push(Action::Element(action._boxed()));
         self
     }
 
@@ -187,8 +192,11 @@ impl<'a, Message: Clone + 'a> CodeBlock<'a, Message> {
     }
 
     /// Sets the footer (`CodeBlockFooter`), e.g. a "Show more" button.
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -333,9 +341,9 @@ fn code<'a, Message: 'a>(
         });
 
         return if wrap {
-            line.width(Length::Fill).into()
+            line.width(Length::Fill)._boxed()
         } else {
-            line.wrapping(text::Wrapping::None).into()
+            line.wrapping(text::Wrapping::None)._boxed()
         };
     };
 
@@ -389,14 +397,15 @@ fn code<'a, Message: 'a>(
             .wrapping(text::Wrapping::None)
             .style(move |theme: &Theme| text::Style {
                 color: Some(highlight::color(theme, token)),
+                selection: None,
             })
-            .into()
+            ._boxed()
     }));
 
     if wrap {
-        row.width(Length::Fill).wrap().into()
+        row.width(Length::Fill).wrap()._boxed()
     } else {
-        row.into()
+        row._boxed()
     }
 }
 
@@ -432,11 +441,12 @@ fn marker<'a, Message: 'a>(line: Line, size: Size) -> Option<Element<'a, Message
                         } else {
                             p.muted_foreground
                         }),
+                        selection: None,
                     }
                 }),
         )
         .padding(Padding::ZERO.left(4))
-        .into(),
+        ._boxed(),
     )
 }
 
@@ -460,6 +470,7 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     .line_height(Pixels(line_height))
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.muted_foreground),
+                        selection: None,
                     }),
             )
             .align_right(Length::Fixed(
@@ -496,10 +507,12 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                 .into_iter()
                 .enumerate()
                 .map(|(index, (content, line))| {
-                    let row = Row::new()
-                        .push(numbers.then(|| number(index)))
-                        .push(code(content, highlights.next().flatten(), size, true))
-                        .spacing(12);
+                    let mut row_children: Vec<Element<'a, Message>> = Vec::new();
+                    if numbers {
+                        row_children.push(number(index)._boxed());
+                    }
+                    row_children.push(code(content, highlights.next().flatten(), size, true));
+                    let row = Row::with_children(row_children).spacing(12);
 
                     let line_row = container(row)
                         .padding([0.0, inset])
@@ -510,15 +523,15 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                         });
 
                     match marker(line, size) {
-                        Some(marker) => Stack::new().push(line_row).push(marker).into(),
-                        None => line_row.into(),
+                        Some(marker) => Stack::with_children([line_row._boxed(), marker])._boxed(),
+                        None => line_row._boxed(),
                     }
                 });
 
             Column::with_children(lines)
                 .width(Length::Fill)
                 .padding(Padding::ZERO.top(top).bottom(bottom))
-                .into()
+                ._boxed()
         } else {
             // The text scrolls horizontally over full-width line
             // backgrounds (`-mx-3 px-3`).
@@ -533,19 +546,20 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     });
 
                 match marker(line, size) {
-                    Some(marker) => Stack::new().push(background).push(marker).into(),
-                    None => background.into(),
+                    Some(marker) => Stack::with_children([background._boxed(), marker])._boxed(),
+                    None => background._boxed(),
                 }
             }))
             .padding(Padding::ZERO.top(top).bottom(bottom));
 
             let lines = Column::with_children(block.lines.into_iter().enumerate().map(
                 |(index, (content, _))| {
-                    Row::new()
-                        .push(numbers.then(|| number(index)))
-                        .push(code(content, highlights.next().flatten(), size, false))
-                        .spacing(12)
-                        .into()
+                    let mut row_children: Vec<Element<'a, Message>> = Vec::new();
+                    if numbers {
+                        row_children.push(number(index)._boxed());
+                    }
+                    row_children.push(code(content, highlights.next().flatten(), size, false));
+                    Row::with_children(row_children).spacing(12)._boxed()
                 },
             ))
             .padding(Padding::new(inset).top(top).bottom(bottom));
@@ -560,11 +574,9 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
 
             // The backgrounds come first: they are drawn below the text and
             // size the stack.
-            Stack::new()
-                .push(backgrounds)
-                .push(text)
+            Stack::with_children([backgrounds._boxed(), text._boxed()])
                 .width(Length::Fill)
-                .into()
+                ._boxed()
         };
 
         let content: Element<'a, Message> = match block.max_height {
@@ -576,22 +588,28 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                     .style(super::scroll_area::style)
                     .width(Length::Fill),
             )
-            .max_height(height)
-            .into(),
+            // TODO(port): Container::max_height is gone in HEAD; Fit.max is
+            // the closest cap for a shrink-to-fit height (guessed).
+            .height(Length::Fit.max(height))
+            ._boxed(),
             None => content,
         };
 
         // `CodeBlockTitle`: `font-sans text-sm font-medium text-foreground`
         let title = block.title.map(|title| {
-            Row::new()
-                .push(block.title_icon.map(|icon| icon.sized(14)))
-                .push(
-                    text(title)
-                        .size(size.text_size())
-                        .line_height(Pixels(size.title_height()))
-                        .font(font::medium())
-                        .wrapping(text::Wrapping::None),
-                )
+            let mut children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(icon) = block.title_icon {
+                children.push(icon.sized(14)._boxed());
+            }
+            children.push(
+                text(title)
+                    .size(size.text_size())
+                    .line_height(Pixels(size.title_height()))
+                    .font(font::medium())
+                    .wrapping(text::Wrapping::None)
+                    ._boxed(),
+            );
+            Row::with_children(children)
                 .spacing(6)
                 .align_y(Alignment::Center)
                 .width(Length::Fill)
@@ -623,10 +641,11 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
         // `gap-2 px-3 pt-3 text-muted-foreground`, actions pulled by
         // `-my-1 -me-1.5`.
         let header = has_header.then(|| {
-            container(
-                Row::new()
-                    .push(title.map(|title| {
-                        container(title).style(move |theme: &Theme| {
+            let mut header_children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(title) = title {
+                header_children.push(
+                    container(title)
+                        .style(move |theme: &Theme| {
                             let p = tokens(theme).palette;
                             container::Style {
                                 text_color: Some(match variant {
@@ -636,9 +655,15 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                                 ..container::Style::default()
                             }
                         })
-                    }))
-                    .push(space::horizontal())
-                    .push(header_actions)
+                        ._boxed(),
+                );
+            }
+            header_children.push(space::horizontal()._boxed());
+            if let Some(actions) = header_actions {
+                header_children.push(actions._boxed());
+            }
+            container(
+                Row::with_children(header_children)
                     .spacing(8)
                     .align_y(Alignment::Center)
                     // The actions are pulled out of the row (`-my-1`).
@@ -673,38 +698,41 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
             // ring-foreground/10`.
             Some(actions) => {
                 let offset = if size == Size::Sm { 6.0 } else { 8.0 };
-                Stack::new()
-                    .push(content)
-                    .push(
-                        container(container(actions).style(|theme: &Theme| {
-                            let t = tokens(theme);
-                            container::Style {
-                                background: Some(Background::Color(t.palette.background)),
-                                border: style::ring_border(&t, t.radius_md().min(10.0)),
-                                ..container::Style::default()
-                            }
-                        }))
-                        .align_right(Length::Fill)
-                        .padding(offset),
-                    )
-                    .into()
+                Stack::with_children([
+                    content,
+                    container(container(actions).style(|theme: &Theme| {
+                        let t = tokens(theme);
+                        container::Style {
+                            background: Some(Background::Color(t.palette.background)),
+                            border: style::ring_border(&t, t.radius_md().min(10.0)),
+                            ..container::Style::default()
+                        }
+                    }))
+                    .align_right(Length::Fill)
+                    .padding(offset)
+                    ._boxed(),
+                ])
+                ._boxed()
             }
             None => content,
         };
 
-        container(
-            Column::new()
-                .push(header)
-                .push(body)
-                .push(footer)
-                .width(Length::Fill),
-        )
-        .width(Length::Fill)
-        // Inside the 1px border.
-        .padding(1)
-        .clip(true)
-        .style(move |theme: &Theme| self::style(theme, variant))
-        .into()
+        let mut column_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(header) = header {
+            column_children.push(header._boxed());
+        }
+        column_children.push(body);
+        if let Some(footer) = footer {
+            column_children.push(footer._boxed());
+        }
+
+        container(Column::with_children(column_children).width(Length::Fill))
+            .width(Length::Fill)
+            // Inside the 1px border.
+            .padding(1)
+            .clip(true)
+            .style(move |theme: &Theme| self::style(theme, variant))
+            ._boxed()
     }
 }
 

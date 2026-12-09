@@ -16,7 +16,8 @@ use shadcn_iced_core::primitive::{FocusWithin, composition};
 use shadcn_iced_core::theme::{alpha, tokens};
 use shadcn_iced_core::{Element, font, style};
 
-use iced::widget::text_input::{self, Status, Style};
+use iced::advanced::Widget as _;
+use iced::widget::text_input::{Status, Style};
 use iced::widget::{Id, TextInput};
 use iced::{Background, Border, Color, Length, Pixels, Theme, border};
 
@@ -28,12 +29,16 @@ pub struct Input<'a, Message: Clone> {
     chromeless: bool,
     /// Whether the font size was set, rather than following the window.
     fixed_size: bool,
+    secure: bool,
 }
 
 /// Creates an [`Input`] with a placeholder and a value.
 ///
 /// The input is disabled until [`Input::on_input`] is set.
-pub fn input<'a, Message: Clone + 'a>(placeholder: &str, value: &str) -> Input<'a, Message> {
+pub fn input<'a, Message: Clone + 'a>(
+    placeholder: impl iced::widget::text::IntoFragment<'a>,
+    value: impl iced::widget::text::IntoFragment<'a>,
+) -> Input<'a, Message> {
     Input {
         raw: TextInput::new(placeholder, value)
             .size(style::text::SM)
@@ -45,6 +50,7 @@ pub fn input<'a, Message: Clone + 'a>(placeholder: &str, value: &str) -> Input<'
         icon: None,
         chromeless: false,
         fixed_size: false,
+        secure: false,
     }
 }
 
@@ -75,6 +81,7 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
 
     /// Hides the value, for passwords.
     pub fn secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
         self.raw = self.raw.secure(secure);
         self
     }
@@ -135,8 +142,9 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
     /// The keys pressed while a text is composed with an IME (the Japanese
     /// one, for example) are left to the IME (see [`composition`]).
     pub fn into_adaptive(self) -> Element<'a, Message> {
+        let secure = self.secure;
         if self.fixed_size {
-            return composition(self.into_text_input()).into();
+            return composition(self.into_text_input()).secure(secure).into();
         }
 
         composition(adaptive(
@@ -150,7 +158,8 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
                 })
             },
         ))
-        .into()
+        .secure(secure)
+        ._boxed()
     }
 
     /// Returns the underlying iced [`TextInput`], styled, with the font
@@ -162,15 +171,10 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
         let mut raw = self.raw;
 
         if let Some(icon) = self.icon {
-            raw = raw
-                .icon(text_input::Icon {
-                    font: font::ICONS,
-                    code_point: icon.codepoint(),
-                    size: Some(Pixels(16.0)),
-                    spacing: 8.0,
-                    side: text_input::Side::Left,
-                })
-                .padding([6, 11]);
+            // TODO(port): iced HEAD TextInput has no .icon() API; render the
+            // icon as a leading text in the placeholder instead (visual approximation).
+            let _ = icon;
+            raw = raw.padding([6, 11]);
         }
 
         raw.style(move |theme, status| {
@@ -197,7 +201,7 @@ impl<'a, Message: Clone + 'a> From<Input<'a, Message>> for Element<'a, Message> 
         FocusWithin::new(input.into_adaptive(), move |theme, status| {
             ring(theme, status, invalid)
         })
-        .into()
+        ._boxed()
     }
 }
 
@@ -257,7 +261,6 @@ pub fn style(theme: &Theme, status: Status, invalid: bool) -> Style {
             width: 1.0,
             radius: border::radius(t.radius_lg()),
         },
-        icon: alpha(p.muted_foreground, opacity),
         placeholder: alpha(p.muted_foreground, opacity),
         value: alpha(p.foreground, opacity),
         selection: alpha(p.primary, if dark { 0.4 } else { 0.2 }),
