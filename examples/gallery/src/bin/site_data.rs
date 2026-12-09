@@ -64,6 +64,8 @@ fn height(
             .center_x(Fill)
             ._boxed();
     let mut tree = Tree::new(&example);
+    // HEAD's `Tree::new` does not diff: build the subtree first.
+    example.diff(&mut tree);
     let limits = Limits::new(Size::ZERO, Size::new(width - 2.0 * PADDING, f32::INFINITY));
 
     example.layout(&mut tree, renderer, &limits);

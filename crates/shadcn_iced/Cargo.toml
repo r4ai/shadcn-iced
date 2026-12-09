@@ -21,7 +21,7 @@ inter = ["shadcn_iced_core/inter"]
 symbols = ["shadcn_iced_core/symbols"]
 
 [dependencies]
-iced = { git = "https://github.com/iced-rs/iced", rev = "82c1e9ef77dd14182945b6872ab9d92cc447e901", default-features = false, features = ["advanced", "svg", "canvas", "image", "tokio", "vello-cpu"] }
+iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", rev = "82c1e9ef77dd14182945b6872ab9d92cc447e901", default-features = false, features = ["advanced", "svg", "canvas", "image", "tokio", "vello-cpu", "x11"] }
 shadcn_iced_core = { path = "../shadcn_iced_core", version = "0.3.2" }
 
 [dev-dependencies]

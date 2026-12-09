@@ -34,11 +34,14 @@ use crate::math;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::shell::{Bus, Invalidation};
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
 use iced::advanced::{Shell, overlay};
+use iced::time::Instant;
 use iced::widget::scrollable::AbsoluteOffset;
 use iced::{
     Background, Element, Event, Length, Point, Rectangle, Size, Vector, border, mouse, touch,
+    window,
 };
 
 /// The smallest length of a thumb (`MIN_THUMB_SIZE` of Base UI).
@@ -294,7 +297,9 @@ impl<'a, Message, Theme, Renderer> Scrollbars<'a, Message, Theme, Renderer> {
         &mut self,
         tree: &mut Tree,
         layout: Layout,
+        cursor: mouse::Cursor,
         renderer: &Renderer,
+        shell: &mut Shell<'_, Message>,
         offset: AbsoluteOffset<Option<f32>>,
     ) where
         Renderer: iced::advanced::Renderer,
@@ -308,6 +313,42 @@ impl<'a, Message, Theme, Renderer> Scrollbars<'a, Message, Theme, Renderer> {
             renderer,
             &mut ScrollTo(Some(offset)),
         );
+
+        // HEAD's scrollable only materializes its translation on a
+        // redraw: refresh it, so the metrics below read the new offset.
+        let mut bus = Bus::new();
+        let mut inner = shell.local(&mut bus);
+        self.content.update(
+            &mut tree.children[0],
+            &Event::Window(window::Event::RedrawRequested(Instant::now())),
+            layout,
+            cursor,
+            renderer,
+            &mut inner,
+            &viewport,
+        );
+        let redraw = inner.redraw_request();
+        let invalidation = inner.invalidation();
+        shell.request_input_method(inner.input_method());
+        shell.clipboard_mut().merge(inner.clipboard_mut());
+        drop(inner);
+
+        for (message, receipt) in bus.drain() {
+            shell.forward(message, receipt);
+        }
+
+        match invalidation {
+            Invalidation::None => {}
+            Invalidation::Overlay => shell.invalidate_overlay(),
+            Invalidation::Layout(diff) => shell.invalidate_layout_with(diff),
+            Invalidation::Widgets => shell.invalidate_widgets(),
+        }
+
+        match redraw {
+            window::RedrawRequest::NextFrame => shell.request_redraw(),
+            window::RedrawRequest::At(at) => shell.request_redraw_at(at),
+            window::RedrawRequest::Wait => {}
+        }
 
         self.refresh(tree, layout, renderer);
     }
@@ -484,7 +525,14 @@ where
                 let scroll = bar.scroll(drag.scroll, at - drag.start);
 
                 if scroll != bar.scroll {
-                    self.scroll_to(tree, content, renderer, drag.axis.offset(scroll));
+                    self.scroll_to(
+                        tree,
+                        content,
+                        cursor,
+                        renderer,
+                        shell,
+                        drag.axis.offset(scroll),
+                    );
                     shell.request_redraw();
                 }
             }
@@ -538,7 +586,7 @@ where
                 let click = at - start - length / 2.0 - self.padding;
                 let scroll = bar.scroll(0.0, click);
 
-                self.scroll_to(tree, content, renderer, axis.offset(scroll));
+                self.scroll_to(tree, content, cursor, renderer, shell, axis.offset(scroll));
 
                 scroll
             };
@@ -696,6 +744,8 @@ mod tests {
             .direction(Direction::Vertical(Scrollbar::hidden()));
         let mut bars: Bars = scrollbars(list).vertical(true).padding(1.0);
         let mut tree = Tree::new(&bars);
+        // HEAD's `Tree::new` does not diff: build the subtree first.
+        bars.diff(&mut tree);
         let limits = layout::Limits::new(Size::ZERO, Size::new(100.0, 200.0));
         bars.layout(&mut tree, &(), &limits);
 
