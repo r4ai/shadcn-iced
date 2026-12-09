@@ -24,8 +24,6 @@
 //! ```
 //!
 //! [cosmic-text]: https://github.com/pop-os/cosmic-text
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::Shell;
 use iced::advanced::graphics::text::{self as graphics, cosmic_text};
 use iced::advanced::layout::{self, Layout};

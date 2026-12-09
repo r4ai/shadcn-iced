@@ -21,7 +21,6 @@ mod presets;
 
 pub use presets::{ACCENT_COLORS, BASE_COLORS};
 
-use iced::Renderer;
 use iced::theme::palette::{Background, Pair, Palette as IcedPalette, Swatch};
 use iced::{Color, Theme};
 

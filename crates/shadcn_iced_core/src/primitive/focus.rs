@@ -5,8 +5,6 @@
 //! focusable descendant (a text input, a text editor...) is focused, and
 //! styles itself accordingly. Components use it to draw shadcn/ui's focus
 //! ring around inputs, input groups and OTP fields.
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
@@ -485,6 +483,64 @@ where
     element.operate(tree, layout, &viewport, renderer, &mut query);
 
     query.focused
+}
+
+/// Reports whether a text input (or editor) descendant is focused: the
+/// [`Focusable`] and [`TextInput`](operation::TextInput) visits of one
+/// widget share its bounds, so matching them tells the focused control
+/// apart from a focused text input.
+pub fn is_text_input_focused<Message, Theme, Renderer>(
+    element: &mut Element<'_, Message, Theme, Renderer>,
+    tree: &mut Tree,
+    layout: Layout,
+    renderer: &Renderer,
+) -> bool
+where
+    Renderer: iced::advanced::Renderer,
+{
+    struct Query {
+        focused: Vec<Rectangle>,
+        inputs: Vec<Rectangle>,
+    }
+
+    impl Operation for Query {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+            operate(self);
+        }
+
+        fn focusable(
+            &mut self,
+            _id: Option<&Id>,
+            bounds: Rectangle,
+            state: &mut dyn operation::Focusable,
+        ) {
+            if state.is_focused() {
+                self.focused.push(bounds);
+            }
+        }
+
+        fn text_input(
+            &mut self,
+            _id: Option<&Id>,
+            bounds: Rectangle,
+            _state: &mut dyn operation::TextInput,
+        ) {
+            self.inputs.push(bounds);
+        }
+    }
+
+    let mut query = Query {
+        focused: Vec::new(),
+        inputs: Vec::new(),
+    };
+    let viewport = layout.bounds();
+
+    element.operate(tree, layout, &viewport, renderer, &mut query);
+
+    query
+        .focused
+        .iter()
+        .any(|bounds| query.inputs.contains(bounds))
 }
 
 /// An operation visiting the [`Focus`] states of controls, in order.

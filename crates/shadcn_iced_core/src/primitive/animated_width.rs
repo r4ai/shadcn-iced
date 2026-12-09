@@ -7,8 +7,6 @@
 //! while it grows.
 use crate::animation::{self, Transition};
 
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};

@@ -10,8 +10,6 @@
 //!
 //! [`tab_stop(false)`]: super::Pressable::tab_stop
 use super::focus;
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};

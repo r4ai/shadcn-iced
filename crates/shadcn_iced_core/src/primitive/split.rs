@@ -16,8 +16,6 @@
 use super::pointer::{self, Pointer};
 use crate::math;
 
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, operation, tree};

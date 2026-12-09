@@ -1,6 +1,5 @@
 //! Underlines some text while the pointer is over it (`hover:underline`).
 use super::pointer;
-use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};

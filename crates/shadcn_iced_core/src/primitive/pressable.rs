@@ -31,8 +31,6 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 
-use iced::Renderer;
-use iced::Theme;
 use iced::keyboard::{self, key::Named};
 use iced::time::Instant;
 use iced::widget::button::{Status, Style};

@@ -17,7 +17,6 @@
 //! [`style::SHADOW_MD`]: crate::style::SHADOW_MD
 use crate::theme::tokens;
 
-use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
 use iced::advanced::widget::{Meta, Operation, Tree, Widget};
@@ -245,6 +244,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use iced::Point;
 
     #[test]
     fn spreads_shrink_the_quads_and_their_radius() {
@@ -257,7 +257,7 @@ mod tests {
 
         let quad = quads(
             &layers,
-            Rectangle::new([10.0, 10.0], [100.0, 50.0]._boxed()),
+            Rectangle::new(Point::new(10.0, 10.0), Size::new(100.0, 50.0)),
             8.0,
             0.5,
         )
@@ -266,9 +266,9 @@ mod tests {
 
         assert_eq!(
             quad.bounds,
-            Rectangle::new([12.0, 12.0], [96.0, 46.0]._boxed())
+            Rectangle::new(Point::new(12.0, 12.0), Size::new(96.0, 46.0))
         );
-        assert_eq!(quad.border.radius, 6.0._boxed());
+        assert_eq!(quad.border.radius, 6.0.into());
         assert_eq!(quad.shadow.color.a, 0.5);
         assert_eq!(quad.shadow.offset, Vector::new(0.0, 4.0));
     }

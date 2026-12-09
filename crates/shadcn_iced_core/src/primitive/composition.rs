@@ -21,8 +21,6 @@
 //! # }
 //! ```
 use super::focus;
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::input_method;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -72,6 +70,7 @@ fn composing_after(event: &Event) -> Option<bool> {
 /// [module documentation](self).
 pub struct Composition<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
+    purpose: input_method::Purpose,
 }
 
 /// Wraps a text input in a [`Composition`].
@@ -80,6 +79,20 @@ pub fn composition<'a, Message, Theme, Renderer>(
 ) -> Composition<'a, Message, Theme, Renderer> {
     Composition {
         content: content._boxed(),
+        purpose: input_method::Purpose::Normal,
+    }
+}
+
+impl<'a, Message, Theme, Renderer> Composition<'a, Message, Theme, Renderer> {
+    /// Asks the IME for secure input (e.g. a password), once the wrapped
+    /// input is focused: iced's text input only ever asks for
+    /// [`input_method::Purpose::Normal`], so the composition restores the
+    /// purpose of a secure input after forwarding the update.
+    pub fn secure(mut self, secure: bool) -> Self {
+        if secure {
+            self.purpose = input_method::Purpose::Secure;
+        }
+        self
     }
 }
 
@@ -164,6 +177,12 @@ where
             shell,
             viewport,
         );
+
+        if self.purpose != input_method::Purpose::Normal
+            && let iced::advanced::InputMethod::Enabled { purpose, .. } = shell.input_method_mut()
+        {
+            *purpose = self.purpose;
+        }
 
         let told = composing_after(event);
 
@@ -322,11 +341,12 @@ mod tests {
         other.layout(&mut tree, &(), &layout::Limits::new(Size::ZERO, Size::ZERO));
         let mut bus = Bus::new();
         let mut shell = Shell::new(&iced::window::Headless, Waker::noop(), &mut bus);
+        let size = tree.size;
 
         other.update(
             &mut tree,
             &Event::InputMethod(input_method::Event::Closed),
-            Layout::new(tree.size),
+            Layout::new(size),
             mouse::Cursor::Unavailable,
             &(),
             &mut shell,

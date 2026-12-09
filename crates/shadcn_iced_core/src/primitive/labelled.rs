@@ -8,8 +8,6 @@
 //! and presses it.
 use super::focus::Focus;
 use super::pointer::{Gesture, Press};
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, operation, tree};

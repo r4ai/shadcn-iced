@@ -17,8 +17,6 @@
 //! capture it, and the focus stays. [`cycle`] and [`focus_first`] run the
 //! same traversal over the content of an overlay, so that a modal dialog
 //! keeps the focus within it (a focus trap).
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::operation::{Focusable, Operation};

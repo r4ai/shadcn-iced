@@ -53,8 +53,6 @@
 use crate::animation;
 use crate::primitive::pointer;
 
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::shell::{Bus, Invalidation};
@@ -888,6 +886,18 @@ fn touch<Message, Theme, Renderer>(
             let velocity = touch.velocity(now);
             let flick = velocity.x.hypot(velocity.y) >= MIN_FLING;
 
+            // HEAD's scrollable only materializes its translation on a
+            // redraw: refresh it, so the check below sees the drag.
+            content.update(
+                &mut tree.children[0],
+                &Event::Window(window::Event::RedrawRequested(now)),
+                layout,
+                cursor,
+                renderer,
+                shell,
+                viewport,
+            );
+
             // Only a finger that scrolled something flings it.
             if flick
                 && animation::enabled()
@@ -948,6 +958,18 @@ fn fling<Message, Theme, Renderer>(
             step,
             position,
             layout,
+            renderer,
+            shell,
+            viewport,
+        );
+
+        // HEAD's scrollable only materializes its translation on a
+        // redraw: refresh it before measuring whether the step moved.
+        content.update(
+            &mut tree.children[0],
+            &Event::Window(window::Event::RedrawRequested(now)),
+            layout,
+            mouse::Cursor::Available(position),
             renderer,
             shell,
             viewport,

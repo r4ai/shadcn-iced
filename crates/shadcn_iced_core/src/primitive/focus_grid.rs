@@ -48,9 +48,7 @@ use iced::advanced::widget::operation::{Focusable, focusable};
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::{
-    Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector, mouse, touch,
-};
+use iced::{Color, Element, Event, Length, Point, Rectangle, Size, Vector, mouse, touch};
 
 use std::cell::Cell as Flag;
 

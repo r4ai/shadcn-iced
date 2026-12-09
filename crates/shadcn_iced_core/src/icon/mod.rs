@@ -9,8 +9,6 @@ pub mod lucide;
 
 use crate::font;
 
-use iced::Renderer;
-use iced::Theme;
 use iced::widget::{Text, text};
 use iced::{Center, Pixels};
 

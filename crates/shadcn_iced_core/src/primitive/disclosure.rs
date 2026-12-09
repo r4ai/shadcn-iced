@@ -19,8 +19,6 @@ use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
 
-use iced::Renderer;
-use iced::Theme;
 use iced::time::Instant;
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, window};
 

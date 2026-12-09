@@ -33,8 +33,6 @@ use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
 use iced::advanced::widget::{self, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 
-use iced::Renderer;
-use iced::Theme;
 use iced::keyboard::{self, key};
 use iced::time::{Duration, Instant};
 use iced::{
@@ -2022,6 +2020,7 @@ where
 
         // When it opens, or when the window is resized: the list is not
         // scrolled back while it is scrolled.
+
         if !self.closing && self.state.item_scroll != Some(scroll) {
             self.state.item_scroll = Some(scroll);
             let viewport = node.bounds();

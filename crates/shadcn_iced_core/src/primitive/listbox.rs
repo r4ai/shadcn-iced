@@ -19,8 +19,6 @@
 //! hand the keyboard to the listbox only while the focus is within it.
 use super::focus;
 use super::pointer::{self, Gesture};
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::operation::Animation as OpAnimation;

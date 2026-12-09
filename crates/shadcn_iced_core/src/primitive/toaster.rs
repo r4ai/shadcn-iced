@@ -37,8 +37,6 @@ use super::pointer::{self, Pointer};
 use super::tab;
 use crate::animation::{self, Easing, Fade, Transition};
 
-use iced::Renderer;
-use iced::Theme;
 use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -1279,8 +1277,10 @@ where
         let ids: Vec<u64> = self.toasts.iter().map(|toast| toast.id).collect();
 
         // The toasts are keyed by id, so that removing one keeps the state
-        // of the others.
-        if state.ids != ids {
+        // of the others. A fresh tree (whose state was seeded with the ids
+        // in `state()`) still has no children: HEAD's `Tree::new` does not
+        // diff, so rebuild then too.
+        if state.ids != ids || tree.children.len() != self.toasts.len() {
             let mut previous: HashMap<u64, Tree> =
                 state.ids.drain(..).zip(tree.children.drain(..)).collect();
 
@@ -1908,7 +1908,7 @@ mod tests {
         type Toasts = Toaster<'static, (), iced::Theme, ()>;
 
         let toasts = (1..=2)
-            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)))
+            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)._boxed()))
             .collect();
         let mut toaster: Toasts = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
             keyboard::Key::Character("t".into()),

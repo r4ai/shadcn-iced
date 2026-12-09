@@ -32,8 +32,6 @@ use iced::advanced::widget::{self, Id, Operation, Tree, Widget, tree};
 use iced::advanced::{Shell, overlay};
 use iced::time::{Duration, Instant};
 
-use iced::Renderer;
-use iced::Theme;
 use iced::keyboard::{self, key};
 use iced::{
     Background, Color, Element, Event, Length, Padding, Point, Rectangle, Size, Vector, alignment,
@@ -1078,6 +1076,18 @@ where
             _ => {}
         }
 
+        // An Escape that blurs the focused input of the content only
+        // leaves it (the input does not capture the key anymore): the
+        // layer is dismissed by the next Escape, like in Radix.
+        let escape_blurs_focus =
+            matches!(
+                event,
+                Event::Keyboard(keyboard::Event::KeyPressed {
+                    key: keyboard::Key::Named(key::Named::Escape),
+                    ..
+                })
+            ) && focus::is_text_input_focused(self.content, self.tree, content, renderer);
+
         self.content
             .update(self.tree, event, content, cursor, renderer, shell, &bounds);
 
@@ -1109,6 +1119,7 @@ where
                     key: keyboard::Key::Named(key::Named::Escape),
                     ..
                 }) = event
+                    && !escape_blurs_focus
                     && let Some(message) = self.on_dismiss
                 {
                     shell.publish(message.clone());
@@ -1143,7 +1154,7 @@ where
                 key: keyboard::Key::Named(key::Named::Escape),
                 ..
             }) if !self.modal => {
-                if let Some(message) = self.on_dismiss {
+                if !escape_blurs_focus && let Some(message) = self.on_dismiss {
                     shell.publish(message.clone());
                 }
             }
