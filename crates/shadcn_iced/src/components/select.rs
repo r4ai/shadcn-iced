@@ -28,8 +28,6 @@ use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, focus, listb
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
-use iced::Renderer;
-use iced::advanced::Widget as _;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{Meta, Operation, Tree, tree};
 use iced::advanced::{Shell, Widget, overlay, renderer};

@@ -20,7 +20,6 @@ use shadcn_iced_core::{Element, style, tokens};
 
 use iced::Renderer;
 use iced::advanced::Widget as _;
-use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, space};
 use iced::{Background, Length, Theme};
 

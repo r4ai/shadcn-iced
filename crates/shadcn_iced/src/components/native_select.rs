@@ -32,7 +32,6 @@ use shadcn_iced_core::primitive::listbox;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::shell::Bus;
 use iced::advanced::widget::{Meta, Operation, Tree, Widget, operation, tree};

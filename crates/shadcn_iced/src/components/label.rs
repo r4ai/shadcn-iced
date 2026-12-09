@@ -22,9 +22,8 @@
 //! # }
 //! ```
 use shadcn_iced_core::primitive::Labelled;
-use shadcn_iced_core::{Element, font, style};
+use shadcn_iced_core::{font, style};
 
-use iced::advanced::Widget as _;
 use iced::widget::{Text, text};
 use iced::{Renderer, Theme};
 

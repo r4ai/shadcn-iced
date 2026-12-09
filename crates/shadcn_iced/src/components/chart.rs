@@ -2744,8 +2744,12 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
         if tree.children.len() != len {
             tree.children.clear();
 
-            if let Some(legend) = &self.legend {
+            if let Some(legend) = &mut self.legend {
                 tree.children.push(Tree::new(legend));
+                // HEAD's `Tree::new` does not diff: build the subtree now,
+                // the layout that follows in this frame needs it.
+                let index = tree.children.len() - 1;
+                tree.children[index].diff(legend);
             }
 
             if self.chart.tooltip {

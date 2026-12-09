@@ -11,7 +11,6 @@
 use shadcn_iced_core::icon::Icon;
 use shadcn_iced_core::{Element, style, tokens};
 
-use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, rule, text};
 use iced::{Alignment, Length, Padding, Theme};

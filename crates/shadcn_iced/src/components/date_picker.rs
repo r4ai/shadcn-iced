@@ -340,14 +340,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for FocusOnOpen<'_, Message
                     keyboard::Key::Named(Named::Enter | Named::Space | Named::ArrowDown)
                 ) && !modifiers.control()
                     && !modifiers.alt()
-                    && !modifiers.logo() =>
+                    && !modifiers.logo()
+                    && tab::has_focus(|operation| {
+                        self.content
+                            .operate(tree, layout, viewport, renderer, operation)
+                    }) =>
             {
-                if tab::has_focus(|operation| {
-                    self.content
-                        .operate(tree, layout, viewport, renderer, operation)
-                }) {
-                    focus_grid::focus_when_shown();
-                }
+                focus_grid::focus_when_shown();
             }
             _ => {}
         }

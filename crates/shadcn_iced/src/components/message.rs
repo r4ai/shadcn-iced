@@ -19,7 +19,6 @@ use super::bubble::{Align, Bubble};
 
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Length, Padding, Theme};

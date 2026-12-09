@@ -9,7 +9,6 @@
 //! hover_card(button("@nextjs").variant(Variant::Link), iced::widget::text("The React Framework"))._boxed()
 //! # }
 //! ```
-use shadcn_iced_core::Element;
 use shadcn_iced_core::primitive::anchored::TouchOpen;
 use shadcn_iced_core::primitive::{Anchored, Side};
 

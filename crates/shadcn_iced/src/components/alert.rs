@@ -8,7 +8,6 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::Renderer;
-use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, text};
 use iced::{Background, Length, Padding, Theme};
 
@@ -185,3 +184,4 @@ pub fn style(theme: &Theme, variant: Variant) -> container::Style {
         ..container::Style::default()
     }
 }
+use iced::advanced::Widget as _;

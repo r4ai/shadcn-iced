@@ -14,7 +14,6 @@ use shadcn_iced_core::primitive::{Labelled, Pressable};
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::Renderer;
 use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;

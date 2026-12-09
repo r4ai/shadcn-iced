@@ -16,9 +16,8 @@ use shadcn_iced_core::primitive::{FocusWithin, composition};
 use shadcn_iced_core::theme::{alpha, tokens};
 use shadcn_iced_core::{Element, font, style};
 
-use iced::Renderer;
 use iced::advanced::Widget as _;
-use iced::widget::text_input::{self, Status, Style};
+use iced::widget::text_input::{Status, Style};
 use iced::widget::{Id, TextInput};
 use iced::{Background, Border, Color, Length, Pixels, Theme, border};
 
@@ -30,6 +29,7 @@ pub struct Input<'a, Message: Clone> {
     chromeless: bool,
     /// Whether the font size was set, rather than following the window.
     fixed_size: bool,
+    secure: bool,
 }
 
 /// Creates an [`Input`] with a placeholder and a value.
@@ -50,6 +50,7 @@ pub fn input<'a, Message: Clone + 'a>(
         icon: None,
         chromeless: false,
         fixed_size: false,
+        secure: false,
     }
 }
 
@@ -80,6 +81,7 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
 
     /// Hides the value, for passwords.
     pub fn secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
         self.raw = self.raw.secure(secure);
         self
     }
@@ -140,8 +142,9 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
     /// The keys pressed while a text is composed with an IME (the Japanese
     /// one, for example) are left to the IME (see [`composition`]).
     pub fn into_adaptive(self) -> Element<'a, Message> {
+        let secure = self.secure;
         if self.fixed_size {
-            return composition(self.into_text_input()).into();
+            return composition(self.into_text_input()).secure(secure).into();
         }
 
         composition(adaptive(
@@ -155,6 +158,7 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
                 })
             },
         ))
+        .secure(secure)
         ._boxed()
     }
 

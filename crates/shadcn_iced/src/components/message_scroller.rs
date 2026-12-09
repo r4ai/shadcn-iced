@@ -30,7 +30,6 @@ use shadcn_iced_core::primitive::scroll_keys;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, tokens};
 
-use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::scrollable::{self, Viewport};
 use iced::widget::{Column, Id, Scrollable, Stack, container};

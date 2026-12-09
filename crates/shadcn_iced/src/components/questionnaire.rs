@@ -28,7 +28,6 @@ use shadcn_iced_core::primitive::typeset::{TABULAR_NUMS, typeset};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::button::Status;
 use iced::widget::{Column, Row, container, space, text};

@@ -26,7 +26,6 @@ use shadcn_iced_core::primitive::anchored::group;
 use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, roving};
 use shadcn_iced_core::{Element, font, style, tokens};
 
-use iced::Renderer;
 use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{container, text};

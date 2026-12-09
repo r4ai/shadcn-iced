@@ -305,6 +305,7 @@ fn toast_style(theme: &Theme) -> container::Style {
 
 impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message> {
     fn from(toaster: Toaster<'a, Message>) -> Self {
+        use iced::advanced::Widget as _;
         use iced::alignment::{Horizontal, Vertical};
 
         let open = !toaster.toasts.is_empty();

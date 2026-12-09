@@ -5,7 +5,6 @@
 use shadcn_iced_core::theme::{alpha, tokens};
 use shadcn_iced_core::{Element, animation};
 
-use iced::Renderer;
 use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;

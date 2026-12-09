@@ -24,7 +24,6 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::Renderer;
-use iced::advanced::Widget as _;
 use iced::widget::button::{Status as ButtonStatus, Style};
 use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
@@ -325,3 +324,4 @@ pub fn trace<'a, Message: 'a>(
 ) -> Column<Element<'a, Message>> {
     Column::with_children(lines).spacing(8).width(Length::Fill)
 }
+use iced::advanced::Widget as _;
