@@ -366,7 +366,43 @@ impl<'a, Message, Theme> Widget<Message, Theme, iced::Renderer> for Typeset<'a, 
 
         #[cfg(not(feature = "wgpu-raw"))]
         {
-            let _ = (tree, renderer, theme, style, layout, viewport);
+            // vello-cpu has no `fill_raw`: draw the plain text instead,
+            // losing letter spacing, OpenType features and synthesized
+            // italics (an italic face still applies), rather than nothing.
+            let state = tree.state.downcast_ref::<State>();
+
+            let Some(key) = &state.key else {
+                return;
+            };
+
+            let color = (self.style)(theme).color.unwrap_or(style.text_color);
+            let mut font = key.font;
+
+            if key.italic {
+                let mut font_system = graphics::font_system().write().expect("Write font system");
+                if has_italic(font_system.raw(), font) {
+                    font.style = iced::font::Style::Italic;
+                }
+            }
+
+            renderer.fill_text(
+                iced::advanced::text::Text {
+                    content: key.content.clone(),
+                    bounds: Size::new(key.max_width.unwrap_or(state.size.width), state.size.height),
+                    size: Pixels(key.size),
+                    line_height: LineHeight::Absolute(Pixels(key.line_height)),
+                    font,
+                    align_x: key.align_x,
+                    align_y: alignment::Vertical::Top,
+                    shaping: text::Shaping::Advanced,
+                    wrapping: key.wrapping,
+                    ellipsis: iced::advanced::text::Ellipsis::None,
+                    hint_factor: None,
+                },
+                layout.bounds().position(),
+                color,
+                *viewport,
+            );
         }
     }
 }
