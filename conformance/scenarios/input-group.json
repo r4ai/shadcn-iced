@@ -49,6 +49,23 @@
         },
         {
           "snapshot": "hover"
+        },
+        {
+          "hover": {
+            "at": [760, 60]
+          }
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "input-focused"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "button-focused"
         }
       ]
     },

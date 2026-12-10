@@ -134,6 +134,16 @@ struct State {
 
 struct FocusQuery {
     focused: bool,
+    /// How many [`Outside`] wrappers the operation is in.
+    outside: usize,
+}
+
+/// Marks where the content of an [`Outside`] starts and ends, for a
+/// [`FocusQuery`] going through it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OutsideMarker {
+    Enter,
+    Exit,
 }
 
 /// Takes the focus away from every control.
@@ -219,7 +229,17 @@ impl Operation for FocusQuery {
         _bounds: Rectangle,
         state: &mut dyn operation::Focusable,
     ) {
-        self.focused |= state.is_focused();
+        if self.outside == 0 {
+            self.focused |= state.is_focused();
+        }
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn std::any::Any) {
+        match state.downcast_ref::<OutsideMarker>() {
+            Some(OutsideMarker::Enter) => self.outside += 1,
+            Some(OutsideMarker::Exit) => self.outside = self.outside.saturating_sub(1),
+            None => {}
+        }
     }
 }
 
@@ -325,7 +345,10 @@ where
             return;
         }
 
-        let mut query = FocusQuery { focused: false };
+        let mut query = FocusQuery {
+            focused: false,
+            outside: 0,
+        };
 
         self.content.as_widget_mut().operate(
             &mut tree.children[0],
@@ -469,6 +492,162 @@ where
     FocusWithin::new(content, style)
 }
 
+/// Content whose focus does not count for the [`FocusWithin`] around it,
+/// e.g. the buttons of an input group, which only shows its ring while its
+/// input is focused (`has-[[data-slot=input-group-control]:focus-visible]`).
+/// The content is focused and drawn as usual.
+pub struct Outside<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
+    content: Element<'a, Message, Theme, Renderer>,
+}
+
+/// Creates an [`Outside`].
+pub fn outside<'a, Message, Theme, Renderer>(
+    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+) -> Outside<'a, Message, Theme, Renderer> {
+    Outside {
+        content: content.into(),
+    }
+}
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Outside<'a, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer + 'a,
+{
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        self.content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        let bounds = layout.bounds();
+
+        operation.custom(None, bounds, &mut OutsideMarker::Enter);
+        self.content
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+        operation.custom(None, bounds, &mut OutsideMarker::Exit);
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.content.as_widget().draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout,
+            cursor,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.content.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor,
+            viewport,
+            renderer,
+        )
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: iced::Vector,
+    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            layout,
+            renderer,
+            viewport,
+            translation,
+        )
+    }
+}
+
+impl<'a, Message, Theme, Renderer> From<Outside<'a, Message, Theme, Renderer>>
+    for Element<'a, Message, Theme, Renderer>
+where
+    Message: 'a,
+    Theme: 'a,
+    Renderer: iced::advanced::Renderer + 'a,
+{
+    fn from(outside: Outside<'a, Message, Theme, Renderer>) -> Self {
+        Element::new(outside)
+    }
+}
+
 /// The keyboard focus of a control, with the `:focus-visible` heuristic of
 /// browsers.
 ///
@@ -563,7 +742,10 @@ pub fn is_focus_within<Message, Theme, Renderer>(
 where
     Renderer: iced::advanced::Renderer,
 {
-    let mut query = FocusQuery { focused: false };
+    let mut query = FocusQuery {
+        focused: false,
+        outside: 0,
+    };
 
     element
         .as_widget_mut()

@@ -43,6 +43,26 @@
         },
         {
           "snapshot": "checked"
+        },
+        {
+          "hover": {
+            "at": [760, 90]
+          }
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "switch-focused"
+        },
+        {
+          "press": "Space"
+        },
+        {
+          "snapshot": "unchecked-with-space"
         }
       ]
     },

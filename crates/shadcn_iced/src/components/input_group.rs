@@ -203,15 +203,19 @@ impl<'a, Message: Clone + 'a> From<InputGroup<'a, Message>> for Element<'a, Mess
             .width(Length::Fill);
 
         // `gap-2 py-1.5`
+        // The ring of the group is that of its input: a focused addon
+        // (a button) shows its own ring only.
         let addons = |items: Vec<Element<'a, Message>>, padding: Padding| {
             (!items.is_empty()).then(|| {
-                container(
-                    Row::with_children(items)
-                        .spacing(8)
-                        .align_y(Alignment::Center),
+                focus::outside(
+                    container(
+                        Row::with_children(items)
+                            .spacing(8)
+                            .align_y(Alignment::Center),
+                    )
+                    .padding(padding)
+                    .center_y(Length::Fill),
                 )
-                .padding(padding)
-                .center_y(Length::Fill)
             })
         };
 
