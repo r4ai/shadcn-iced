@@ -32,6 +32,8 @@ COMMANDS:
     add --all             Copy every component
     diff <NAME>...        Show which local copies differ from the registry
                           (exits with status 1 if any differs or is missing)
+    diff                  The same for the components found in the directory
+    diff --all            The same for every component
     view <NAME>           Print the source of a component
 
 OPTIONS:
@@ -77,6 +79,22 @@ fn utf8_args(args: impl Iterator<Item = OsString>) -> Result<Vec<String>, String
             .map_err(|arg| format!("argument {arg:?} is not valid UTF-8"))
     })
     .collect()
+}
+
+/// `println!`, which ends the program quietly once stdout is closed (e.g.
+/// piped into `head`) rather than panicking.
+macro_rules! outln {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+
+        if let Err(error) = writeln!(std::io::stdout(), $($arg)*) {
+            if error.kind() == std::io::ErrorKind::BrokenPipe {
+                std::process::exit(0);
+            }
+
+            panic!("failed printing to stdout: {error}");
+        }
+    }};
 }
 
 #[derive(Debug)]
@@ -146,7 +164,7 @@ fn with_options(
     let options = parse(args)?;
 
     if options.help {
-        println!("{HELP}");
+        outln!("{HELP}");
         return Ok(true);
     }
 
@@ -157,13 +175,13 @@ fn with_options(
 /// but has something to report with a failing exit status (`diff`).
 fn run(args: Vec<String>) -> Result<bool, String> {
     let Some((command, rest)) = args.split_first() else {
-        println!("{HELP}");
+        outln!("{HELP}");
         return Ok(true);
     };
 
     match command.as_str() {
         "-h" | "--help" | "help" => {
-            println!("{HELP}");
+            outln!("{HELP}");
             Ok(true)
         }
         "list" => match rest {
@@ -172,7 +190,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 Ok(true)
             }
             [flag] if flag == "-h" || flag == "--help" => {
-                println!("{HELP}");
+                outln!("{HELP}");
                 Ok(true)
             }
             [other, ..] => Err(format!("`list` takes no arguments, got `{other}`")),
@@ -183,7 +201,7 @@ fn run(args: Vec<String>) -> Result<bool, String> {
             let [name] = options.names.as_slice() else {
                 return Err("`view` takes exactly one component".to_owned());
             };
-            println!("{}", source(name)?);
+            outln!("{}", source(name)?);
             Ok(true)
         }),
         other => Err(format!(
@@ -418,7 +436,7 @@ fn list() {
         .unwrap_or(0);
 
     for (name, source) in registry::COMPONENTS {
-        println!("{:width$}  {}", name.replace('_', "-"), summary(source));
+        outln!("{:width$}  {}", name.replace('_', "-"), summary(source));
     }
 }
 
@@ -502,14 +520,14 @@ fn add(options: Options) -> Result<(), String> {
     };
 
     for name in &written {
-        println!(
+        outln!(
             "  added  {}",
             options.dir.join(format!("{name}.rs")).display()
         );
     }
 
     for name in &skipped {
-        println!(
+        outln!(
             "  exists {} (use --overwrite to replace it)",
             options.dir.join(format!("{name}.rs")).display()
         );
@@ -522,7 +540,7 @@ fn add(options: Options) -> Result<(), String> {
     }
 
     if !has_dependency(&options.dir, "shadcn_iced_core") {
-        println!("\nThe components need `shadcn_iced_core`:\n    cargo add shadcn_iced_core");
+        outln!("\nThe components need `shadcn_iced_core`:\n    cargo add shadcn_iced_core");
     }
 
     Ok(())
@@ -822,11 +840,17 @@ fn same_text(local: &str, upstream: &str) -> bool {
 /// Reports each component as same, modified or missing. Gives `false` if any
 /// is not the same, like `git diff --exit-code`.
 fn diff(options: Options) -> Result<bool, String> {
+    // Without names, the components found in the directory, which has to
+    // exist: a mistyped `--dir` would otherwise pass.
+    if options.names.is_empty() && !options.all && !options.dir.is_dir() {
+        return Err(format!("{}: no such directory", options.dir.display()));
+    }
+
     let names: Vec<String> = if options.names.is_empty() {
         registry::COMPONENTS
             .iter()
             .map(|(name, _)| (*name).to_owned())
-            .filter(|name| options.dir.join(format!("{name}.rs")).exists())
+            .filter(|name| options.all || options.dir.join(format!("{name}.rs")).exists())
             .collect()
     } else {
         options.names.clone()
@@ -838,14 +862,14 @@ fn diff(options: Options) -> Result<bool, String> {
         let upstream = localize(source(&name)?);
 
         match fs::read_to_string(&path) {
-            Ok(local) if same_text(&local, &upstream) => println!("  same     {name}"),
+            Ok(local) if same_text(&local, &upstream) => outln!("  same     {name}"),
             Ok(local) => {
                 let changed = diff_lines(&local, &upstream);
-                println!("  modified {name} (~{changed} lines differ)");
+                outln!("  modified {name} (~{changed} lines differ)");
                 clean = false;
             }
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                println!("  missing  {name}");
+                outln!("  missing  {name}");
                 clean = false;
             }
             Err(error) => return Err(format!("{}: {error}", path.display())),
@@ -1661,6 +1685,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(diff_of("button"), Ok(true));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diff_without_names_needs_the_directory_and_all_reports_the_missing() {
+        let dir = temp_dir("diff-all");
+        let d = dir.to_string_lossy().into_owned();
+        let missing = dir.join("nope").to_string_lossy().into_owned();
+
+        // A mistyped `--dir` is an error, not a clean diff.
+        let error = run(strings(&["diff", "--dir", &missing])).unwrap_err();
+        assert!(error.contains("no such directory"), "{error}");
+        // Named components are reported missing from it.
+        assert_eq!(
+            run(strings(&["diff", "--dir", &missing, "button"])),
+            Ok(false)
+        );
+
+        // Without any component: nothing differs, but `--all` misses them all.
+        assert_eq!(run(strings(&["diff", "--dir", &d])), Ok(true));
+        assert_eq!(run(strings(&["diff", "--all", "--dir", &d])), Ok(false));
+
+        run(strings(&["add", "--all", "--dir", &d])).unwrap();
+        assert_eq!(run(strings(&["diff", "--all", "--dir", &d])), Ok(true));
         let _ = fs::remove_dir_all(&dir);
     }
 
