@@ -41,7 +41,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|store| {
             store.set_editor("message", "");
         }),
-        "states" => Fixture::new(|store| {
+        "states" | "keyboard" => Fixture::new(|store| {
             narrow(
                 column![
                     editable(store, "value", false),
