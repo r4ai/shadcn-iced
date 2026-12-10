@@ -73,6 +73,22 @@
         { "expect": { "hidden": ["Next.js", "Astro"] } },
         { "snapshot": "closed-after-escape" }
       ]
+    },
+    {
+      "id": "collation",
+      "description": "Like the filter of Base UI (an Intl.Collator ignoring case, accents and punctuation), \"NEXT JS\" matches Next.js.",
+      "viewport": [360, 300],
+      "steps": [
+        { "click": { "at": [80, 32] } },
+        { "type": "NEXT JS" },
+        {
+          "expect": {
+            "visible": ["Next.js"],
+            "hidden": ["Nuxt.js", "SvelteKit", "Remix", "Astro"]
+          }
+        },
+        { "snapshot": "matched" }
+      ]
     }
   ]
 }

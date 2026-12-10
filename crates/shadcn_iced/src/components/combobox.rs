@@ -147,19 +147,20 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 
         let filter = (!combobox.query.is_empty()
             && Some(&combobox.query) != selected_label.as_ref())
-        .then(|| combobox.query.trim().to_lowercase());
+        .then(|| combobox.query.trim().to_owned());
 
         let disabled = combobox.disabled;
         let invalid = combobox.invalid;
 
         let mut input = super::input::input(&combobox.placeholder, &value)
             .chromeless(true)
-            // `px-2.5`, `pr-1.5` before the addon; less the 1px border.
+            // `px-2.5`, `pr-1.5` before the addon (inside the 1px border of
+            // the group), like the input of an input group.
             .padding(Padding {
                 top: 5.0,
                 right: 6.0,
                 bottom: 5.0,
-                left: 9.0,
+                left: 10.0,
             });
 
         if !disabled {
@@ -244,7 +245,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 
         for (value, label) in combobox.options {
             if let Some(filter) = &filter
-                && !label.to_lowercase().contains(filter)
+                && !contains(&label, filter)
             {
                 continue;
             }
@@ -323,5 +324,164 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             .offset(6.0)
             .close_on_select(true)
             .into()
+    }
+}
+
+/// Whether `label` contains `query` like the default filter of a Base UI
+/// combobox: an `Intl.Collator` with `sensitivity: "base"` and
+/// `ignorePunctuation`, comparing `query` with each slice of `label` of its
+/// length. Case and the accents of Latin letters do not count (`jose`
+/// matches `José`, `lodz` matches `Łódź`), nor do spaces and punctuation in
+/// the slice compared (`next js` matches `Next.js`, but `nextjs` does not).
+pub fn contains(label: &str, query: &str) -> bool {
+    let query: Vec<char> = query.chars().collect();
+
+    if query.is_empty() {
+        return true;
+    }
+
+    let key = |chars: &[char]| -> Vec<char> {
+        chars
+            .iter()
+            .filter(|c| !is_ignorable(**c))
+            .map(|c| fold(*c))
+            .collect()
+    };
+    let query_key = key(&query);
+    let label: Vec<char> = label.chars().collect();
+
+    label
+        .windows(query.len())
+        .any(|window| key(window) == query_key)
+}
+
+/// The characters a collator ignoring punctuation skips: spaces,
+/// punctuation (not symbols such as `$` or `+`), and combining marks (an
+/// accent, at the base strength).
+fn is_ignorable(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '!' | '"' | '#' | '%' | '&' | '\'' | '(' | ')' | '*' | ',' | '-' | '.' | '/' | ':'
+            | ';' | '?' | '@' | '[' | '\\' | ']' | '_' | '{' | '}'
+            | '\u{00a0}' | '\u{00a1}' | '\u{00ab}' | '\u{00b7}' | '\u{00bb}' | '\u{00bf}'
+            | '\u{2010}'..='\u{2014}' | '\u{2018}' | '\u{2019}' | '\u{201c}' | '\u{201d}'
+            | '\u{2026}' | '\u{3000}' | '\u{0300}'..='\u{036f}'
+    ) || c.is_whitespace()
+}
+
+/// A letter at the base strength of a collator: lowercase, and without the
+/// accents of the Latin letters of Latin-1 and Latin Extended-A and -B.
+fn fold(c: char) -> char {
+    match c {
+        '\u{00c0}'..='\u{00c5}'
+        | '\u{00e0}'..='\u{00e5}'
+        | '\u{0100}'..='\u{0105}'
+        | '\u{01cd}'..='\u{01ce}'
+        | '\u{01de}'..='\u{01e1}'
+        | '\u{01fa}'..='\u{01fb}'
+        | '\u{0200}'..='\u{0203}'
+        | '\u{0226}'..='\u{0227}' => 'a',
+        '\u{00c7}' | '\u{00e7}' | '\u{0106}'..='\u{010d}' => 'c',
+        '\u{00d0}' | '\u{00f0}' | '\u{010e}'..='\u{0111}' => 'd',
+        '\u{00c8}'..='\u{00cb}'
+        | '\u{00e8}'..='\u{00eb}'
+        | '\u{0112}'..='\u{011b}'
+        | '\u{0204}'..='\u{0207}'
+        | '\u{0228}'..='\u{0229}' => 'e',
+        '\u{011c}'..='\u{0123}' | '\u{01e6}'..='\u{01e7}' | '\u{01f4}'..='\u{01f5}' => 'g',
+        '\u{0124}'..='\u{0127}' | '\u{021e}'..='\u{021f}' => 'h',
+        '\u{00cc}'..='\u{00cf}'
+        | '\u{00ec}'..='\u{00ef}'
+        | '\u{0128}'..='\u{0130}'
+        | '\u{01cf}'..='\u{01d0}'
+        | '\u{0208}'..='\u{020b}' => 'i',
+        '\u{0134}'..='\u{0135}' | '\u{01f0}' => 'j',
+        '\u{0136}'..='\u{0137}' | '\u{01e8}'..='\u{01e9}' => 'k',
+        '\u{0139}'..='\u{0142}' => 'l',
+        '\u{00d1}' | '\u{00f1}' | '\u{0143}'..='\u{0148}' | '\u{01f8}'..='\u{01f9}' => 'n',
+        '\u{00d2}'..='\u{00d6}'
+        | '\u{00d8}'
+        | '\u{00f2}'..='\u{00f6}'
+        | '\u{00f8}'
+        | '\u{014c}'..='\u{0151}'
+        | '\u{01a0}'..='\u{01a1}'
+        | '\u{01d1}'..='\u{01d2}'
+        | '\u{01ea}'..='\u{01ed}'
+        | '\u{01fe}'..='\u{01ff}'
+        | '\u{020c}'..='\u{020f}'
+        | '\u{022a}'..='\u{0231}' => 'o',
+        '\u{0154}'..='\u{0159}' | '\u{0210}'..='\u{0213}' => 'r',
+        '\u{015a}'..='\u{0161}' | '\u{017f}' | '\u{0218}'..='\u{0219}' => 's',
+        '\u{0162}'..='\u{0165}' | '\u{021a}'..='\u{021b}' => 't',
+        '\u{00d9}'..='\u{00dc}'
+        | '\u{00f9}'..='\u{00fc}'
+        | '\u{0168}'..='\u{0173}'
+        | '\u{01af}'..='\u{01b0}'
+        | '\u{01d3}'..='\u{01dc}'
+        | '\u{0214}'..='\u{0217}' => 'u',
+        '\u{0174}'..='\u{0175}' => 'w',
+        '\u{00dd}'
+        | '\u{00fd}'
+        | '\u{00ff}'
+        | '\u{0176}'..='\u{0178}'
+        | '\u{0232}'..='\u{0233}' => 'y',
+        '\u{0179}'..='\u{017e}' => 'z',
+        _ => c.to_lowercase().next().unwrap_or(c),
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::contains;
+
+    /// Results of the `contains` filter of Base UI 1.9 (`Intl.Collator` of
+    /// Node 22).
+    #[test]
+    fn contains_matches_base_ui() {
+        let cases = [
+            ("Next.js", "next", true),
+            ("Next.js", "next.js", true),
+            ("Next.js", "next js", true),
+            ("Next.js", "nextjs", false),
+            ("Next.js", "NEXT", true),
+            ("José", "jose", true),
+            ("José", "JOSÉ", true),
+            ("Crème brûlée", "creme brulee", true),
+            ("Crème brûlée", "brûl", true),
+            ("naïve", "naive", true),
+            ("Ångström", "angstrom", true),
+            ("Łódź", "lodz", true),
+            ("Straße", "strasse", false),
+            ("Straße", "straße", true),
+            ("SvelteKit", "kit", true),
+            ("Nuxt.js", "t.j", true),
+            ("Nuxt.js", "tj", false),
+            ("Remix", "x", true),
+            ("Astro", "z", false),
+            ("a-b", "ab", false),
+            ("a-b", "a b", true),
+            ("a b", "a-b", true),
+            ("C++", "c++", true),
+            ("C++", "c+", true),
+            ("C#", "c", true),
+            ("$100", "100", true),
+            ("$100", "$1", true),
+            ("e-mail", "email", false),
+            ("Œuvre", "oeuvre", false),
+            ("Æsir", "aesir", false),
+            ("Ølstue", "olstue", true),
+            ("Ñandú", "nandu", true),
+            ("Çava", "cava", true),
+            ("Đorđe", "dorde", true),
+            ("Hello, World", "o, w", true),
+            ("Hello, World", "ow", false),
+            ("İstanbul", "istanbul", true),
+            ("ﬁne", "fine", false),
+            ("Ǆ", "dž", false),
+        ];
+
+        for (label, query, expected) in cases {
+            assert_eq!(contains(label, query), expected, "{query:?} in {label:?}");
+        }
     }
 }
