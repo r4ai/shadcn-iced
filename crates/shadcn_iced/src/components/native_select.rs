@@ -11,7 +11,7 @@
 //!   <kbd>Home</kbd> / <kbd>End</kbd> the first or the last one;
 //! - typing picks the next option starting with what was typed (characters
 //!   typed less than a second apart make up one search);
-//! - <kbd>Alt</kbd>+<kbd>↓</kbd>, <kbd>F4</kbd>, <kbd>Space</kbd> and
+//! - <kbd>Alt</kbd>+<kbd>↓</kbd> (or <kbd>↑</kbd>), <kbd>F4</kbd>, <kbd>Space</kbd> and
 //!   <kbd>Enter</kbd> open the list, and close it again, like
 //!   <kbd>Escape</kbd>.
 //!
@@ -477,8 +477,17 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        // `disabled:pointer-events-none`
+        // `disabled:pointer-events-none`; a control disabled while focused
+        // loses the focus, as in a browser.
         if self.disabled {
+            let state = tree.state.downcast_mut::<State>();
+
+            if state.focused {
+                state.focused = false;
+                state.visible = false;
+                shell.request_redraw();
+            }
+
             return;
         }
 
@@ -606,7 +615,7 @@ where
         let bounds = layout.bounds();
         let t = tokens(theme);
         let radius = radius(theme, self.size);
-        let focus_visible = state.focused && state.visible;
+        let focus_visible = !self.disabled && state.focused && state.visible;
 
         // `focus-visible:ring-3 focus-visible:ring-ring/50`, or
         // `aria-invalid:ring-3 aria-invalid:ring-destructive/20`.
