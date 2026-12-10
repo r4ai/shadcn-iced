@@ -21,7 +21,15 @@
         { "wait": 100 },
         { "expect": { "visible": ["Add to library"] } },
         { "press": "Escape" },
-        { "expect": { "hidden": ["Add to library"] } }
+        { "expect": { "hidden": ["Add to library"] } },
+        { "hover": { "at": [220, 120] } },
+        { "wait": 100 },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "focused" },
+        { "press": "Escape" },
+        { "wait": 100 },
+        { "snapshot": "focused-escaped" }
       ]
     },
     {

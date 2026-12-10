@@ -20,7 +20,15 @@
       "steps": [
         { "scroll": { "at": [100, 150], "delta": [0, 200] } },
         { "expect": { "hidden": ["Tags"] } },
-        { "snapshot": "scrolled" }
+        { "snapshot": "scrolled" },
+        { "click": { "at": [100, 150] } },
+        { "press": "End" },
+        { "wait": 600 },
+        { "snapshot": "end" },
+        { "press": "Home" },
+        { "wait": 600 },
+        { "expect": { "visible": ["Tags"] } },
+        { "snapshot": "home" }
       ]
     },
     {

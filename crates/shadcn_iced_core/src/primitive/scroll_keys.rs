@@ -52,7 +52,11 @@ pub struct ScrollKeys<'a, Message, Theme = iced::Theme, Renderer = iced::Rendere
     vertical: bool,
     horizontal: bool,
     outline: Option<Box<dyn Fn(&Theme, Status) -> Border + 'a>>,
+    rings: Option<RingsFn<'a, Theme>>,
 }
+
+/// Returns the rings drawn around a [`ScrollKeys`].
+type RingsFn<'a, Theme> = Box<dyn Fn(&Theme, Status) -> Vec<super::focus::Ring> + 'a>;
 
 /// Creates a [`ScrollKeys`] around `content`, which holds the scrollable.
 pub fn scroll_keys<'a, Message, Theme, Renderer>(
@@ -64,6 +68,7 @@ pub fn scroll_keys<'a, Message, Theme, Renderer>(
         vertical: true,
         horizontal: false,
         outline: None,
+        rings: None,
     }
 }
 
@@ -94,6 +99,14 @@ impl<'a, Message, Theme, Renderer> ScrollKeys<'a, Message, Theme, Renderer> {
     /// Draws a border over the bounds, depending on the [`Status`].
     pub fn outline(mut self, outline: impl Fn(&Theme, Status) -> Border + 'a) -> Self {
         self.outline = Some(Box::new(outline));
+        self
+    }
+
+    /// Draws rings *outside* of the bounds, depending on the [`Status`],
+    /// e.g. `focus-visible:ring-[3px] focus-visible:outline-1`. They are
+    /// drawn in a layer of their own, over the siblings.
+    pub fn rings(mut self, rings: impl Fn(&Theme, Status) -> Vec<super::focus::Ring> + 'a) -> Self {
+        self.rings = Some(Box::new(rings));
         self
     }
 }
@@ -350,11 +363,36 @@ where
             viewport,
         );
 
+        let status = *tree.state.downcast_ref::<Status>();
+
+        if let Some(rings) = &self.rings {
+            let rings = rings(theme, status);
+            let bounds = layout.bounds();
+            let spread = rings.iter().map(|ring| ring.width).fold(0.0, f32::max);
+
+            if let Some(clip) = bounds.expand(spread).intersection(viewport)
+                && !rings.is_empty()
+            {
+                renderer.with_layer(clip, |renderer| {
+                    for ring in &rings {
+                        renderer.fill_quad(
+                            renderer::Quad {
+                                bounds: bounds.expand(ring.width),
+                                border: ring.border(),
+                                ..renderer::Quad::default()
+                            },
+                            Color::TRANSPARENT,
+                        );
+                    }
+                });
+            }
+        }
+
         let Some(outline) = &self.outline else {
             return;
         };
 
-        let border = outline(theme, *tree.state.downcast_ref::<Status>());
+        let border = outline(theme, status);
 
         if border.width > 0.0 && border.color.a > 0.0 {
             renderer.fill_quad(
