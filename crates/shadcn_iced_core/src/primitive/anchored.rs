@@ -159,6 +159,7 @@ pub struct Anchored<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     anchor_tracker: Option<AnchorTracker>,
     touch_open: TouchOpen,
     menu_keys: bool,
+    keep_highlight: bool,
 }
 
 /// Where the anchor of open floating content is, for the content to point
@@ -216,6 +217,7 @@ where
             anchor_tracker: None,
             touch_open: TouchOpen::Hold,
             menu_keys: false,
+            keep_highlight: false,
         }
     }
 
@@ -279,6 +281,15 @@ where
     /// <kbd>Tab</kbd> cycles through its controls while it is open.
     pub fn menu_keys(mut self, menu: bool) -> Self {
         self.menu_keys = menu;
+        self
+    }
+
+    /// Opened from the anchor with the keyboard, the content keeps the
+    /// highlight it starts with, like the selected option of a select,
+    /// rather than highlighting its first or last item (see
+    /// [`Anchored::menu_keys`]).
+    pub fn keep_highlight(mut self, keep: bool) -> Self {
+        self.keep_highlight = keep;
         self
     }
 
@@ -492,6 +503,9 @@ struct State {
     /// Whether the content was opened with the keyboard and focuses its
     /// first control once shown.
     focus_content: bool,
+    /// Whether the content has been shown since it was last hidden, so that
+    /// its state (a highlight, a scroll offset) is still the one of then.
+    mounted: bool,
     /// Whether the open content was opened with the keyboard, directly or
     /// with the arrows from another menu of its group opened so: only then
     /// do the arrows open the next menu with its first item highlighted.
@@ -1058,6 +1072,11 @@ where
                 {
                     open_click(state, shell, self.on_open_change.as_deref());
                     opened_with_keyboard(state, self.menu_keys, named);
+
+                    if self.keep_highlight {
+                        state.replay = None;
+                    }
+
                     shell.capture_event();
                 }
             }
@@ -1587,8 +1606,20 @@ where
             now,
         );
 
-        // Closed content stays mounted while it fades out.
-        let floating = if open || state.presence.is_animating(now) {
+        // Closed content stays mounted while it fades out, then starts over
+        // the next time it opens, like content that React unmounts: a list
+        // highlights its selected item again rather than the last one the
+        // pointer hovered.
+        let shown = open || state.presence.is_animating(now);
+
+        if shown {
+            state.mounted = true;
+        } else if state.mounted {
+            state.mounted = false;
+            content_tree[0] = Tree::new(&self.content);
+        }
+
+        let floating = if shown {
             let anchor_bounds = layout.bounds() + translation;
             let point = match self.trigger {
                 Trigger::ContextMenu => state.point.map(|point| point + translation),

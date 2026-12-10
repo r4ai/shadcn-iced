@@ -409,6 +409,9 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
             // `Enter`, `Space` and the arrows open the list from the focused
             // trigger, and `Tab` closes it.
             .menu_keys(true)
+            // Opened with the keyboard, the selected option stays
+            // highlighted, as in Base UI.
+            .keep_highlight(selected_index.is_some())
             .modal(true)
             // `focus-visible:border-ring focus-visible:ring-3`, once
             // dismissed with the keyboard.
