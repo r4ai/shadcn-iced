@@ -68,6 +68,7 @@ export default {
   basic,
   reopen: basic,
   keyboard: basic,
+  "keyboard-reopen": basic,
   "below-trigger": () => (
     <Select items={items}>
       <SelectTrigger className="w-full max-w-48">

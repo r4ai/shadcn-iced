@@ -46,6 +46,29 @@
       ]
     },
     {
+      "id": "keyboard-reopen",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "click": "Grapes" },
+        { "expect": { "hidden": ["Apple"] } },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Fruits", "Apple", "Pineapple"] } },
+        { "snapshot": "reopened-with-enter" },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Grapes"], "hidden": ["Apple", "Fruits"] } },
+        { "press": "ArrowDown" },
+        { "expect": { "visible": ["Fruits", "Apple", "Pineapple"] } },
+        { "snapshot": "reopened-with-arrow" },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Grapes"], "hidden": ["Apple", "Fruits"] } },
+        { "press": "Enter" },
+        { "press": "Escape" },
+        { "expect": { "hidden": ["Apple", "Fruits"] } },
+        { "snapshot": "dismissed-with-escape" }
+      ]
+    },
+    {
       "id": "keyboard",
       "viewport": [320, 300],
       "steps": [

@@ -1077,6 +1077,23 @@ where
                         state.replay = None;
                     }
 
+                    // The focus moves into the content, as in a browser: the
+                    // anchor shows no ring while it is open, and its focus
+                    // ring shows it again once dismissed with the keyboard.
+                    if self.focus_ring.is_some() {
+                        focus::for_each_control(
+                            anchor,
+                            anchor_tree,
+                            layout,
+                            renderer,
+                            |_, focus| {
+                                if focus.is_focused() {
+                                    focus.focus_with_pointer();
+                                }
+                            },
+                        );
+                    }
+
                     shell.capture_event();
                 }
             }
