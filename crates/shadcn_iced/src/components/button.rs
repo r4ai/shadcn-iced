@@ -172,6 +172,9 @@ pub struct Button<'a, Message> {
     vertical: bool,
     rounded: bool,
     expanded: bool,
+    /// Replaces the focus ring, given whether the focus is visible.
+    ring:
+        Option<Box<dyn Fn(&Theme, bool) -> Option<shadcn_iced_core::primitive::focus::Ring> + 'a>>,
 }
 
 /// Creates a [`Button`] with a text label.
@@ -204,6 +207,7 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
             vertical: false,
             rounded: false,
             expanded: false,
+            ring: None,
         }
     }
 
@@ -321,6 +325,16 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
         self.width = Some(width.into());
         self
     }
+
+    /// Replaces the focus ring (`focus-visible:ring-3`), given whether the
+    /// focus is visible, e.g. for a ring always shown.
+    pub(crate) fn ring_with(
+        mut self,
+        ring: impl Fn(&Theme, bool) -> Option<shadcn_iced_core::primitive::focus::Ring> + 'a,
+    ) -> Self {
+        self.ring = Some(Box::new(ring));
+        self
+    }
 }
 
 impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message> {
@@ -408,6 +422,7 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
         let rounded = button.rounded;
         let expanded = button.expanded;
         let text_color = button.text_color;
+        let custom_ring = button.ring;
         let radius = move |t: &shadcn_iced_core::Tokens| {
             if rounded {
                 f32::MAX
@@ -476,6 +491,10 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
             // `focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40`
             // for destructive buttons
             .ring(move |theme, _status, focused| {
+                if let Some(ring) = &custom_ring {
+                    return ring(theme, focused);
+                }
+
                 focused.then(|| {
                     let t = tokens(theme);
                     // The ring follows the corners of the button: square

@@ -37,7 +37,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             ])
             .into())
         }),
-        "collapsible" => Fixture::new(|store| {
+        "collapsible" | "keyboard" => Fixture::new(|store| {
             sm(trace([
                 trace_line("Thought for 5s")
                     .icon(lucide::CIRCLE_CHECK)

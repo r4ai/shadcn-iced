@@ -754,6 +754,43 @@ where
     query.focused
 }
 
+/// Reports whether a descendant of a widget is focused, including those
+/// [`outside`] of it.
+pub fn has_focus<Message, Theme, Renderer>(
+    element: &mut Element<'_, Message, Theme, Renderer>,
+    tree: &mut Tree,
+    layout: Layout<'_>,
+    renderer: &Renderer,
+) -> bool
+where
+    Renderer: iced::advanced::Renderer,
+{
+    struct Any(bool);
+
+    impl Operation for Any {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+            operate(self);
+        }
+
+        fn focusable(
+            &mut self,
+            _id: Option<&Id>,
+            _bounds: Rectangle,
+            state: &mut dyn operation::Focusable,
+        ) {
+            self.0 |= state.is_focused();
+        }
+    }
+
+    let mut query = Any(false);
+
+    element
+        .as_widget_mut()
+        .operate(tree, layout, renderer, &mut query);
+
+    query.0
+}
+
 /// An operation visiting the [`Focus`] states of controls, in order.
 pub(crate) struct Controls<F: FnMut(usize, &mut Focus) + Send> {
     pub(crate) index: usize,

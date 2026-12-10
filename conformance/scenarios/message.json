@@ -5,6 +5,33 @@
     { "id": "conversation", "viewport": [416, 260] },
     { "id": "header-footer", "viewport": [416, 190] },
     { "id": "actions", "viewport": [416, 190] },
-    { "id": "attachment", "viewport": [416, 150] }
+    { "id": "attachment", "viewport": [416, 150] },
+    {
+      "id": "keyboard",
+      "viewport": [
+        416,
+        190
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-1"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-3"
+        }
+      ]
+    }
   ]
 }

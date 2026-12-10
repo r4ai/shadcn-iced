@@ -3,11 +3,13 @@
 //! Port of <https://ui.shadcn.com/docs/components/breadcrumb>.
 use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::primitive::Pressable;
+use shadcn_iced_core::primitive::focus::Ring;
+use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
-use iced::{Alignment, Theme};
+use iced::{Alignment, Color, Theme, border};
 
 enum Item<'a, Message> {
     Link(String, Option<Message>),
@@ -94,10 +96,28 @@ impl<'a, Message: Clone + 'a> From<Breadcrumb<'a, Message>> for Element<'a, Mess
                     .on_press_maybe(on_press)
                     .style(link_style);
 
-                    // Like an `<a href>`, Tab reaches a link; it shows the
-                    // focus ring of the other controls.
+                    // Like an `<a href>`, Tab reaches a link; without focus
+                    // styles of its own, it shows the outline of the base
+                    // layer (`outline-ring/50`), drawn by Chromium as a 2px
+                    // ring with slightly rounded corners over a white one,
+                    // seen around it on dark backgrounds.
                     if interactive {
-                        super::button::focus_ring(link, |t| t.radius_sm()).into()
+                        link.focusable(true)
+                            .ring(|_theme, _status, focused| {
+                                focused.then(|| Ring {
+                                    color: Color::WHITE,
+                                    width: 3.0,
+                                    radius: border::radius(1.0),
+                                })
+                            })
+                            .outline(|theme, _status, focused| {
+                                focused.then(|| Ring {
+                                    color: alpha(tokens(theme).palette.ring, 0.5),
+                                    width: 2.0,
+                                    radius: border::radius(1.0),
+                                })
+                            })
+                            .into()
                     } else {
                         link.into()
                     }

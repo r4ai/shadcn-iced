@@ -53,6 +53,7 @@ pub struct ScrollKeys<'a, Message, Theme = iced::Theme, Renderer = iced::Rendere
     horizontal: bool,
     outline: Option<Box<dyn Fn(&Theme, Status) -> Border + 'a>>,
     rings: Option<RingsFn<'a, Theme>>,
+    focusable: bool,
 }
 
 /// Returns the rings drawn around a [`ScrollKeys`].
@@ -69,6 +70,7 @@ pub fn scroll_keys<'a, Message, Theme, Renderer>(
         horizontal: false,
         outline: None,
         rings: None,
+        focusable: false,
     }
 }
 
@@ -108,6 +110,36 @@ impl<'a, Message, Theme, Renderer> ScrollKeys<'a, Message, Theme, Renderer> {
     pub fn rings(mut self, rings: impl Fn(&Theme, Status) -> Vec<super::focus::Ring> + 'a) -> Self {
         self.rings = Some(Box::new(rings));
         self
+    }
+
+    /// Makes it a stop of the <kbd>Tab</kbd> order, like a scrollable
+    /// `div` with `tabIndex={0}`: reached with the keyboard, its focus is
+    /// visible. To the focus operations (and so to a
+    /// [`FocusWithin`](super::FocusWithin) around it), it is focused only
+    /// while its focus is visible, as a `has-[:focus-visible]` selector
+    /// sees it. Defaults to `false`.
+    pub fn focusable(mut self, focusable: bool) -> Self {
+        self.focusable = focusable;
+        self
+    }
+}
+
+/// The [`Status`] of a focusable [`ScrollKeys`], for the focus operations.
+struct Focusable<'a>(&'a mut Status);
+
+impl operation::Focusable for Focusable<'_> {
+    fn is_focused(&self) -> bool {
+        self.0.focus_visible
+    }
+
+    fn focus(&mut self) {
+        self.0.focused = true;
+        self.0.focus_visible = true;
+    }
+
+    fn unfocus(&mut self) {
+        self.0.focused = false;
+        self.0.focus_visible = false;
     }
 }
 
@@ -216,6 +248,14 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
+        if self.focusable {
+            operation.focusable(
+                None,
+                layout.bounds(),
+                &mut Focusable(tree.state.downcast_mut::<Status>()),
+            );
+        }
+
         self.content.as_widget_mut().operate(
             &mut tree.children[0],
             layout.children().next().unwrap(),
@@ -249,7 +289,9 @@ where
         }
 
         // Tab moves the focus to a control: the keys are its own, no longer
-        // those of the area clicked last.
+        // those of the area clicked last. A focusable area reached with
+        // the keyboard is blurred by the focus operation instead, which needs
+        // to see it focused to move on from it.
         if let Event::Keyboard(keyboard::Event::KeyPressed {
             key: keyboard::Key::Named(key::Named::Tab),
             ..
@@ -257,7 +299,8 @@ where
         {
             let status = tree.state.downcast_mut::<Status>();
 
-            if status.focused || status.focus_visible {
+            if (status.focused || status.focus_visible) && !(self.focusable && status.focus_visible)
+            {
                 status.focused = false;
                 status.focus_visible = false;
                 shell.request_redraw();
