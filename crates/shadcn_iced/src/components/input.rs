@@ -143,10 +143,14 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
     /// was set.
     ///
     /// The keys pressed while a text is composed with an IME (the Japanese
-    /// one, for example) are left to the IME (see [`composition`](mod@composition)).
+    /// one, for example) are left to the IME (see [`composition`](mod@composition)),
+    /// and <kbd>Tab</kbd> selects the text of the input it focuses, like
+    /// browsers do.
     pub fn into_adaptive(self) -> Element<'a, Message> {
         if self.fixed_size {
-            return composition(self.into_text_input()).into();
+            return composition(self.into_text_input())
+                .select_on_tab(true)
+                .into();
         }
 
         composition(adaptive(
@@ -160,6 +164,7 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
                 })
             },
         ))
+        .select_on_tab(true)
         .into()
     }
 

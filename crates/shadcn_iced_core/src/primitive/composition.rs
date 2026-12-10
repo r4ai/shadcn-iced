@@ -70,6 +70,18 @@ fn composing_after(event: &Event) -> Option<bool> {
 /// [module documentation](self).
 pub struct Composition<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
+    select_on_tab: bool,
+}
+
+impl<Message, Theme, Renderer> Composition<'_, Message, Theme, Renderer> {
+    /// Selects the whole text when <kbd>Tab</kbd> (or
+    /// <kbd>Shift</kbd>+<kbd>Tab</kbd>) moves the focus to the input, like
+    /// browsers do for an `<input>` (not a `<textarea>`), so that typing
+    /// replaces it.
+    pub fn select_on_tab(mut self, select: bool) -> Self {
+        self.select_on_tab = select;
+        self
+    }
 }
 
 /// Wraps a text input in a [`Composition`].
@@ -78,6 +90,7 @@ pub fn composition<'a, Message, Theme, Renderer>(
 ) -> Composition<'a, Message, Theme, Renderer> {
     Composition {
         content: content.into(),
+        select_on_tab: false,
     }
 }
 
@@ -85,6 +98,10 @@ pub fn composition<'a, Message, Theme, Renderer>(
 struct State {
     /// Whether the input is composing.
     composing: bool,
+    /// Whether the input was focused, to notice when it gets the focus.
+    focused: bool,
+    /// Whether <kbd>Tab</kbd> was the last input, which moves the focus.
+    tab: bool,
 }
 
 impl Drop for State {
@@ -94,6 +111,67 @@ impl Drop for State {
         if self.composing {
             let _ = COMPOSING.try_with(|composing| composing.set(false));
         }
+    }
+}
+
+impl<Message, Theme, Renderer> Composition<'_, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer,
+{
+    /// Selects the text of the input once <kbd>Tab</kbd> moved the focus to
+    /// it: the operation moving the focus runs after the key, so the input
+    /// notices the focus on the next event.
+    fn select_if_tabbed_into(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+    ) {
+        let focused =
+            focus::is_focus_within(&mut self.content, &mut tree.children[0], layout, renderer);
+        let state = tree.state.downcast_mut::<State>();
+
+        if focused && !state.focused && state.tab {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                layout,
+                renderer,
+                &mut SelectAll,
+            );
+        }
+
+        let state = tree.state.downcast_mut::<State>();
+        state.focused = focused;
+
+        match event {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(keyboard::key::Named::Tab),
+                ..
+            }) => state.tab = true,
+            Event::Keyboard(keyboard::Event::KeyPressed { .. })
+            | Event::Mouse(mouse::Event::ButtonPressed(_))
+            | Event::Touch(touch::Event::FingerPressed { .. }) => state.tab = false,
+            _ => {}
+        }
+    }
+}
+
+/// Selects the whole text of the text inputs.
+struct SelectAll;
+
+impl Operation for SelectAll {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn text_input(
+        &mut self,
+        _id: Option<&iced::advanced::widget::Id>,
+        _bounds: Rectangle,
+        state: &mut dyn iced::advanced::widget::operation::TextInput,
+    ) {
+        state.select_all();
     }
 }
 
@@ -160,6 +238,10 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        if self.select_on_tab {
+            self.select_if_tabbed_into(tree, event, layout, renderer);
+        }
+
         let composing = tree.state.downcast_ref::<State>().composing;
 
         // The keys of the IME are not for the input.
@@ -333,7 +415,10 @@ mod tests {
     #[test]
     fn an_input_removed_while_composing_ends_its_composition() {
         COMPOSING.set(true);
-        let composing = State { composing: true };
+        let composing = State {
+            composing: true,
+            ..State::default()
+        };
         drop(State::default());
         assert!(is_composing());
 
