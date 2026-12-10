@@ -6,7 +6,9 @@
 //! [`Roving`] implements this around controls that keep a
 //! [`Focus`](super::focus::Focus) (e.g. focusable
 //! [`Pressable`](super::Pressable)s, made [`tab_stop(false)`] except for the
-//! current item), skipping disabled ones and wrapping around.
+//! current item), skipping disabled ones and wrapping around. While one of
+//! them has the focus, it is the group's only stop, so that
+//! <kbd>Shift</kbd>+<kbd>Tab</kbd> leaves the group from any of them.
 //!
 //! [`tab_stop(false)`]: super::Pressable::tab_stop
 use super::focus;
@@ -153,9 +155,39 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+        let only = self.only.as_ref();
+        let mut focused = false;
+
+        for_each_control(
+            &mut self.content,
+            tree,
+            layout,
+            renderer,
+            only,
+            |_, focus| {
+                focused |= focus.is_focused();
+            },
+        );
+
+        if focused {
+            // While a control has the focus, it is the only one in the tab
+            // order (a roving `tabindex`), so that Shift+Tab leaves the group
+            // instead of going back to its first stop.
+            self.content.as_widget_mut().operate(
+                tree,
+                layout,
+                renderer,
+                &mut FocusedStop {
+                    inner: operation,
+                    only,
+                    skip: None,
+                },
+            );
+        } else {
+            self.content
+                .as_widget_mut()
+                .operate(tree, layout, renderer, operation);
+        }
     }
 
     fn update(
@@ -288,6 +320,89 @@ where
 {
     fn from(widget: Roving<'a, Message, Theme, Renderer>) -> Self {
         Element::new(widget)
+    }
+}
+
+/// Forwards an [`Operation`], but for the controls of a group (those reported
+/// with the id `only`, or every control without an id of its own) that do
+/// not have the focus: they are left out of the tab order.
+struct FocusedStop<'a, 'b> {
+    inner: &'a mut dyn Operation,
+    only: Option<&'b Id>,
+    /// The bounds of the last control seen, if it does not have the focus:
+    /// its [`Pressable`](super::Pressable) reports it as focusable next.
+    skip: Option<Rectangle>,
+}
+
+impl Operation for FocusedStop<'_, '_> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        let only = self.only;
+
+        self.inner.traverse(&mut |inner| {
+            operate(&mut FocusedStop {
+                inner,
+                only,
+                skip: None,
+            });
+        });
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        self.skip = None;
+        self.inner.container(id, bounds);
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        translation: Vector,
+        state: &mut dyn iced::advanced::widget::operation::Scrollable,
+    ) {
+        self.skip = None;
+        self.inner
+            .scrollable(id, bounds, content_bounds, translation, state);
+    }
+
+    fn focusable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        state: &mut dyn iced::advanced::widget::operation::Focusable,
+    ) {
+        if self.skip.take() != Some(bounds) {
+            self.inner.focusable(id, bounds, state);
+        }
+    }
+
+    fn text_input(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        state: &mut dyn iced::advanced::widget::operation::TextInput,
+    ) {
+        self.skip = None;
+        self.inner.text_input(id, bounds, state);
+    }
+
+    fn text(&mut self, id: Option<&Id>, bounds: Rectangle, text: &str) {
+        self.skip = None;
+        self.inner.text(id, bounds, text);
+    }
+
+    fn custom(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+        let control = match self.only {
+            Some(only) => id == Some(only),
+            None => id.is_none(),
+        };
+
+        self.skip = match state.downcast_ref::<focus::Focus>() {
+            Some(focus) if control && !focus.is_focused() => Some(bounds),
+            _ => None,
+        };
+
+        self.inner.custom(id, bounds, state);
     }
 }
 

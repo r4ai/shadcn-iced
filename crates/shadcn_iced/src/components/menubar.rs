@@ -89,8 +89,8 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
                 )
                 .padding([2, 6])
                 .style(trigger_style)
-                // A roving group: `Tab` reaches the first trigger, or the
-                // focused one.
+                // A roving group: `Tab` reaches the first trigger, and
+                // leaves the group from the focused one.
                 .focusable(true)
                 .tab_stop(index == 0)
                 // `focus-visible:ring-3`
