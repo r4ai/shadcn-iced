@@ -55,9 +55,11 @@ impl App {
                             .on_press(Message::Pick("Playground")),
                     )
                     .item(
+                        // With nested items, hidden while collapsed.
                         item("Models")
                             .icon(lucide::BOT)
-                            .on_press(Message::Pick("Models")),
+                            .on_press(Message::Pick("Models"))
+                            .child(item("Explorer").on_press(Message::Pick("Explorer"))),
                     ),
             )
             .collapsed(collapsed)

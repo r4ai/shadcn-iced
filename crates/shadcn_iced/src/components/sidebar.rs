@@ -478,8 +478,14 @@ fn menu_button<'a, Message: Clone + 'a>(
         .hidden(!collapsed)
         .into();
 
-    if item.children.is_empty() || collapsed {
+    if item.children.is_empty() {
         return button;
+    }
+
+    // `group-data-[collapsible=icon]:hidden`: the nested items are hidden,
+    // the button stays first in its column, keeping its state (its focus).
+    if collapsed {
+        return Column::new().push(button).into();
     }
 
     // `SidebarMenuSub`: `mx-3.5 translate-x-px border-l px-2.5 py-0.5
