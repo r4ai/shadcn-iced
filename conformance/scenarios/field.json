@@ -73,6 +73,66 @@
     {
       "id": "separator",
       "viewport": [768, 200]
+    },
+    {
+      "id": "label-click",
+      "viewport": [
+        768,
+        96
+      ],
+      "steps": [
+        {
+          "click": "Multi-factor authentication"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "snapshot": "clicked"
+        },
+        {
+          "press": "Space"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "snapshot": "space"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "snapshot": "tab"
+        }
+      ]
+    },
+    {
+      "id": "label-focus",
+      "viewport": [
+        768,
+        136
+      ],
+      "steps": [
+        {
+          "click": "Username"
+        },
+        {
+          "press": "a"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "typed"
+        }
+      ]
     }
   ]
 }
