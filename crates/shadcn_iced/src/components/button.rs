@@ -478,14 +478,14 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
             .ring(move |theme, _status, focused| {
                 focused.then(|| {
                     let t = tokens(theme);
-                    // The ring has a single radius: square around the
-                    // inner buttons of a group.
+                    // The ring follows the corners of the button: square
+                    // where it joins the others of a group.
                     let mut ring = style::ring(
                         &t,
-                        if position == style::Position::Middle {
-                            0.0
+                        if vertical {
+                            position.vertical_radius(radius(&t))
                         } else {
-                            radius(&t)
+                            position.radius(radius(&t))
                         },
                     );
 

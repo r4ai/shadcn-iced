@@ -37,7 +37,12 @@
         { "snapshot": "page-3" },
         { "click": "5" },
         { "expect": { "visible": ["1", "2", "3", "4", "5"] } },
-        { "snapshot": "page-5" }
+        { "snapshot": "page-5" },
+        { "hover": { "at": [5, 5] } },
+        { "press": "Shift+Tab" },
+        { "snapshot": "page-4-focused" },
+        { "press": "Enter" },
+        { "snapshot": "page-4-selected" }
       ]
     }
   ]

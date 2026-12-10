@@ -40,19 +40,21 @@ pub struct Ring {
 
 impl Ring {
     /// The border drawn around the bounds expanded by the width of the
-    /// ring, following the radius of each corner.
+    /// ring, following the radius of each corner. Like the spread of a CSS
+    /// `box-shadow`, a square corner stays square.
     pub fn border(&self) -> Border {
         let radius = self.radius;
         let width = self.width;
+        let grow = |radius: f32| if radius > 0.0 { radius + width } else { 0.0 };
 
         Border {
             color: self.color,
             width,
             radius: border::Radius {
-                top_left: radius.top_left + width,
-                top_right: radius.top_right + width,
-                bottom_right: radius.bottom_right + width,
-                bottom_left: radius.bottom_left + width,
+                top_left: grow(radius.top_left),
+                top_right: grow(radius.top_right),
+                bottom_right: grow(radius.bottom_right),
+                bottom_left: grow(radius.bottom_left),
             },
         }
     }
