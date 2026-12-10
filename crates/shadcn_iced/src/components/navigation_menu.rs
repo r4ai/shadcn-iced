@@ -4,11 +4,13 @@
 //!
 //! A trigger reveals its panel on hover, or with a tap on a touch screen
 //! (a second tap, a tap outside or on another trigger closes it). Its
-//! triggers and links take the keyboard focus, like Radix: <kbd>←</kbd> /
+//! triggers and links take the keyboard focus, like Base UI: <kbd>←</kbd> /
 //! <kbd>→</kbd> move it between them, <kbd>Enter</kbd>, <kbd>Space</kbd>
-//! or <kbd>↓</kbd> open the panel of a trigger and focus its first link,
-//! <kbd>Tab</kbd> cycles through the links of the open panel, and
-//! <kbd>Escape</kbd> closes it, the focus back on the trigger.
+//! or <kbd>↓</kbd> open the panel of a trigger, the focus staying on it,
+//! <kbd>Tab</kbd> moves into the open panel and through its links (from
+//! its first one, <kbd>Shift+Tab</kbd> goes back to the trigger; from its
+//! last one, <kbd>Tab</kbd> moves on, closing it), and <kbd>Escape</kbd> closes it,
+//! the focus back on the trigger.
 //!
 //! ```no_run
 //! # use shadcn_iced::navigation_menu::{navigation_menu, link};
@@ -94,7 +96,7 @@ fn focus_bg(style: Style, theme: &Theme, focused: bool) -> Style {
     }
 }
 
-/// The focus ring of triggers and links (`focus-visible:ring-[3px]
+/// The focus ring of triggers and top-level links (`focus-visible:ring-[3px]
 /// focus-visible:ring-ring/50`), around a control of the given radius.
 fn focus_ring(
     theme: &Theme,
@@ -157,8 +159,8 @@ pub fn link<'a, Message: Clone + 'a>(
     .padding(8)
     .width(Length::Fill)
     .focus_style(|theme, status, focused| focus_bg(link_style(theme, status), theme, focused))
+    // `**:data-[slot=navigation-menu-link]:focus:ring-0` on the content.
     .focusable(true)
-    .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_md()))
     .into()
 }
 
@@ -184,8 +186,8 @@ pub fn icon_link<'a, Message: Clone + 'a>(
     .padding(8)
     .width(Length::Fill)
     .focus_style(|theme, status, focused| focus_bg(link_style(theme, status), theme, focused))
+    // `**:data-[slot=navigation-menu-link]:focus:ring-0` on the content.
     .focusable(true)
-    .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_md()))
     .into()
 }
 

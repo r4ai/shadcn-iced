@@ -514,6 +514,12 @@ struct State {
     /// Whether the content was opened with the keyboard and focuses its
     /// first control once shown.
     focus_content: bool,
+    /// Whether the anchor had the focus when last updated: <kbd>Tab</kbd>
+    /// from it moves into open hover content (a navigation menu).
+    anchor_focus: bool,
+    /// Whether the anchor has to show (`Some(true)`) or hide its focus
+    /// ring, which it keeps while the focus is in hover content.
+    anchor_ring: Option<bool>,
     /// Whether the content has been shown since it was last hidden, so that
     /// its state (a highlight, a scroll offset) is still the one of then.
     mounted: bool,
@@ -918,6 +924,27 @@ where
     ) {
         pointer::observe(event);
 
+        // The focus moved into hover content, or back to the anchor, which
+        // kept it all along: only its ring shows it.
+        if let Some(show) = tree.state.downcast_mut::<State>().anchor_ring.take() {
+            focus::for_each_control(
+                &mut self.anchor,
+                &mut tree.children[0],
+                layout,
+                renderer,
+                |_, focus| {
+                    if focus.is_focused() {
+                        if show {
+                            focus.focus_with_keyboard();
+                        } else {
+                            focus.focus_with_pointer();
+                        }
+                    }
+                },
+            );
+            shell.request_redraw();
+        }
+
         let was_captured = shell.is_event_captured();
         let bounds = layout.bounds();
 
@@ -1066,6 +1093,10 @@ where
                 .operate(anchor_tree, layout, renderer, &mut focused);
             focused.0
         };
+
+        if !self.menu_keys && matches!(self.trigger, Trigger::Hover { .. }) {
+            state.anchor_focus = anchor_focused();
+        }
 
         match &self.trigger {
             Trigger::Controlled { .. } => {}
@@ -1254,7 +1285,16 @@ where
                             state.pinned = true;
                             state.pinned_by_keyboard = true;
                             state.suppressed = false;
-                            opened_with_keyboard(state, self.menu_keys, key::Named::ArrowDown);
+
+                            // A submenu highlights its first item; the focus
+                            // stays on the trigger of a navigation menu, and
+                            // `Tab` moves it into the panel (Base UI).
+                            if self.menu_keys {
+                                opened_with_keyboard(state, true, key::Named::ArrowDown);
+                            } else {
+                                state.keyboard = true;
+                            }
+
                             shell.capture_event();
                         } else if state.pinned_by_keyboard
                             && let Event::Keyboard(_) = event
@@ -2319,8 +2359,13 @@ where
             let content = self.content.as_widget_mut();
             let tree = &mut *self.tree;
 
-            let _ =
+            let focused =
                 tab::focus_first(|operation| content.operate(tree, layout, renderer, operation));
+
+            if focused && matches!(self.trigger, Trigger::Hover { .. }) {
+                self.state.anchor_ring = Some(false);
+            }
+
             shell.request_redraw();
         }
 
@@ -2418,11 +2463,40 @@ where
                     content.operate(tree, layout, renderer, operation)
                 };
 
-                // The focus cycles through the controls of open content (a
-                // popover), instead of going on to the page behind it.
-                // Hover content keeps it only once it has it (a navigation
-                // menu opened with the keyboard).
-                if matches!(self.trigger, Trigger::Click | Trigger::Controlled { .. })
+                // Hover content (a navigation menu) sits after its anchor in
+                // the focus order, like the focus guards of Base UI: `Tab`
+                // from the anchor moves into it, `Shift+Tab` from its first
+                // control back to the anchor (which kept the focus, its ring
+                // hidden), and `Tab` from its last one on from the anchor,
+                // closing it.
+                if matches!(self.trigger, Trigger::Hover { .. }) {
+                    if tab::has_focus(&mut operate) {
+                        if tab::step(&mut operate, backwards) {
+                            shell.capture_event();
+                        } else {
+                            operate(&mut Unfocus);
+                            self.state.anchor_ring = Some(true);
+
+                            // Base UI leaves the panel open until the focus
+                            // leaves the whole menu; this one closes as the
+                            // focus moves on from its anchor.
+                            if backwards {
+                                shell.capture_event();
+                            } else {
+                                self.dismiss(shell);
+                            }
+                        }
+
+                        shell.request_redraw();
+                    } else if !backwards
+                        && self.state.anchor_focus
+                        && tab::focus_first(&mut operate)
+                    {
+                        self.state.anchor_ring = Some(false);
+                        shell.capture_event();
+                        shell.request_redraw();
+                    }
+                } else if matches!(self.trigger, Trigger::Click | Trigger::Controlled { .. })
                     || tab::has_focus(&mut operate)
                 {
                     if tab::cycle(&mut operate, backwards) {
@@ -2464,6 +2538,7 @@ where
                     self.content
                         .as_widget_mut()
                         .operate(self.tree, layout, renderer, &mut Unfocus);
+                    self.state.anchor_ring = Some(true);
                 }
             }
             // `Alt+ArrowUp` closes the list of a combobox (APG), the focus

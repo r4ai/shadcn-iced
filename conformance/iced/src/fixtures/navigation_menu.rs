@@ -33,7 +33,7 @@ const COMPONENTS: [(&str, &str); 6] = [
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "closed" | "getting-started" | "keyboard" | "components" | "switch" => {
+        "closed" | "getting-started" | "keyboard" | "keyboard-tab" | "components" | "switch" => {
             Fixture::new(example)
         }
         _ => return None,
