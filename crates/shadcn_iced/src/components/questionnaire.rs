@@ -301,25 +301,26 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
                 .spacing(2)
                 .width(Length::Fill);
 
-            let content =
-                Row::new()
-                    // `min-h-11`: the indicator column is at least 22px tall,
-                    // within `py-2.5` and the border.
-                    .push(
-                        Column::new()
-                            .push(
-                                container(indicator(checked, multiple))
-                                    .padding(Padding::ZERO.top(nudge)),
-                            )
-                            .push(space().height((44.0 - 2.0 * 11.0 - 16.0 - nudge).max(0.0))),
-                    )
-                    .push(label)
-                    .push(questionnaire.shortcuts.then(|| {
-                        container(shortcut(choice)).padding(Padding::ZERO.top(nudge - 2.0))
-                    }))
-                    // `gap-2.5`
-                    .spacing(10)
-                    .align_y(Alignment::Start);
+            let content = Row::new()
+                // `min-h-11`: the indicator column is at least 22px tall,
+                // within `py-2.5` and the border.
+                .push(
+                    Column::new()
+                        .push(
+                            container(indicator(checked, multiple))
+                                .padding(Padding::ZERO.top(nudge)),
+                        )
+                        .push(space().height((44.0 - 2.0 * 11.0 - 16.0 - nudge).max(0.0))),
+                )
+                .push(label)
+                .push(
+                    questionnaire
+                        .shortcuts
+                        .then(|| container(shortcut(choice)).padding(Padding::ZERO.top(nudge))),
+                )
+                // `gap-2.5`
+                .spacing(10)
+                .align_y(Alignment::Start);
 
             let invalid = state.is_invalid();
 
