@@ -10,7 +10,9 @@ use iced::Element;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "basic" | "submenu" | "keyboard" | "keyboard-open" => Fixture::new(basic),
+        "basic" | "submenu" | "keyboard" | "keyboard-open" | "keyboard-submenu" => {
+            Fixture::new(basic)
+        }
         "checkboxes" => Fixture::new(checkboxes).init(|s| {
             s.set("status_bar", true);
         }),

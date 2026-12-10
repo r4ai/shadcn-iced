@@ -3027,6 +3027,109 @@ where
     }
 }
 
+/// Shows one of two elements, depending on whether the anchor it is in is
+/// [expanded](is_expanded): e.g. a chevron that points up while the
+/// content is open (`group-data-open:rotate-180`).
+///
+/// Both are laid out with the same limits; the size is that of `closed`.
+/// They only draw: events do not reach them.
+pub struct Expanded<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
+    closed: Element<'a, Message, Theme, Renderer>,
+    open: Element<'a, Message, Theme, Renderer>,
+}
+
+/// Creates an [`Expanded`].
+pub fn expanded<'a, Message, Theme, Renderer>(
+    closed: impl Into<Element<'a, Message, Theme, Renderer>>,
+    open: impl Into<Element<'a, Message, Theme, Renderer>>,
+) -> Expanded<'a, Message, Theme, Renderer> {
+    Expanded {
+        closed: closed.into(),
+        open: open.into(),
+    }
+}
+
+impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Expanded<'a, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer + 'a,
+{
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.closed), Tree::new(&self.open)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&[&self.closed, &self.open]);
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.closed.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.closed.as_widget().size_hint()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        let closed = self
+            .closed
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits);
+        let open = self
+            .open
+            .as_widget_mut()
+            .layout(&mut tree.children[1], renderer, limits);
+
+        layout::Node::with_children(closed.size(), vec![closed, open])
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let (index, element) = if is_expanded() {
+            (1, &self.open)
+        } else {
+            (0, &self.closed)
+        };
+
+        if let Some(child) = layout.children().nth(index) {
+            element.as_widget().draw(
+                &tree.children[index],
+                renderer,
+                theme,
+                style,
+                child,
+                cursor,
+                viewport,
+            );
+        }
+    }
+}
+
+impl<'a, Message, Theme, Renderer> From<Expanded<'a, Message, Theme, Renderer>>
+    for Element<'a, Message, Theme, Renderer>
+where
+    Message: 'a,
+    Theme: 'a,
+    Renderer: iced::advanced::Renderer + 'a,
+{
+    fn from(expanded: Expanded<'a, Message, Theme, Renderer>) -> Self {
+        Element::new(expanded)
+    }
+}
+
 /// Collects the bounds of the [`Toggle`]s of a widget tree.
 struct FindToggles(Vec<Rectangle>);
 

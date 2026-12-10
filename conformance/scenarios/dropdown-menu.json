@@ -93,6 +93,25 @@
       ]
     },
     {
+      "id": "keyboard-submenu",
+      "description": "Typeahead highlights a submenu trigger, ArrowRight opens its submenu and ArrowLeft closes it.",
+      "viewport": [480, 420],
+      "steps": [
+        { "click": "Open" },
+        { "expect": { "visible": ["My Account"] } },
+        { "press": "i" },
+        { "snapshot": "typed-ahead" },
+        { "press": "ArrowRight" },
+        { "expect": { "visible": ["Email", "Message", "More..."] } },
+        { "snapshot": "submenu-open" },
+        { "press": "ArrowDown" },
+        { "snapshot": "submenu-second" },
+        { "press": "ArrowLeft" },
+        { "expect": { "hidden": ["Email", "Message"] } },
+        { "snapshot": "submenu-closed" }
+      ]
+    },
+    {
       "id": "checkboxes",
       "viewport": [320, 240],
       "steps": [

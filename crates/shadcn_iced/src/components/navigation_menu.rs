@@ -21,7 +21,7 @@
 //! # }
 //! ```
 use shadcn_iced_core::icon::{Icon, lucide};
-use shadcn_iced_core::primitive::anchored::TouchOpen;
+use shadcn_iced_core::primitive::anchored::{self, TouchOpen};
 use shadcn_iced_core::primitive::focus::Ring;
 use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, roving};
 use shadcn_iced_core::theme::alpha;
@@ -79,6 +79,18 @@ pub fn trigger_style(theme: &Theme, status: Status) -> Style {
         text_color: t.palette.foreground,
         border: border::rounded(t.radius_lg()),
         ..Style::default()
+    }
+}
+
+/// `focus:bg-muted`, for a trigger or link that shows the keyboard focus.
+fn focus_bg(style: Style, theme: &Theme, focused: bool) -> Style {
+    Style {
+        background: if focused {
+            Some(Background::Color(tokens(theme).palette.muted))
+        } else {
+            style.background
+        },
+        ..style
     }
 }
 
@@ -144,7 +156,7 @@ pub fn link<'a, Message: Clone + 'a>(
     .on_press(on_press)
     .padding(8)
     .width(Length::Fill)
-    .style(link_style)
+    .focus_style(|theme, status, focused| focus_bg(link_style(theme, status), theme, focused))
     .focusable(true)
     .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_md()))
     .into()
@@ -171,7 +183,7 @@ pub fn icon_link<'a, Message: Clone + 'a>(
     .on_press(on_press)
     .padding(8)
     .width(Length::Fill)
-    .style(link_style)
+    .focus_style(|theme, status, focused| focus_bg(link_style(theme, status), theme, focused))
     .focusable(true)
     .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_md()))
     .into()
@@ -207,14 +219,20 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                     Row::new()
                         .push(label(title))
                         .push(
-                            container(lucide::CHEVRON_DOWN.sized(12))
-                                .padding(Padding::ZERO.top(1).left(4)),
+                            // `group-data-open:rotate-180`
+                            container(anchored::expanded(
+                                lucide::CHEVRON_DOWN.sized(12),
+                                lucide::CHEVRON_UP.sized(12),
+                            ))
+                            .padding(Padding::ZERO.top(1).left(4)),
                         )
                         .align_y(Alignment::Center),
                 )
                 .padding([8, 10])
                 .height(36)
-                .style(trigger_style)
+                .focus_style(|theme, status, focused| {
+                    focus_bg(trigger_style(theme, status), theme, focused)
+                })
                 .focusable(true)
                 .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_lg()));
 
@@ -222,6 +240,7 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                 let panel = container(content).padding(5).style(popup_style);
 
                 Anchored::new(trigger, panel)
+                    .expands(true)
                     .hover(Duration::from_millis(50), Duration::from_millis(50))
                     // A tap on the trigger toggles the panel, like a click
                     // in Radix.
@@ -245,7 +264,9 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                 .on_press(on_press)
                 .padding([8, 10])
                 .height(36)
-                .style(trigger_style)
+                .focus_style(|theme, status, focused| {
+                    focus_bg(trigger_style(theme, status), theme, focused)
+                })
                 .focusable(true)
                 .ring(|theme, _, focused| focus_ring(theme, focused, |t| t.radius_lg()))
                 .into(),

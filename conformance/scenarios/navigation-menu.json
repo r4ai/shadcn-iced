@@ -41,6 +41,23 @@
       ]
     },
     {
+      "id": "keyboard",
+      "description": "Tab focuses the first trigger, Enter opens its content and Escape closes it.",
+      "viewport": [560, 280],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "trigger-focused" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "expect": { "visible": ["Introduction"] } },
+        { "snapshot": "opened-with-enter" },
+        { "press": "Escape" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["Introduction"] } },
+        { "snapshot": "closed-with-escape" }
+      ]
+    },
+    {
       "id": "components",
       "viewport": [800, 400],
       "steps": [
