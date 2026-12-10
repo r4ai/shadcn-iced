@@ -50,6 +50,46 @@
         { "expect": { "visible": ["Event created", "Event failed"] } },
         { "snapshot": "stacked" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "description": "F6 reaches the toasts. Base UI focuses the viewport, then Tab the toast; the toaster focuses the first control of the newest toast, which Escape closes.",
+      "viewport": [
+        640,
+        260
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "shown"
+        },
+        {
+          "press": "F6"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "hotkey"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "escaped"
+        }
+      ]
     }
   ]
 }

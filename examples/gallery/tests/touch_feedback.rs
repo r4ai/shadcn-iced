@@ -187,7 +187,7 @@ fn f8_focuses_the_toasts_and_escape_closes_one() {
 
     // Without the focus, Escape does nothing.
     let _ = ui.tap_key(Named::Escape);
-    let _ = ui.simulate([press(Named::F8, Modifiers::empty())]);
+    let _ = ui.simulate([press(Named::F6, Modifiers::empty())]);
     let _ = ui.tap_key(Named::Escape);
 
     let messages: Vec<_> = ui.into_messages().collect();

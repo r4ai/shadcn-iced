@@ -24,7 +24,7 @@
 //! dismiss it with the exit animation.
 //!
 //! With a [`Hotkey`], the keyboard reaches the toasts from anywhere (sonner's
-//! <kbd>Alt</kbd>+<kbd>T</kbd>, the <kbd>F8</kbd> of Radix Toast's viewport): it
+//! <kbd>Alt</kbd>+<kbd>T</kbd>, the <kbd>F6</kbd> of Base UI's toast viewport): it
 //! expands the stack and focuses the first control of the newest toast.
 //! <kbd>Tab</kbd> then moves through the toasts, and <kbd>Escape</kbd>
 //! dismisses the focused one. The timers pause while the focus is within.
@@ -129,7 +129,7 @@ pub enum Origin {
 /// // sonner's default, `['altKey', 'KeyT']`.
 /// let sonner = Hotkey::new(Key::Character("t".into()), Modifiers::ALT);
 /// // The viewport of Base UI's toasts.
-/// let radix = Hotkey::new(Named::F8, Modifiers::empty());
+/// let base_ui = Hotkey::new(Named::F6, Modifiers::empty());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hotkey {

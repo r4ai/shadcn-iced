@@ -3,7 +3,7 @@
 //! Port of <https://ui.shadcn.com/docs/components/toast> (Base UI toast).
 //! Toasts live in your state; the [`toaster`] stacks them in the bottom
 //! right corner of the window, expands the stack on hover (or on a tap), lets
-//! <kbd>F8</kbd> move the focus to it, and asks you to
+//! <kbd>F6</kbd> move the focus to it, and asks you to
 //! remove each toast once its timeout has elapsed, when it is closed or when
 //! it is swiped away. The behavior and the animations live in
 //! [`shadcn_iced_core::primitive::toaster`], shared with
@@ -141,8 +141,8 @@ pub fn toaster<'a, Message: Clone + 'a>(
         toasts: toasts.to_vec(),
         on_close: Box::new(on_close),
         limit: 3,
-        // The viewport of Radix Toast focuses its toasts on F8.
-        hotkey: Some(Hotkey::new(Named::F8, Modifiers::empty())),
+        // The viewport of Base UI's toasts focuses them on F6.
+        hotkey: Some(Hotkey::new(Named::F6, Modifiers::empty())),
     }
 }
 
@@ -154,7 +154,7 @@ impl<'a, Message: Clone + 'a> Toaster<'a, Message> {
         self
     }
 
-    /// Sets the keyboard shortcut that focuses the toasts (<kbd>F8</kbd> by
+    /// Sets the keyboard shortcut that focuses the toasts (<kbd>F6</kbd> by
     /// default); `None` disables it.
     pub fn hotkey(mut self, hotkey: impl Into<Option<Hotkey>>) -> Self {
         self.hotkey = hotkey.into();

@@ -481,6 +481,8 @@ fn parse_key(name: &str) -> Result<(Key, Option<String>), String> {
         "End" => Named::End,
         "PageUp" => Named::PageUp,
         "PageDown" => Named::PageDown,
+        "F6" => Named::F6,
+        "F8" => Named::F8,
         other if other.chars().count() == 1 => {
             return Ok((Key::Character(other.into()), Some(other.to_owned())));
         }
