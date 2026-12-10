@@ -741,7 +741,7 @@ where
         let status = self.status(state, cursor, bounds);
         let now = Instant::now();
 
-        let focused = state.focus.is_visible();
+        let focused = !self.disabled && state.focus.is_visible();
 
         let style = match (state.origin, state.status) {
             (Some(origin), Some(current))

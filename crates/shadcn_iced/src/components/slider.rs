@@ -386,6 +386,19 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
     ) {
         pointer::observe(event);
 
+        // Disabled mid-drag or while focused, a thumb lets go of the drag
+        // and of the focus, like a disabled `<input>`.
+        if self.disabled || self.on_change.is_none() {
+            let state = tree.state.downcast_mut::<State>();
+
+            if state.dragging.is_some() || state.focus.iter().any(Focus::is_focused) {
+                state.dragging = None;
+                state.pointer = None;
+                state.focus.iter_mut().for_each(Focus::blur);
+                shell.request_redraw();
+            }
+        }
+
         if self.disabled || self.values.is_empty() {
             return;
         }
@@ -677,7 +690,8 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             // `hover:ring-3 active:ring-3 ring-ring/50`. Its
             // `focus-visible:ring-3` never applies: the focus is on the
             // `<input>` inside the thumb.
-            if state.dragging == Some(index) || (state.dragging.is_none() && hovered == Some(index))
+            if (!self.disabled && state.dragging == Some(index))
+                || (state.dragging.is_none() && hovered == Some(index))
             {
                 renderer.fill_quad(
                     renderer::Quad {
