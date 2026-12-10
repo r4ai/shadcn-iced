@@ -100,6 +100,8 @@ macro_rules! outln {
 #[derive(Debug)]
 struct Options {
     dir: PathBuf,
+    /// Whether `--dir` was given.
+    dir_given: bool,
     overwrite: bool,
     all: bool,
     help: bool,
@@ -122,6 +124,7 @@ fn normalize(name: &str) -> String {
 fn parse(args: &[String]) -> Result<Options, String> {
     let mut options = Options {
         dir: PathBuf::from(DEFAULT_DIR),
+        dir_given: false,
         overwrite: false,
         all: false,
         help: false,
@@ -137,12 +140,16 @@ fn parse(args: &[String]) -> Result<Options, String> {
                     .names
                     .extend(args.by_ref().map(|name| normalize(name)));
             }
-            "--dir" => options.dir = dir_value(args.next().map(String::as_str))?,
+            "--dir" => {
+                options.dir = dir_value(args.next().map(String::as_str))?;
+                options.dir_given = true;
+            }
             "--overwrite" => options.overwrite = true,
             "--all" => options.all = true,
             "-h" | "--help" => options.help = true,
             flag if flag.starts_with("--dir=") => {
                 options.dir = dir_value(flag.strip_prefix("--dir="))?;
+                options.dir_given = true;
             }
             flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`")),
             name => options.names.push(normalize(name)),
@@ -196,8 +203,19 @@ fn run(args: Vec<String>) -> Result<bool, String> {
             [other, ..] => Err(format!("`list` takes no arguments, got `{other}`")),
         },
         "add" => with_options(rest, |options| add(options).map(|()| true)),
-        "diff" => with_options(rest, diff),
+        "diff" => with_options(rest, |options| {
+            if options.overwrite {
+                return Err("`diff` does not write files: `--overwrite` is for `add`".to_owned());
+            }
+            diff(options)
+        }),
         "view" => with_options(rest, |options| {
+            if options.dir_given || options.overwrite || options.all {
+                return Err(
+                    "`view` takes a component name only, not `--dir`, `--overwrite` or `--all`"
+                        .to_owned(),
+                );
+            }
             let [name] = options.names.as_slice() else {
                 return Err("`view` takes exactly one component".to_owned());
             };
@@ -1035,6 +1053,13 @@ mod tests {
         assert!(run(strings(&["add", "--all", "button"])).is_err());
         assert!(run(strings(&["diff", "--all", "button"])).is_err());
         assert!(run(strings(&["view", "Button"])).is_ok());
+
+        // Options a command has no use for are refused, not ignored.
+        assert!(run(strings(&["view", "--all"])).is_err());
+        assert!(run(strings(&["view", "button", "--overwrite"])).is_err());
+        assert!(run(strings(&["view", "button", "--dir", "src"])).is_err());
+        assert!(run(strings(&["view", "--dir=src", "button"])).is_err());
+        assert!(run(strings(&["diff", "button", "--overwrite"])).is_err());
     }
 
     #[test]
@@ -1297,6 +1322,7 @@ mod tests {
         fs::create_dir_all(dir.join("card.rs/inner")).unwrap();
         let options = Options {
             dir: dir.clone(),
+            dir_given: true,
             overwrite: true,
             all: true,
             help: false,
