@@ -19,6 +19,10 @@
 //!   shows it (`focus-visible`) once the user has interacted with the layer
 //!   using the keyboard, like browsers do for focus moved by a script.
 //!
+//! A non-modal layer leaves the focus alone, but when its content takes it
+//! (the hotkey of a toaster), the page gives it up: one control of the
+//! window is focused.
+//!
 //! A layer attached to an edge can also be swiped towards it to dismiss it,
 //! like the drawers of Vaul (see [`Layer::swipe_to_dismiss`]).
 use super::{focus, pointer, tab};
@@ -204,6 +208,9 @@ struct State {
     restored: bool,
     /// Whether the content is shown, to start it over once hidden.
     mounted: bool,
+    /// Whether the content of a non-modal layer took the focus, which the
+    /// page has to give up: a window has one focused control.
+    blur_base: bool,
 }
 
 /// How far a swiped layer has to move, relative to its size, to be
@@ -467,6 +474,16 @@ where
     ) {
         // The focus returned to the trigger in `overlay`, which comes first.
         if std::mem::take(&mut tree.state.downcast_mut::<State>().restored) {
+            shell.request_redraw();
+        }
+
+        if std::mem::take(&mut tree.state.downcast_mut::<State>().blur_base) {
+            self.base.as_widget_mut().operate(
+                &mut tree.children[0],
+                layout,
+                renderer,
+                &mut widget::operation::focusable::unfocus::<()>(),
+            );
             shell.request_redraw();
         }
 
@@ -1119,9 +1136,19 @@ where
             _ => {}
         }
 
+        // The content of a non-modal layer can take the focus (the hotkey of
+        // a toaster): the page loses it then.
+        let had_focus = !self.modal && focus::has_focus(self.content, self.tree, content, renderer);
+
         self.content.as_widget_mut().update(
             self.tree, event, content, cursor, renderer, clipboard, shell, &bounds,
         );
+
+        if !self.modal && !had_focus && focus::has_focus(self.content, self.tree, content, renderer)
+        {
+            self.state.blur_base = true;
+            shell.request_redraw();
+        }
 
         let captured = !was_captured && shell.is_event_captured();
 

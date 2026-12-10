@@ -54,6 +54,54 @@
         },
         { "snapshot": "stacked" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        640,
+        260
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "shown"
+        },
+        {
+          "press": "Alt+t"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "hotkey"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "undone"
+        }
+      ]
     }
   ]
 }
