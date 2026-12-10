@@ -48,7 +48,7 @@ pub enum Variant {
     /// Detached, rounded and with a shadow.
     Floating,
     /// Like `Floating` but blending with the background; the main content
-    /// is drawn as an inset card by [`layout`].
+    /// is drawn as an inset card by [`layout`](fn@layout).
     Inset,
 }
 
@@ -292,7 +292,7 @@ impl<'a, Message: Clone + 'a> Sidebar<'a, Message> {
 
     /// Sets the message asking to collapse (`true`) or expand (`false`) the
     /// sidebar when <kbd>Ctrl</kbd>+<kbd>B</kbd> (or <kbd>⌘</kbd>+<kbd>B</kbd>)
-    /// is pressed anywhere in the [`layout`] around it, like the
+    /// is pressed anywhere in the [`layout`](fn@layout) around it, like the
     /// `SIDEBAR_KEYBOARD_SHORTCUT` of shadcn/ui's `SidebarProvider`.
     pub fn on_toggle(mut self, on_toggle: impl Fn(bool) -> Message + 'a) -> Self {
         self.on_toggle = Some(Box::new(on_toggle));

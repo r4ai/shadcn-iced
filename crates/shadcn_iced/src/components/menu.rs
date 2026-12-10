@@ -481,7 +481,7 @@ pub fn panel(theme: &Theme) -> container::Style {
 
 /// Draws the shadow of a menu panel (`shadow-md`, `shadow-lg` for
 /// submenus) behind it, which a container style cannot (see
-/// [`box_shadow`]).
+/// [`box_shadow`](fn@box_shadow)).
 pub fn shadow<'a, Message: 'a>(
     panel: impl Into<Element<'a, Message>>,
     sub: bool,

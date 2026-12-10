@@ -21,7 +21,8 @@
 //! barely moved (see [`Press`]). It leaves the press of a finger to its
 //! parents, so that a scrollable around it scrolls when the finger drags.
 //!
-//! It reuses [`button::Style`] and [`button::Status`], so any iced button
+//! It reuses [`button::Style`](iced::widget::button::Style) and
+//! [`button::Status`](iced::widget::button::Status), so any iced button
 //! style function works with it.
 use super::focus::{Focus, Ring};
 use super::pointer::{self, Gesture, Press};
@@ -112,7 +113,9 @@ where
     }
 
     /// Moves the whole pressable down by `offset` while it is pressed
-    /// (`active:translate-y-px`).
+    /// (`active:not-aria-[haspopup]:translate-y-px`): not in the anchor of
+    /// an [`Anchored`](super::Anchored) that
+    /// [expands](super::Anchored::expands), while open.
     pub fn press_offset(mut self, offset: f32) -> Self {
         self.press_offset = offset;
         self
@@ -859,7 +862,12 @@ where
         };
 
         let draw = |renderer: &mut Renderer| {
-            if status == Status::Pressed && self.press_offset != 0.0 {
+            // `not-aria-[haspopup]`: the trigger of an open menu or popover
+            // stays in place (it opens as the press goes down).
+            if status == Status::Pressed
+                && self.press_offset != 0.0
+                && !super::anchored::is_expanded()
+            {
                 renderer.with_translation(Vector::new(0.0, self.press_offset), draw);
             } else {
                 draw(renderer);

@@ -355,7 +355,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     }
 
     /// Draws layered shadows behind the toasts, like
-    /// [`box_shadow`](super::box_shadow), in addition to the shadow of the
+    /// [`box_shadow`](fn@super::box_shadow), in addition to the shadow of the
     /// [surface](Self::surface).
     pub fn shadows(mut self, shadows: &'a [box_shadow::Layer]) -> Self {
         self.shadows = shadows;

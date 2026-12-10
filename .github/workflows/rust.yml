@@ -48,6 +48,10 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The links of the documentation of the published crates.
+      - run: cargo doc -p shadcn_iced_core -p shadcn-iced --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
 
   test:
     name: Test

@@ -120,7 +120,7 @@ pub fn style(theme: &Theme) -> container::Style {
 }
 
 /// Draws the shadow of a popover panel (`shadow-md`) behind it, which a
-/// container style cannot (see [`box_shadow`]).
+/// container style cannot (see [`box_shadow`](fn@box_shadow)).
 pub fn shadow<'a, Message: 'a>(panel: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     box_shadow(panel, style::SHADOW_MD, |theme| tokens(theme).radius_lg())
         // The `ring-1` is outside of the box that casts the shadow.

@@ -6,7 +6,7 @@
 //!
 //! - [`bar`] charts, vertical or [`horizontal`](Chart::horizontal), grouped
 //!   or [`stacked`](Chart::stacked), with negative values,
-//! - [`line`] and [`area`] charts with natural, monotone, linear or step
+//! - [`line`](fn@line) and [`area`] charts with natural, monotone, linear or step
 //!   [curves](Chart::curve), stacked areas (also
 //!   [expanded](Chart::expanded) to 100%) and [gradients](Chart::gradient),
 //! - [`pie`] and donut charts, with rings, labels and a text in the middle,
