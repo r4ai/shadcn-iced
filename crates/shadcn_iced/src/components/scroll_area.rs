@@ -109,9 +109,12 @@ impl<'a, Message: 'a> From<ScrollArea<'a, Message>> for Element<'a, Message> {
         // a focusable scrollable `div`.
         let radius = area.radius;
 
+        // The viewport is a stop of the Tab order while it overflows
+        // (`tabIndex`).
         scroll_keys(scrollbars)
             .vertical(area.vertical)
             .horizontal(area.horizontal)
+            .focusable_if_overflowing()
             // `rounded-[inherit] focus-visible:ring-[3px]
             // focus-visible:ring-ring/50 focus-visible:outline-1`, the
             // outline `outline-ring/50`.

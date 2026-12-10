@@ -54,6 +54,8 @@ pub struct ScrollKeys<'a, Message, Theme = iced::Theme, Renderer = iced::Rendere
     outline: Option<Box<dyn Fn(&Theme, Status) -> Border + 'a>>,
     rings: Option<RingsFn<'a, Theme>>,
     focusable: bool,
+    /// Focusable only while a scrollable of the content overflows.
+    if_overflowing: bool,
 }
 
 /// Returns the rings drawn around a [`ScrollKeys`].
@@ -71,6 +73,7 @@ pub fn scroll_keys<'a, Message, Theme, Renderer>(
         outline: None,
         rings: None,
         focusable: false,
+        if_overflowing: false,
     }
 }
 
@@ -121,6 +124,59 @@ impl<'a, Message, Theme, Renderer> ScrollKeys<'a, Message, Theme, Renderer> {
     pub fn focusable(mut self, focusable: bool) -> Self {
         self.focusable = focusable;
         self
+    }
+
+    /// Makes it a stop of the <kbd>Tab</kbd> order like
+    /// [`focusable`](Self::focusable), but only while a scrollable of its
+    /// content overflows (`tabIndex={hidden ? -1 : 0}` of the viewports of
+    /// Base UI scroll areas).
+    pub fn focusable_if_overflowing(mut self) -> Self {
+        self.focusable = true;
+        self.if_overflowing = true;
+        self
+    }
+}
+
+impl<Message, Theme, Renderer> ScrollKeys<'_, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer,
+{
+    /// Whether it is a stop of the Tab order now.
+    fn is_focusable(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer) -> bool {
+        self.focusable
+            && (!self.if_overflowing || {
+                let mut overflow = Overflow(false);
+
+                self.content.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    layout.children().next().unwrap(),
+                    renderer,
+                    &mut overflow,
+                );
+
+                overflow.0
+            })
+    }
+}
+
+/// Whether a scrollable of a widget overflows.
+struct Overflow(bool);
+
+impl Operation for Overflow {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn scrollable(
+        &mut self,
+        _id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        _translation: Vector,
+        _state: &mut dyn operation::Scrollable,
+    ) {
+        self.0 |= content_bounds.width > bounds.width + 0.5
+            || content_bounds.height > bounds.height + 0.5;
     }
 }
 
@@ -248,7 +304,7 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        if self.focusable {
+        if self.is_focusable(tree, layout, renderer) {
             operation.focusable(
                 None,
                 layout.bounds(),
@@ -289,20 +345,27 @@ where
         }
 
         // Tab moves the focus to a control: the keys are its own, no longer
-        // those of the area clicked last. A focusable area reached with
-        // the keyboard is blurred by the focus operation instead, which needs
-        // to see it focused to move on from it.
+        // those of the area clicked last. A focusable area is left to the
+        // focus operation that follows instead, which needs to see it
+        // focused to move on from it (a key press makes the focus visible).
         if let Event::Keyboard(keyboard::Event::KeyPressed {
             key: keyboard::Key::Named(key::Named::Tab),
             ..
         }) = event
         {
-            let status = tree.state.downcast_mut::<Status>();
+            let status = *tree.state.downcast_ref::<Status>();
 
-            if (status.focused || status.focus_visible) && !(self.focusable && status.focus_visible)
-            {
-                status.focused = false;
-                status.focus_visible = false;
+            if status.focused || status.focus_visible {
+                let focusable = self.is_focusable(tree, layout, renderer);
+                let status = tree.state.downcast_mut::<Status>();
+
+                if focusable && status.focused {
+                    status.focus_visible = true;
+                } else {
+                    status.focused = false;
+                    status.focus_visible = false;
+                }
+
                 shell.request_redraw();
             }
         }

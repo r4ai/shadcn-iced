@@ -1,5 +1,6 @@
 //! A `shadcn_iced::scroll_area` clicked, then left with Tab: the arrow keys
-//! are no longer its own.
+//! are no longer its own. Overflowing, it is a stop of the Tab order
+//! (`tabIndex` of Base UI viewports).
 use iced::keyboard::{self, Key, key::Named};
 use iced::widget::{column, text};
 use iced::{Element, Event, Point, Size, mouse, window};
@@ -19,6 +20,7 @@ enum Message {
 }
 
 struct App {
+    lines: usize,
     messages: Vec<Message>,
     cursor: mouse::Cursor,
     renderer: Renderer,
@@ -27,6 +29,10 @@ struct App {
 
 impl App {
     fn new() -> Self {
+        Self::with_lines(40)
+    }
+
+    fn with_lines(lines: usize) -> Self {
         shadcn_iced::animation::set_enabled(false);
 
         let renderer = iced::futures::executor::block_on(Renderer::new(
@@ -37,6 +43,7 @@ impl App {
         .expect("a headless renderer");
 
         Self {
+            lines,
             messages: Vec::new(),
             cursor: mouse::Cursor::Unavailable,
             renderer,
@@ -44,9 +51,9 @@ impl App {
         }
     }
 
-    /// A scroll area of long text, then a radio group.
-    fn view() -> Element<'static, Message> {
-        let lines = column((0..40).map(|line| text(format!("Line {line}")).into()));
+    /// A scroll area of text, then a radio group.
+    fn view(lines: usize) -> Element<'static, Message> {
+        let lines = column((0..lines).map(|line| text(format!("Line {line}")).into()));
 
         column![
             scroll_area(lines).height(120),
@@ -61,7 +68,7 @@ impl App {
 
     fn interface(&mut self) -> UserInterface<'static, Message, iced::Theme, Renderer> {
         UserInterface::build(
-            Self::view(),
+            Self::view(self.lines),
             SIZE,
             self.cache.take().unwrap(),
             &mut self.renderer,
@@ -152,5 +159,28 @@ fn the_arrows_reach_a_group_tabbed_to_after_a_scroll_area_was_clicked() {
     app.tab();
     app.tap(Named::ArrowDown);
 
+    assert_eq!(app.messages, [Message::Pick(1)]);
+}
+
+#[test]
+fn an_overflowing_scroll_area_is_a_tab_stop() {
+    let mut app = App::new();
+
+    app.tab();
+    // The arrows scroll the area, which has the focus.
+    app.tap(Named::ArrowDown);
+    assert!(app.messages.is_empty());
+
+    app.tab();
+    app.tap(Named::ArrowDown);
+    assert_eq!(app.messages, [Message::Pick(1)]);
+}
+
+#[test]
+fn a_scroll_area_that_does_not_overflow_is_not_a_tab_stop() {
+    let mut app = App::with_lines(2);
+
+    app.tab();
+    app.tap(Named::ArrowDown);
     assert_eq!(app.messages, [Message::Pick(1)]);
 }
