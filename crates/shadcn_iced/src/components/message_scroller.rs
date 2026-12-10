@@ -196,5 +196,7 @@ pub fn is_at_end(viewport: &Viewport) -> bool {
 
 /// Scrolls the scroller with the given id to the newest message.
 pub fn scroll_to_end<Message: Send + 'static>(id: impl Into<Id>) -> Task<Message> {
-    iced::widget::operation::snap_to_end(id)
+    // Anchored at the end, the offsets of the scroller are measured from
+    // the newest message: `snap_to_end` would show the oldest one.
+    iced::widget::operation::snap_to(id, scrollable::RelativeOffset::START)
 }
