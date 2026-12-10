@@ -1,8 +1,10 @@
 //! Arrow key navigation between the controls of a group (roving focus).
 //!
-//! Radio groups, toggle groups, tab lists and accordions are a single stop
-//! in the <kbd>Tab</kbd> order; the arrow keys move the focus between their
-//! items, <kbd>Home</kbd> and <kbd>End</kbd> to the first and last ones.
+//! Radio groups, toggle groups and tab lists are a single stop in the
+//! <kbd>Tab</kbd> order (see [`Roving::single_tab_stop`]), and the triggers
+//! of an accordion one stop each; the arrow keys move the focus between
+//! their items, <kbd>Home</kbd> and <kbd>End</kbd> to the first and last
+//! ones.
 //! [`Roving`] implements this around controls that keep a
 //! [`Focus`](super::focus::Focus) (e.g. focusable
 //! [`Pressable`](super::Pressable)s, made [`tab_stop(false)`] except for the

@@ -520,7 +520,8 @@ impl Chart {
 
     /// Shows or hides the axis of the categories (`XAxis`, or `YAxis` when
     /// [`horizontal`](Self::horizontal)), or the categories around a radar
-    /// (`PolarAngleAxis`). Shown by default.
+    /// (`PolarAngleAxis`). Shown by default, except for pie and radial
+    /// charts.
     pub fn category_axis(mut self, axis: bool) -> Self {
         self.category_axis = axis;
         self
@@ -533,8 +534,9 @@ impl Chart {
         self
     }
 
-    /// Sets how many values the value axis and the grid show (`tickCount`).
-    /// Defaults to 5.
+    /// Sets how many values the value axis and the grid show (`tickCount`),
+    /// the rings of a radar or radial grid included. Defaults to 5, and is
+    /// at least 2.
     pub fn value_ticks(mut self, ticks: usize) -> Self {
         self.value_ticks = ticks.max(2);
         self
@@ -1946,7 +1948,11 @@ impl Chart {
         }
 
         let polar = self.polar(plot);
-        let domain = plot::ticks(0.0, plot::extent(self.values(), count, None).1, 5);
+        let domain = plot::ticks(
+            0.0,
+            plot::extent(self.values(), count, None).1,
+            self.value_ticks,
+        );
         let max = domain.last().copied().unwrap_or(1.0);
         let radius = |value: f32| polar.outer * value / max;
         let corners: Vec<f32> = (0..count).map(|i| self.corner(i)).collect();
@@ -2130,7 +2136,7 @@ impl Chart {
                 let (start, end) = self.angles;
                 let max = self.radial_max();
 
-                for value in plot::ticks(0.0, max, 5) {
+                for value in plot::ticks(0.0, max, self.value_ticks) {
                     if value > max {
                         continue;
                     }

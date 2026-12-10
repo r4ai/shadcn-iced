@@ -200,6 +200,8 @@ struct State {
     swiped_out: bool,
     /// Whether the focus was returned to the trigger, to redraw it.
     restored: bool,
+    /// Whether the content is shown, to start it over once hidden.
+    mounted: bool,
 }
 
 /// How far a swiped layer has to move, relative to its size, to be
@@ -602,8 +604,17 @@ where
             translation,
         );
 
-        // Closed content stays mounted while it animates out.
+        // Closed content stays mounted while it animates out, then starts
+        // over (its scroll offset, its inputs...) the next time it opens,
+        // like the content of Radix, which is unmounted.
         let visible = self.open || state.presence.is_animating(now);
+
+        if visible {
+            state.mounted = true;
+        } else if state.mounted {
+            state.mounted = false;
+            content_tree[0] = Tree::new(&self.content);
+        }
 
         let layer = visible.then(|| {
             overlay::Element::new(Box::new(Overlay {

@@ -1295,6 +1295,15 @@ where
                 state.expanded = false;
             }
 
+            // Without toasts, the toaster is not drawn and sees no release:
+            // a press or a drag of the toasts removed ends with them,
+            // rather than pausing the timers of the next ones.
+            if ids.is_empty() {
+                state.press = None;
+                state.drag = None;
+                state.focused = false;
+            }
+
             state.ids = ids;
         }
 

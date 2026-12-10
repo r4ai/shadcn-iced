@@ -235,6 +235,22 @@ where
             }
         }
 
+        // Tab moves the focus to a control: the keys are its own, no longer
+        // those of the area clicked last.
+        if let Event::Keyboard(keyboard::Event::KeyPressed {
+            key: keyboard::Key::Named(key::Named::Tab),
+            ..
+        }) = event
+        {
+            let status = tree.state.downcast_mut::<Status>();
+
+            if status.focused || status.focus_visible {
+                status.focused = false;
+                status.focus_visible = false;
+                shell.request_redraw();
+            }
+        }
+
         self.content.as_widget_mut().update(
             &mut tree.children[0],
             event,
