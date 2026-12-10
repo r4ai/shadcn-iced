@@ -470,14 +470,13 @@ fn menu_button<'a, Message: Clone + 'a>(
         .style(move |theme, status| button_style(theme, status, active))
         .into();
 
-    let button = if collapsed {
-        super::tooltip::tooltip(button, label)
-            .side(Side::Right)
-            .offset(8.0)
-            .into()
-    } else {
-        button
-    };
+    // `hidden={state !== "collapsed"}`: always there, so that the button
+    // keeps its focus when the sidebar collapses or expands.
+    let button: Element<'a, Message> = super::tooltip::tooltip(button, label)
+        .side(Side::Right)
+        .offset(8.0)
+        .hidden(!collapsed)
+        .into();
 
     if item.children.is_empty() || collapsed {
         return button;
@@ -515,7 +514,15 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
         let collapsed = sidebar.collapsed;
 
         let groups = sidebar.groups.into_iter().map(|group| {
-            let label = group.label.filter(|_| !collapsed).map(|label| {
+            // `group-data-[collapsible=icon]:-mt-8 opacity-0`: an empty
+            // label when collapsed, so that the items keep their place in
+            // the widget tree (and their focus). Not of a fixed zero height,
+            // which `Column::push` would drop.
+            let label = group.label.map(|label| -> Element<'a, Message> {
+                if collapsed {
+                    return space().into();
+                }
+
                 container(
                     text(label)
                         .size(style::text::XS)
@@ -526,6 +533,7 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                 )
                 .padding([0, 8])
                 .center_y(32)
+                .into()
             });
 
             Column::new()

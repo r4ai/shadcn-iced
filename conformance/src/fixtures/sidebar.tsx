@@ -131,4 +131,5 @@ function Demo() {
 export default {
   default: () => <Demo />,
   collapse: () => <Demo />,
+  keyboard: () => <Demo />,
 } satisfies Fixtures

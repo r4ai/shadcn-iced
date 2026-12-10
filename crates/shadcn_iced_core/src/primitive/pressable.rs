@@ -772,6 +772,8 @@ where
             .filter_map(|ring| ring(theme, status, focused))
             .collect::<Vec<_>>();
 
+        // The content is clipped to the bounds, not the rings around them.
+        let outer = *viewport;
         let viewport = if self.clip {
             bounds.intersection(viewport).unwrap_or(*viewport)
         } else {
@@ -848,17 +850,25 @@ where
                 );
             }
 
-            self.content.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                theme,
-                &renderer::Style {
-                    text_color: style.text_color,
-                },
-                layout.children().next().unwrap(),
-                cursor,
-                &viewport,
-            );
+            let content = |renderer: &mut Renderer| {
+                self.content.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    &renderer::Style {
+                        text_color: style.text_color,
+                    },
+                    layout.children().next().unwrap(),
+                    cursor,
+                    &viewport,
+                );
+            };
+
+            if self.clip {
+                renderer.with_layer(viewport, content);
+            } else {
+                content(renderer);
+            }
         };
 
         let draw = |renderer: &mut Renderer| {
@@ -881,7 +891,7 @@ where
 
         match bounds
             .expand(spread + self.press_offset.abs())
-            .intersection(&viewport)
+            .intersection(&outer)
         {
             Some(clip) if !rings.is_empty() => renderer.with_layer(clip, draw),
             _ => draw(renderer),
