@@ -53,6 +53,40 @@
         { "click": "10" },
         { "snapshot": "june-10-selected" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "description": "Tab reaches the selected day. Only Tab and PageDown are compared: with the clock of the test frozen, react-day-picker does not move the DOM focus after an arrow key.",
+      "viewport": [
+        260,
+        300
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "PageDown"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "page-down"
+        }
+      ]
     }
   ]
 }

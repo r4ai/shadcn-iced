@@ -9,7 +9,7 @@ use iced::widget::{column, row};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" => Fixture::new(|_| {
+        "default" | "keyboard" => Fixture::new(|_| {
             row![
                 button_group([icon_button(lucide::ARROW_LEFT)
                     .variant(Variant::Outline)

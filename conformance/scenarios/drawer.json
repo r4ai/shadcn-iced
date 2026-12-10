@@ -110,13 +110,16 @@
           "snapshot": "tab"
         },
         {
-          "press": "Shift+Tab"
+          "press": "Tab"
         },
         {
-          "press": "Shift+Tab"
+          "snapshot": "tab-2"
         },
         {
-          "snapshot": "shift-tab"
+          "press": "Tab"
+        },
+        {
+          "snapshot": "wrap"
         },
         {
           "press": "Escape"
