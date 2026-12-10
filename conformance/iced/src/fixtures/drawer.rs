@@ -9,7 +9,9 @@ use iced::{Element, Fill};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard" | "footer" | "outside-click" => Fixture::new(|store| single(store, false)),
+        "default" | "keyboard" | "footer" | "outside-click" => {
+            Fixture::new(|store| single(store, false))
+        }
         "swipe-handle" => Fixture::new(|store| single(store, true)),
         "directions" => Fixture::new(directions),
         _ => return None,
