@@ -14,9 +14,10 @@
 //!
 //! ```no_run
 //! # use shadcn_iced::combobox::combobox;
-//! # #[derive(Clone)] enum Message { Query(String), Framework(&'static str) }
+//! # #[derive(Clone)] enum Message { Query(String), Framework(&'static str), Clear }
 //! # fn view<'a>(query: &'a str, framework: Option<&'static str>) -> iced::Element<'a, Message> {
 //! combobox(framework, Message::Framework, query, Message::Query)
+//!     .on_clear(Message::Clear)
 //!     .placeholder("Select a framework")
 //!     .option("next", "Next.js")
 //!     .option("svelte", "SvelteKit")
@@ -42,6 +43,7 @@ pub struct Combobox<'a, T, Message> {
     on_select: Box<dyn Fn(T) -> Message + 'a>,
     query: String,
     on_query: Box<dyn Fn(String) -> Message + 'a>,
+    on_clear: Option<Message>,
     options: Vec<(T, String)>,
     placeholder: String,
     empty: String,
@@ -62,6 +64,7 @@ pub fn combobox<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a>(
         on_select: Box::new(on_select),
         query: query.to_owned(),
         on_query: Box::new(on_query),
+        on_clear: None,
         options: Vec::new(),
         placeholder: String::new(),
         empty: "No items found.".to_owned(),
@@ -99,6 +102,16 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> Combobox<'a, T, Message
     /// Sets the width of the input. The list is at least as wide.
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
+        self
+    }
+
+    /// Sets the message produced when the input is emptied while an option
+    /// is selected, in place of an empty query: it should clear both the
+    /// selection and the query. Like the Base UI combobox, emptying the
+    /// input then clears the selection; without it, the input shows the
+    /// selected label again.
+    pub fn on_clear(mut self, message: Message) -> Self {
+        self.on_clear = Some(message);
         self
     }
 
@@ -150,7 +163,18 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             });
 
         if !disabled {
-            input = input.on_input(combobox.on_query);
+            let on_query = combobox.on_query;
+
+            input = match combobox.on_clear.filter(|_| selected_label.is_some()) {
+                Some(on_clear) => input.on_input(move |query| {
+                    if query.is_empty() {
+                        on_clear.clone()
+                    } else {
+                        on_query(query)
+                    }
+                }),
+                None => input.on_input(on_query),
+            };
         }
 
         // `InputGroupButton size="icon-xs" variant="ghost"` at `pr-2
