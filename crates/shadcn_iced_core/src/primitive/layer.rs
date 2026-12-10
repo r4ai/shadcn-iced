@@ -50,6 +50,8 @@ pub struct Layer<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     dismiss_on_backdrop: bool,
     animation: Animation,
     swipe: Option<Edge>,
+    /// Whether the first control of the content takes the focus on open.
+    focus_first: bool,
 }
 
 /// The edge of the window content slides from.
@@ -283,7 +285,20 @@ where
             dismiss_on_backdrop: true,
             animation: Animation::FadeZoom,
             swipe: None,
+            focus_first: true,
         }
+    }
+
+    /// Sets whether the first focusable control of the content takes the
+    /// focus when the layer opens, if none is marked with [`auto_focus`].
+    ///
+    /// Without it, the content itself takes the focus, like the popup of a
+    /// Base UI drawer: no control is focused until <kbd>Tab</kbd> moves the
+    /// focus to the first one (or <kbd>Shift</kbd>+<kbd>Tab</kbd> to the
+    /// last one).
+    pub fn focus_first(mut self, focus_first: bool) -> Self {
+        self.focus_first = focus_first;
+        self
     }
 
     /// Lets the user swipe the content towards `edge` to dismiss the layer,
@@ -631,6 +646,7 @@ where
                 on_dismiss: self.on_dismiss.as_ref(),
                 dismiss_on_backdrop: self.dismiss_on_backdrop,
                 swipe: self.swipe,
+                focus_first: self.focus_first,
             }))
         });
 
@@ -688,6 +704,8 @@ struct Overlay<'a, 'b, Message, Theme, Renderer> {
     on_dismiss: Option<&'b Message>,
     dismiss_on_backdrop: bool,
     swipe: Option<Edge>,
+    /// Whether the first control of the content takes the focus on open.
+    focus_first: bool,
 }
 
 impl<Message, Theme, Renderer> Overlay<'_, '_, Message, Theme, Renderer>
@@ -703,7 +721,7 @@ where
             .as_widget_mut()
             .operate(self.tree, content, renderer, &mut find);
 
-        if find.total == 0 {
+        if find.total == 0 || (find.marked.is_none() && !self.focus_first) {
             return;
         }
 

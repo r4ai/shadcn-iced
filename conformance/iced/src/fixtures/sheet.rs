@@ -9,7 +9,7 @@ use iced::{Element, Fill};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "close-button" | "footer" | "outside-click" => Fixture::new(single),
+        "default" | "keyboard" | "close-button" | "footer" | "outside-click" => Fixture::new(single),
         "sides" => Fixture::new(sides),
         _ => return None,
     })

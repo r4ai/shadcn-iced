@@ -31,7 +31,7 @@ const profile = (side?: (typeof SIDES)[number], label = "Open") => (
   </Sheet>
 )
 
-export default {
+const fixtures = {
   default: () => profile(),
   "close-button": () => profile(),
   footer: () => profile(),
@@ -39,4 +39,9 @@ export default {
   sides: () => (
     <div className="flex gap-2">{SIDES.map((side) => profile(side, side))}</div>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["default"],
 } satisfies Fixtures
