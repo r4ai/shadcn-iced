@@ -1,7 +1,8 @@
 //! Fast, composable command menu.
 //!
 //! Port of <https://ui.shadcn.com/docs/components/command>. The query lives
-//! in your state; the command filters its items and supports the keyboard
+//! in your state; the command filters its items like cmdk (a fuzzy match,
+//! the best items and groups first: see [`command_score`]) and supports the keyboard
 //! navigation of cmdk while its search field is focused: <kbd>↑</kbd> and
 //! <kbd>↓</kbd> (or <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd>
 //! and <kbd>Ctrl</kbd>+<kbd>P</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd>),
@@ -72,16 +73,183 @@ impl<Message> Item<Message> {
         self
     }
 
-    /// Whether the item matches the query (case-insensitive substring).
-    pub fn matches(&self, query: &str) -> bool {
-        let query = query.trim().to_lowercase();
+    /// How well the item matches the query, from 0 (hidden) to 1: the
+    /// `command-score` of cmdk on its label and keywords, a fuzzy match
+    /// that ranks the start of words first. An empty query matches every
+    /// item.
+    pub fn score(&self, query: &str) -> f64 {
+        if query.is_empty() {
+            return 1.0;
+        }
 
-        query.is_empty()
-            || self.label.to_lowercase().contains(&query)
-            || self
-                .keywords
-                .iter()
-                .any(|keyword| keyword.to_lowercase().contains(&query))
+        let value = if self.keywords.is_empty() {
+            self.label.clone()
+        } else {
+            format!("{} {}", self.label, self.keywords.join(" "))
+        };
+
+        command_score(&value, query)
+    }
+
+    /// Whether the item matches the query (a [`score`](Self::score) above
+    /// 0).
+    pub fn matches(&self, query: &str) -> bool {
+        self.score(query) > 0.0
+    }
+}
+
+/// The `commandScore` of cmdk (after `command-score` by Superhuman): how
+/// well `abbreviation` abbreviates `string`, from 0 (it does not) to 1 (an
+/// exact match). Matching is case-insensitive, `-` matches a space, and
+/// letters at the start of words score higher than the others.
+pub fn command_score(string: &str, abbreviation: &str) -> f64 {
+    // Lowercased char by char, keeping the indices of the original.
+    let lower = |s: &str| -> Vec<char> {
+        s.chars()
+            .map(|c| {
+                if c == '-' || c.is_whitespace() {
+                    ' '
+                } else {
+                    c.to_lowercase().next().unwrap_or(c)
+                }
+            })
+            .collect()
+    };
+
+    let mut scorer = Scorer {
+        string: string.chars().collect(),
+        abbreviation: abbreviation.chars().collect(),
+        lower_string: lower(string),
+        lower_abbreviation: lower(abbreviation),
+        memo: std::collections::HashMap::new(),
+    };
+
+    scorer.score(0, 0)
+}
+
+struct Scorer {
+    string: Vec<char>,
+    abbreviation: Vec<char>,
+    lower_string: Vec<char>,
+    lower_abbreviation: Vec<char>,
+    memo: std::collections::HashMap<(usize, usize), f64>,
+}
+
+impl Scorer {
+    // The weights of `command-score`.
+    const CONTINUE_MATCH: f64 = 1.0;
+    const SPACE_WORD_JUMP: f64 = 0.9;
+    const NON_SPACE_WORD_JUMP: f64 = 0.8;
+    const CHARACTER_JUMP: f64 = 0.17;
+    const TRANSPOSITION: f64 = 0.1;
+    const PENALTY_SKIPPED: f64 = 0.999;
+    const PENALTY_CASE_MISMATCH: f64 = 0.9999;
+    const PENALTY_NOT_COMPLETE: f64 = 0.99;
+
+    fn is_gap(c: char) -> bool {
+        matches!(
+            c,
+            '\\' | '/' | '_' | '+' | '.' | '#' | '"' | '@' | '[' | '(' | '{' | '&'
+        )
+    }
+
+    fn is_space(c: char) -> bool {
+        c == '-' || c.is_whitespace()
+    }
+
+    fn score(&mut self, string_index: usize, abbreviation_index: usize) -> f64 {
+        if abbreviation_index == self.abbreviation.len() {
+            return if string_index == self.string.len() {
+                Self::CONTINUE_MATCH
+            } else {
+                Self::PENALTY_NOT_COMPLETE
+            };
+        }
+
+        let key = (string_index, abbreviation_index);
+
+        if let Some(&score) = self.memo.get(&key) {
+            return score;
+        }
+
+        let letter = self.lower_abbreviation[abbreviation_index];
+        let next_letter = self.lower_abbreviation.get(abbreviation_index + 1).copied();
+        let mut high_score = 0.0;
+        let mut index = self.find(letter, string_index);
+
+        while let Some(i) = index {
+            let mut score = self.score(i + 1, abbreviation_index + 1);
+            let before = i.checked_sub(1).map(|j| self.string[j]);
+
+            if score > high_score {
+                if i == string_index {
+                    score *= Self::CONTINUE_MATCH;
+                } else if before.is_some_and(Self::is_gap) {
+                    score *= Self::NON_SPACE_WORD_JUMP;
+                    let skipped = self.skipped(string_index, i, Self::is_gap);
+
+                    if skipped > 0 && string_index > 0 {
+                        score *= Self::PENALTY_SKIPPED.powi(skipped);
+                    }
+                } else if before.is_some_and(Self::is_space) {
+                    score *= Self::SPACE_WORD_JUMP;
+                    let skipped = self.skipped(string_index, i, Self::is_space);
+
+                    if skipped > 0 && string_index > 0 {
+                        score *= Self::PENALTY_SKIPPED.powi(skipped);
+                    }
+                } else {
+                    score *= Self::CHARACTER_JUMP;
+
+                    if string_index > 0 {
+                        score *= Self::PENALTY_SKIPPED.powi((i - string_index) as i32);
+                    }
+                }
+
+                if self.string[i] != self.abbreviation[abbreviation_index] {
+                    score *= Self::PENALTY_CASE_MISMATCH;
+                }
+            }
+
+            let lower_before = i.checked_sub(1).map(|j| self.lower_string[j]);
+
+            if (score < Self::TRANSPOSITION && lower_before == next_letter)
+                || (next_letter == Some(letter) && lower_before != Some(letter))
+            {
+                let transposed = self.score(i + 1, abbreviation_index + 2);
+
+                if transposed * Self::TRANSPOSITION > score {
+                    score = transposed * Self::TRANSPOSITION;
+                }
+            }
+
+            if score > high_score {
+                high_score = score;
+            }
+
+            index = self.find(letter, i + 1);
+        }
+
+        self.memo.insert(key, high_score);
+
+        high_score
+    }
+
+    /// The index of `letter` in the lowercased string from `from`.
+    fn find(&self, letter: char, from: usize) -> Option<usize> {
+        self.lower_string
+            .get(from..)?
+            .iter()
+            .position(|&c| c == letter)
+            .map(|i| from + i)
+    }
+
+    /// How many characters `is` matches in the string, from `from` to the
+    /// character before `to` (`slice(from, to - 1)`).
+    fn skipped(&self, from: usize, to: usize, is: fn(char) -> bool) -> i32 {
+        let end = to.saturating_sub(1).max(from);
+
+        self.string[from..end].iter().filter(|&&c| is(c)).count() as i32
     }
 }
 
@@ -255,16 +423,30 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                 .padding(Padding::ZERO.left(-4.0).right(-4.0))
             };
 
-        for (heading, items) in command.groups {
-            let items: Vec<_> = items
-                .into_iter()
-                .filter(|item| item.matches(&query))
-                .collect();
+        // Like cmdk, the items matching the query, the best ones first in
+        // each group, and the groups with the best items first (stable
+        // sorts: equal scores keep their order).
+        let mut groups: Vec<_> = command
+            .groups
+            .into_iter()
+            .filter_map(|(heading, items)| {
+                let mut items: Vec<_> = items
+                    .into_iter()
+                    .map(|item| (item.score(&query), item))
+                    .filter(|(score, _)| *score > 0.0)
+                    .collect();
 
-            if items.is_empty() {
-                continue;
-            }
+                items.sort_by(|(a, _), (b, _)| b.total_cmp(a));
 
+                let best = items.first()?.0;
+
+                Some((best, heading, items.into_iter().map(|(_, item)| item)))
+            })
+            .collect();
+
+        groups.sort_by(|(a, ..), (b, ..)| b.total_cmp(a));
+
+        for (_, heading, items) in groups {
             if visible_groups > 0 {
                 list = list.push(separator());
             }
@@ -394,5 +576,76 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                 }
             })
             .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Scores computed by the `commandScore` of cmdk 1.1.1.
+    #[test]
+    fn command_score_matches_cmdk() {
+        let cases = [
+            ("Calendar", "cal", 0.989901_f64),
+            ("Calendar", "clnd", 0.0285509512303389_f64),
+            ("Calendar", "Cal", 0.99_f64),
+            ("Calendar", "calendar", 0.9999_f64),
+            ("Calendar", "x", 0.0_f64),
+            ("Search Emoji", "se", 0.989901_f64),
+            ("Search Emoji", "emoji", 0.89991_f64),
+            ("Search Emoji", "sem", 0.8908218089100001_f64),
+            ("Calculator", "calc", 0.989901_f64),
+            ("Profile", "pf", 0.16794677194317_f64),
+            ("Settings", "stg", 0.028493877878829454_f64),
+            ("Billing", "bill", 0.989901_f64),
+            ("git-commit", "gc", 0.891_f64),
+            ("git commit", "g-c", 0.16794677194317_f64),
+            ("foo/bar_baz", "fbb", 0.6336_f64),
+            ("foo.bar", "fb", 0.792_f64),
+            ("Calendar", "acl", 0.099_f64),
+            ("abab", "ab", 0.99_f64),
+            ("aab", "ab", 0.17_f64),
+            ("Calendar", "cal ", 0.0_f64),
+            ("Calendar", " ", 0.0_f64),
+            ("New File", "nf", 0.8908218089100001_f64),
+            ("Hello World", "hw", 0.8908218089100001_f64),
+            ("Hello World", "wor", 0.8909109000000001_f64),
+            ("Calendar date schedule", "date", 0.891_f64),
+            ("SIZE", "size", 0.9996000599960002_f64),
+            ("abc", "cba", 0.0_f64),
+            ("mississippi", "ssi", 0.1683_f64),
+            ("éclair", "É", 0.989901_f64),
+            ("Calendar", "lc", 0.0_f64),
+            (
+                "Settings Preferences Options",
+                "pref",
+                0.8909109000000001_f64,
+            ),
+            ("a-b-c-d", "abcd", 0.7290000000000001_f64),
+            ("xyzzy", "yz", 0.1683_f64),
+            ("the quick brown fox", "qbf", 0.7217100000000001_f64),
+            ("ab cd ef", "acf", 0.15254145884700002_f64),
+            ("a b", "ba", 0.0_f64),
+        ];
+
+        for (string, abbreviation, expected) in cases {
+            let score = command_score(string, abbreviation);
+
+            assert!(
+                (score - expected).abs() < 1e-12,
+                "{string:?} / {abbreviation:?}: {score}, not {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn items_are_scored_on_their_label_and_keywords() {
+        let calendar = item::<()>("Calendar").keywords(["date", "schedule"]);
+
+        assert_eq!(calendar.score(""), 1.0);
+        assert!(calendar.matches("clnd"));
+        assert!(calendar.matches("sched"));
+        assert!(!calendar.matches("x"));
     }
 }

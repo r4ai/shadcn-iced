@@ -65,4 +65,5 @@ export default {
   keyboard: basic,
   filter: basic,
   empty: basic,
+  ranked: basic,
 } satisfies Fixtures
