@@ -147,7 +147,8 @@ pub fn toaster<'a, Message: Clone + 'a>(
 }
 
 impl<'a, Message: Clone + 'a> Toaster<'a, Message> {
-    /// Sets how many toasts are shown at once (`limit`, 3 by default).
+    /// Sets how many toasts are shown at once (`limit`, 3 by default): the
+    /// older ones are hidden, and still time out.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit.max(1);
         self
@@ -271,12 +272,11 @@ fn motion() -> Motion {
 impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message> {
     fn from(toaster: Toaster<'a, Message>) -> Self {
         let open = !toaster.toasts.is_empty();
-        let skip = toaster.toasts.len().saturating_sub(toaster.limit);
-
+        // The toasts past the limit are hidden (`data-limited`), not left
+        // out: they fade out, and still time out and close.
         let toasts = toaster
             .toasts
             .iter()
-            .skip(skip)
             .map(|toast| {
                 stack::Toast::new(toast.id, view(toast))
                     .duration((toast.kind != Kind::Loading).then_some(toast.timeout))

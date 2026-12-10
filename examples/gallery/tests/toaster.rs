@@ -128,3 +128,31 @@ fn toasts_removed_while_pressed_leave_the_timers_of_the_next_ones_running() {
 
     assert!(app.messages.contains(&Message::Dismiss(2)));
 }
+
+#[test]
+fn a_toast_past_the_limit_still_times_out() {
+    shadcn_iced::animation::set_enabled(false);
+
+    let toasts = [
+        shadcn_iced::toast::Toast::new(1, "First"),
+        shadcn_iced::toast::Toast::new(2, "Second"),
+    ];
+    let view = shadcn_iced::toast::toaster(
+        container(text("Outside")).padding(20),
+        &toasts,
+        Message::Dismiss,
+    )
+    .limit(1);
+
+    let mut ui = Simulator::with_size(iced::Settings::default(), SIZE, view);
+    let start = Instant::now();
+    let redraw = |at| Event::Window(window::Event::RedrawRequested(at));
+    let _ = ui.simulate([
+        redraw(start),
+        redraw(start + Duration::from_secs(1)),
+        redraw(start + Duration::from_secs(10)),
+    ]);
+    let messages: Vec<_> = ui.into_messages().collect();
+
+    assert!(messages.contains(&Message::Dismiss(1)), "{messages:?}");
+}

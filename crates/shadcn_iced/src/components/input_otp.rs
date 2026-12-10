@@ -90,6 +90,28 @@ impl<'a, Message: Clone + 'a> InputOtp<'a, Message> {
     }
 }
 
+/// The first and past-the-last slots of each group.
+fn group_ranges(length: usize, sizes: &[usize]) -> Vec<(usize, usize)> {
+    let mut groups = Vec::new();
+    let mut index = 0;
+
+    for &group in sizes {
+        groups.push((index.min(length), (index + group).min(length)));
+        index += group;
+    }
+
+    // The slots left out of the groups follow the last one, without a dash
+    // (see `slots`): they are drawn as part of it.
+    if index < length {
+        match groups.last_mut() {
+            Some((_, end)) => *end = length,
+            None => groups.push((0, length)),
+        }
+    }
+
+    groups
+}
+
 /// Where the slots are: `size-8` each, in groups separated by a
 /// [`SEPARATOR`].
 fn slots(length: usize, groups: &[usize]) -> Vec<Rectangle> {
@@ -179,12 +201,7 @@ fn draw(
     let chars = status.value;
     let active = status.active;
 
-    let mut groups = Vec::new();
-    let mut index = 0;
-    for &group in groups_sizes {
-        groups.push((index, (index + group).min(length)));
-        index += group;
-    }
+    let groups = group_ranges(length, groups_sizes);
 
     let draw_slot = |i: usize, renderer: &mut iced::Renderer| {
         let bounds = slots[i] + (origin - Point::ORIGIN);
@@ -400,7 +417,7 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
-    use super::{SEPARATOR, SLOT, input_otp, slots};
+    use super::{SEPARATOR, SLOT, group_ranges, input_otp, slots};
 
     #[test]
     fn submits_only_once_complete() {
@@ -419,6 +436,15 @@ mod tests {
         let slots = slots(6, &input.groups);
         assert_eq!(slots[3].x - (slots[2].x + SLOT), SEPARATOR);
         assert_eq!(slots[0].x, 0.0);
+    }
+
+    #[test]
+    fn the_slots_left_out_of_the_groups_join_the_last_one() {
+        assert_eq!(group_ranges(6, &[3, 3]), [(0, 3), (3, 6)]);
+        assert_eq!(group_ranges(6, &[3]), [(0, 6)]);
+        assert_eq!(group_ranges(4, &[]), [(0, 4)]);
+        assert_eq!(group_ranges(3, &[2, 2, 2]), [(0, 2), (2, 3), (3, 3)]);
+        assert_eq!(group_ranges(0, &[3]), [(0, 0)]);
     }
 
     #[test]
