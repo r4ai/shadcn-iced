@@ -6,9 +6,10 @@
 //! [`Roving`] implements this around controls that keep a
 //! [`Focus`](super::focus::Focus) (e.g. focusable
 //! [`Pressable`](super::Pressable)s, made [`tab_stop(false)`] except for the
-//! current item), skipping disabled ones and wrapping around. While one of
-//! them has the focus, it is the group's only stop, so that
-//! <kbd>Shift</kbd>+<kbd>Tab</kbd> leaves the group from any of them.
+//! current item), skipping disabled ones and wrapping around. With
+//! [`Roving::single_tab_stop`], the focused control is then the group's only
+//! stop, so that <kbd>Shift</kbd>+<kbd>Tab</kbd> leaves the group from any of
+//! them.
 //!
 //! [`tab_stop(false)`]: super::Pressable::tab_stop
 use super::focus;
@@ -38,6 +39,7 @@ pub struct Roving<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     activate: bool,
     home_end: bool,
     only: Option<Id>,
+    single_tab_stop: bool,
 }
 
 impl<'a, Message, Theme, Renderer> Roving<'a, Message, Theme, Renderer>
@@ -52,6 +54,7 @@ where
             activate: false,
             home_end: true,
             only: None,
+            single_tab_stop: false,
         }
     }
 
@@ -74,6 +77,17 @@ where
     /// panels), and only while one of them has the focus.
     pub fn only(mut self, id: impl Into<Id>) -> Self {
         self.only = Some(id.into());
+        self
+    }
+
+    /// Makes the focused control the only stop of the group in the
+    /// <kbd>Tab</kbd> order (a roving `tabindex`, as in radio groups, tab
+    /// lists, toggle groups and menubars), so that <kbd>Tab</kbd> and
+    /// <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the group from any of its
+    /// controls. Defaults to `false`: the controls keep their own stops (the
+    /// triggers of an accordion).
+    pub fn single_tab_stop(mut self, single: bool) -> Self {
+        self.single_tab_stop = single;
         self
     }
 
@@ -158,16 +172,18 @@ where
         let only = self.only.as_ref();
         let mut focused = false;
 
-        for_each_control(
-            &mut self.content,
-            tree,
-            layout,
-            renderer,
-            only,
-            |_, focus| {
-                focused |= focus.is_focused();
-            },
-        );
+        if self.single_tab_stop {
+            for_each_control(
+                &mut self.content,
+                tree,
+                layout,
+                renderer,
+                only,
+                |_, focus| {
+                    focused |= focus.is_focused();
+                },
+            );
+        }
 
         if focused {
             // While a control has the focus, it is the only one in the tab

@@ -290,7 +290,8 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
             } else {
                 Keys::Horizontal
             })
-            .activate_on_focus(tabs.activate_on_focus);
+            .activate_on_focus(tabs.activate_on_focus)
+            .single_tab_stop(true);
 
         let has_content = tabs.content.is_some();
 

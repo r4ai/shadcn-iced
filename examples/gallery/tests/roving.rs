@@ -59,7 +59,7 @@ impl App {
 
         column![
             control("Before", Message::Before, true),
-            roving(row(items).spacing(8)),
+            roving(row(items).spacing(8)).single_tab_stop(true),
             control("After", Message::After, true),
         ]
         .spacing(8)

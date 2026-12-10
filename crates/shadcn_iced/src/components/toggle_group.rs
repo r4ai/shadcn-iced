@@ -221,6 +221,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
                     .width(group.width),
             )
             .keys(Keys::Vertical)
+            .single_tab_stop(true)
             .into()
         } else {
             Roving::new(
@@ -229,6 +230,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
                     .width(group.width),
             )
             .keys(Keys::Horizontal)
+            .single_tab_stop(true)
             .into()
         }
     }
