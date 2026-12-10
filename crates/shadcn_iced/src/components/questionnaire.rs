@@ -20,7 +20,8 @@
 //! ```
 //!
 //! While the focus is within it, the keys of `Questionnaire.Root` apply:
-//! the arrows move between the choices (and select radios),
+//! the arrows move between the choices (and select radios), <kbd>↑</kbd>
+//! and <kbd>↓</kbd> around through the freeform answer while it is empty,
 //! <kbd>Enter</kbd> on a picked answer and <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
 //! go to the next question or submit, <kbd>←</kbd> and <kbd>→</kbd> (off
 //! the radios) go back and forth, and with
@@ -427,6 +428,7 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
                 .map(|choice| selected.contains(&choice))
                 .collect(),
             multiple,
+            input: question.input.is_some(),
             filled: !state.input(index).trim().is_empty(),
             letters: questionnaire.shortcuts,
             submit: on_event(Event::Submit),
@@ -452,6 +454,65 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
     }
 }
 
+/// Focuses the text input of `content`, and unfocuses its other controls.
+fn focus_input<Message>(
+    content: &mut Element<'_, Message>,
+    tree: &mut Tree,
+    layout: Layout<'_>,
+    renderer: &iced::Renderer,
+) {
+    /// The bounds of the text input.
+    struct Find(Option<Rectangle>);
+
+    impl Operation for Find {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+
+        fn text_input(
+            &mut self,
+            _id: Option<&widget::Id>,
+            bounds: Rectangle,
+            _state: &mut dyn operation::TextInput,
+        ) {
+            self.0.get_or_insert(bounds);
+        }
+    }
+
+    /// Focuses the focusable widget with the bounds of the input.
+    struct FocusBounds(Rectangle);
+
+    impl Operation for FocusBounds {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+
+        fn focusable(
+            &mut self,
+            _id: Option<&widget::Id>,
+            bounds: Rectangle,
+            state: &mut dyn operation::Focusable,
+        ) {
+            if bounds == self.0 {
+                state.focus();
+            } else {
+                state.unfocus();
+            }
+        }
+    }
+
+    let mut find = Find(None);
+    content
+        .as_widget_mut()
+        .operate(tree, layout, renderer, &mut find);
+
+    if let Some(bounds) = find.0 {
+        content
+            .as_widget_mut()
+            .operate(tree, layout, renderer, &mut FocusBounds(bounds));
+    }
+}
+
 /// Whether a question has an answer (`status !== "unanswered"`).
 fn state_answered(question: &Question, selected: &[usize], input: &str) -> bool {
     selected
@@ -467,6 +528,8 @@ struct Shortcuts<Message> {
     choices: usize,
     checked: Vec<bool>,
     multiple: bool,
+    /// Whether there is a freeform answer, after the choices.
+    input: bool,
     /// Whether the freeform answer is filled.
     filled: bool,
     letters: bool,
@@ -661,6 +724,70 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for KeyHandler<'_, M
 
                 shell.capture_event();
                 return;
+            }
+        }
+
+        // <kbd>↑</kbd> and <kbd>↓</kbd> move through the answers, the
+        // freeform one included, around (`moveAnswerFocus`): from the
+        // choice next to it to the input, and from an empty input to the
+        // first or last choice, which a radio selects. Between radios, the
+        // arrows are theirs.
+        if let Some((
+            keyboard::Key::Named(arrow @ (Named::ArrowUp | Named::ArrowDown)),
+            modifiers,
+            _,
+        )) = &key
+            && self.shortcuts.input
+            && self.shortcuts.choices > 0
+            && !modifiers.control()
+            && !modifiers.alt()
+            && !modifiers.logo()
+        {
+            let down = *arrow == Named::ArrowDown;
+            let choices = self.shortcuts.choices;
+
+            match self.focused(tree, layout, renderer) {
+                Focused::Control(choice)
+                    if choice < choices
+                        && ((down && choice == choices - 1) || (!down && choice == 0)) =>
+                {
+                    focus_input(&mut self.content, tree, layout, renderer);
+                    shell.capture_event();
+                    shell.request_redraw();
+                    return;
+                }
+                Focused::Input if !self.shortcuts.filled => {
+                    let target = if down { 0 } else { choices - 1 };
+
+                    self.content.as_widget_mut().operate(
+                        tree,
+                        layout,
+                        renderer,
+                        &mut operation::focusable::unfocus::<()>(),
+                    );
+                    focus::for_each_control(
+                        &mut self.content,
+                        tree,
+                        layout,
+                        renderer,
+                        |index, focus| {
+                            if index == target {
+                                focus.focus_with_keyboard();
+                            }
+                        },
+                    );
+
+                    if !self.shortcuts.multiple
+                        && let Some(message) = self.shortcuts.toggle.get(target)
+                    {
+                        shell.publish(message.clone());
+                    }
+
+                    shell.capture_event();
+                    shell.request_redraw();
+                    return;
+                }
+                _ => {}
             }
         }
 

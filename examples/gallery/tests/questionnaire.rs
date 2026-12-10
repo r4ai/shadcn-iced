@@ -149,10 +149,11 @@ fn arrows_select_radios_and_enter_goes_on_from_a_picked_choice() {
     app.key(Key::Named(Named::ArrowDown));
     assert_eq!(app.state.selected(0), [1]);
     app.key(Key::Named(Named::ArrowUp));
-    app.key(Key::Named(Named::ArrowUp));
-    assert_eq!(app.state.selected(0), [2], "wraps around");
+    assert_eq!(app.state.selected(0), [0]);
 
     // A letter picks its choice.
+    app.key(Key::Character("c".into()));
+    assert_eq!(app.state.selected(0), [2]);
     app.key(Key::Character("a".into()));
     assert_eq!(app.state.selected(0), [0]);
 
@@ -196,4 +197,32 @@ fn ctrl_enter_submits_the_question() {
     app.key(Key::Named(Named::Space));
     app.press(Key::Named(Named::Enter), keyboard::Modifiers::CTRL);
     assert_eq!(app.state.current(), 1);
+}
+
+#[test]
+fn the_arrows_go_around_through_the_freeform_answer() {
+    let mut app = App::new();
+
+    app.tab();
+    app.key(Key::Named(Named::ArrowDown));
+    assert_eq!(app.state.selected(0), [1]);
+
+    // Up from the first radio reaches the input, after the last one.
+    app.key(Key::Named(Named::ArrowUp));
+    app.key(Key::Named(Named::ArrowUp));
+    assert_eq!(app.state.selected(0), [0], "the input selects nothing");
+
+    // A letter typed in the input picks no choice.
+    app.key(Key::Character("b".into()));
+    assert_eq!(app.state.selected(0), [0]);
+
+    // Up from the empty input: the last choice, which the radio selects.
+    app.key(Key::Named(Named::ArrowUp));
+    assert_eq!(app.state.selected(0), [2]);
+
+    // Down from the last choice: the input, then the first choice.
+    app.key(Key::Named(Named::ArrowDown));
+    assert_eq!(app.state.selected(0), [2]);
+    app.key(Key::Named(Named::ArrowDown));
+    assert_eq!(app.state.selected(0), [0]);
 }
