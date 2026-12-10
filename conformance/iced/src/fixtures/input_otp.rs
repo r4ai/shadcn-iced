@@ -5,7 +5,7 @@ use shadcn_iced::input_otp::input_otp;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" => Fixture::new(|store| {
+        "default" | "keyboard" => Fixture::new(|store| {
             input_otp(6, store.str("code"), set("code"))
                 .groups(&[3, 3])
                 .into()

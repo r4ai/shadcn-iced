@@ -142,17 +142,42 @@ impl<'a, Message: Clone + 'a> From<Badge<'a, Message>> for Element<'a, Message> 
                     })
                     .height(HEIGHT)
                     .padding(padding)
-                    .style(move |theme, status| {
+                    // A link is reached with Tab and shows the focus
+                    // (`focus-visible:border-ring focus-visible:ring-[3px]
+                    // focus-visible:ring-ring/50`, `ring-destructive/20` for
+                    // destructive badges).
+                    .focusable(link)
+                    .focus_style(move |theme, status, focused| {
                         let hovered =
                             matches!(status, button::Status::Hovered | button::Status::Pressed);
                         let style = self::style_with(theme, variant, hovered);
+                        let mut border = style.border;
+
+                        if focused {
+                            border.color = tokens(theme).palette.ring;
+                        }
 
                         button::Style {
                             background: style.background,
                             text_color: style.text_color.unwrap_or(Color::BLACK),
-                            border: style.border,
+                            border,
                             ..button::Style::default()
                         }
+                    })
+                    .ring(move |theme, _status, focused| {
+                        focused.then(|| {
+                            let t = tokens(theme);
+                            let mut ring = shadcn_iced_core::style::ring(&t, HEIGHT / 2.0);
+
+                            if variant == Variant::Destructive {
+                                ring.color = alpha(
+                                    t.palette.destructive,
+                                    if t.is_dark() { 0.4 } else { 0.2 },
+                                );
+                            }
+
+                            ring
+                        })
                     })
                     .into()
             }

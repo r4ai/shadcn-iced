@@ -22,6 +22,77 @@
     },
     { "id": "value", "viewport": [200, 64] },
     { "id": "invalid", "viewport": [260, 64] },
-    { "id": "disabled", "viewport": [260, 64] }
+    { "id": "disabled", "viewport": [260, 64] },
+    {
+      "id": "keyboard",
+      "viewport": [
+        260,
+        64
+      ],
+      "steps": [
+        {
+          "click": {
+            "at": [
+              32,
+              32
+            ]
+          }
+        },
+        {
+          "type": "12"
+        },
+        {
+          "press": "ArrowLeft"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "left"
+        },
+        {
+          "type": "9"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "replace"
+        },
+        {
+          "press": "ArrowLeft"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "press": "ArrowLeft"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "left-twice"
+        },
+        {
+          "press": "Backspace"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "backspace"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "end"
+        }
+      ]
+    }
   ]
 }

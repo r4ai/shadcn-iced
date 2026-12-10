@@ -1,4 +1,6 @@
-//! A `shadcn_iced::input_otp` disabled while it has the focus.
+//! A `shadcn_iced::input_otp` disabled while it has the focus, and edited
+//! with the arrows like input-otp: a slot moved to is selected, and the
+//! next character replaces it.
 use iced::keyboard::{self, Key, key::Named};
 use iced::{Element, Event, Size, mouse, window};
 use iced_test::core::clipboard;
@@ -17,6 +19,7 @@ enum Message {
 }
 
 struct App {
+    code: String,
     disabled: bool,
     picked: Vec<Message>,
     renderer: Renderer,
@@ -35,6 +38,7 @@ impl App {
         .expect("a headless renderer");
 
         Self {
+            code: "123456".to_owned(),
             disabled: false,
             picked: Vec::new(),
             renderer,
@@ -42,8 +46,8 @@ impl App {
         }
     }
 
-    fn view(disabled: bool) -> Element<'static, Message> {
-        input_otp(6, "123456", Message::Code)
+    fn view(code: &str, disabled: bool) -> Element<'static, Message> {
+        input_otp(6, code, Message::Code)
             .on_submit(Message::Submit)
             .disabled(disabled)
             .into()
@@ -51,7 +55,7 @@ impl App {
 
     fn interface(&mut self) -> UserInterface<'static, Message, iced::Theme, Renderer> {
         UserInterface::build(
-            Self::view(self.disabled),
+            Self::view(&self.code.clone(), self.disabled),
             SIZE,
             self.cache.take().unwrap(),
             &mut self.renderer,
@@ -76,6 +80,12 @@ impl App {
         }
 
         self.cache = Some(interface.into_cache());
+
+        for message in &messages {
+            if let Message::Code(code) = message {
+                self.code = code.clone();
+            }
+        }
 
         self.picked.extend(messages);
     }
@@ -145,4 +155,21 @@ fn an_input_disabled_while_focused_loses_the_focus() {
     app.press(Named::Enter);
 
     assert!(app.picked.is_empty());
+}
+
+#[test]
+fn the_arrows_select_a_slot_that_the_next_character_replaces() {
+    let mut app = App::new();
+    app.code = "12".to_owned();
+
+    app.tab();
+    app.press(Named::ArrowLeft);
+    app.key(Key::Character("9".into()), Some("9"));
+    assert_eq!(app.code, "19", "the second slot is replaced");
+
+    // Back from the end, then back again from the selected slot.
+    app.press(Named::ArrowLeft);
+    app.press(Named::ArrowLeft);
+    app.key(Key::Character("7".into()), Some("7"));
+    assert_eq!(app.code, "79", "the first slot is replaced");
 }

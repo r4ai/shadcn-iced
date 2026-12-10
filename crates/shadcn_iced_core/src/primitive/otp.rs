@@ -171,7 +171,12 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
 struct State {
     focused: bool,
     since: Instant,
+    /// The selection of the text input once [`select_slot`] went over it.
+    selection: Option<(usize, usize)>,
 }
+
+/// The paragraph of the text input.
+type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 
 struct FocusQuery(bool);
 
@@ -208,6 +213,37 @@ impl Operation for Unfocus {
     }
 }
 
+impl<Message> Otp<'_, Message> {
+    /// The selection of the text input as input-otp makes it, and whether
+    /// it differs from the one of the text input.
+    fn selection(&self, tree: &Tree) -> ((usize, usize), bool) {
+        let input = tree.children[0]
+            .state
+            .downcast_ref::<text_input::State<Paragraph>>();
+        let value: String = self.value.iter().collect();
+        let current = match input.cursor().state(&text_input::Value::new(&value)) {
+            text_input::cursor::State::Index(index) => (index, index),
+            text_input::cursor::State::Selection { start, end } => (start, end),
+        };
+        let previous = tree.state.downcast_ref::<State>().selection;
+
+        let selection = select_slot(current, self.value.len(), self.length, previous);
+
+        (selection, selection != current)
+    }
+
+    /// The slot the next character goes to, while focused.
+    fn active_slot(&self, tree: &Tree, focused: bool) -> Option<usize> {
+        if !focused || self.length == 0 {
+            return None;
+        }
+
+        let ((start, end), _) = self.selection(tree);
+
+        Some(start.min(end).min(self.length - 1))
+    }
+}
+
 impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -217,6 +253,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         tree::State::new(State {
             focused: false,
             since: Instant::now(),
+            selection: None,
         })
     }
 
@@ -323,6 +360,21 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
             return;
         }
 
+        // The caret moved by the last event (with the value it changed, now
+        // shown) selects a slot, so that the next character replaces it.
+        if tree.state.downcast_ref::<State>().focused {
+            let (selection, changed) = self.selection(tree);
+            let input = tree.children[0]
+                .state
+                .downcast_mut::<text_input::State<Paragraph>>();
+
+            if changed {
+                input.select_range(selection.0, selection.1);
+            }
+
+            tree.state.downcast_mut::<State>().selection = Some(selection);
+        }
+
         Widget::<Message, Theme, Renderer>::update(
             &mut self.input,
             &mut tree.children[0],
@@ -365,7 +417,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
                     cursor, preedit, ..
                 } = shell.input_method_mut()
             {
-                let active = active_slot(true, self.value.len(), self.length);
+                let active = self.active_slot(tree, true);
 
                 if let Some(slot) = active.and_then(|active| self.slots.get(active)) {
                     *cursor = *slot + (layout.bounds().position() - Point::ORIGIN);
@@ -394,7 +446,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
 
         let state = tree.state.downcast_ref::<State>();
         let focused = state.focused && !self.disabled;
-        let active = active_slot(focused, self.value.len(), self.length);
+        let active = self.active_slot(tree, focused);
         let caret = active.is_some()
             && (state.since.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2);
 
@@ -455,15 +507,44 @@ fn half_width(c: char) -> char {
     }
 }
 
-/// The slot the next character goes to (the last one when they are all
-/// filled), while focused; none without any slot.
-fn active_slot(focused: bool, filled: usize, length: usize) -> Option<usize> {
-    (focused && length > 0).then(|| filled.min(length - 1))
+/// The selection input-otp makes of the caret (`selectionchange`): a caret
+/// within the value selects a slot, the one after it, or the one before it
+/// when it moved back from a selected slot. A caret at the end of a value
+/// that is not full stays there, to insert.
+fn select_slot(
+    (start, end): (usize, usize),
+    filled: usize,
+    length: usize,
+    previous: Option<(usize, usize)>,
+) -> (usize, usize) {
+    let inserting = start == filled && filled < length;
+
+    if filled == 0 || start != end || inserting {
+        return (start, end);
+    }
+
+    let caret = start;
+
+    if caret == 0 {
+        (0, 1)
+    } else if caret >= length {
+        (length - 1, length)
+    } else if length > 1 && filled > 1 {
+        let offset = match previous {
+            // Moved back from a selected slot.
+            Some((from, to)) if caret < to && !(from == to && from < length) => 1,
+            _ => 0,
+        };
+
+        (caret - offset, caret - offset + 1)
+    } else {
+        (start, end)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{active_slot, half_width, normalize};
+    use super::{half_width, normalize, select_slot};
 
     #[test]
     fn values_are_normalized() {
@@ -482,15 +563,20 @@ mod tests {
     }
 
     #[test]
-    fn the_active_slot_follows_the_value() {
-        assert_eq!(active_slot(false, 2, 6), None);
-        assert_eq!(active_slot(true, 0, 6), Some(0));
-        assert_eq!(active_slot(true, 2, 6), Some(2));
-        assert_eq!(active_slot(true, 6, 6), Some(5));
-    }
-
-    #[test]
-    fn no_slot_is_active_without_slots() {
-        assert_eq!(active_slot(true, 0, 0), None);
+    fn a_caret_within_the_value_selects_a_slot() {
+        // At the end of a value that is not full: inserting.
+        assert_eq!(select_slot((2, 2), 2, 6, None), (2, 2));
+        // Moved back from inserting: the slot after the caret.
+        assert_eq!(select_slot((1, 1), 2, 6, Some((2, 2))), (1, 2));
+        // Moved back again from that selected slot: the one before.
+        assert_eq!(select_slot((1, 1), 2, 6, Some((1, 2))), (0, 1));
+        // Forward, after a replaced slot: the next one.
+        assert_eq!(select_slot((1, 1), 2, 6, Some((0, 1))), (1, 2));
+        assert_eq!(select_slot((0, 0), 3, 6, Some((1, 2))), (0, 1));
+        // Full: the last slot.
+        assert_eq!(select_slot((6, 6), 6, 6, None), (5, 6));
+        // Selections and empty values are kept.
+        assert_eq!(select_slot((1, 3), 4, 6, None), (1, 3));
+        assert_eq!(select_slot((0, 0), 0, 6, None), (0, 0));
     }
 }

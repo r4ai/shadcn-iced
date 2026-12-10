@@ -190,18 +190,36 @@ impl<'a, Message: Clone + 'a> From<Bubble<'a, Message>> for Element<'a, Message>
         }
 
         let content: Element<'a, Message> = match bubble.on_press {
-            Some(message) => Pressable::new(content)
-                .on_press(message)
-                .style(move |theme, status| {
-                    let style = self::style(theme, variant, status);
-                    iced::widget::button::Style {
-                        background: style.background,
-                        text_color: style.text_color.unwrap_or(Color::BLACK),
-                        border: style.border,
-                        ..iced::widget::button::Style::default()
+            // A `<button>`: Tab reaches it, Enter and Space press it, and
+            // the keyboard focus shows (`focus-visible:border-ring
+            // focus-visible:ring-3 focus-visible:ring-ring/50`).
+            Some(message) => super::button::focus_ring(
+                Pressable::new(content).on_press(message).focus_style(
+                    move |theme, status, focused| {
+                        let style = self::style(theme, variant, status);
+                        let mut border = style.border;
+
+                        if focused {
+                            border.color = tokens(theme).palette.ring;
+                        }
+
+                        iced::widget::button::Style {
+                            background: style.background,
+                            text_color: style.text_color.unwrap_or(Color::BLACK),
+                            border,
+                            ..iced::widget::button::Style::default()
+                        }
+                    },
+                ),
+                move |t| {
+                    if variant == Variant::Ghost {
+                        0.0
+                    } else {
+                        t.radius_xl()
                     }
-                })
-                .into(),
+                },
+            )
+            .into(),
             None => content
                 .style(move |theme| self::style(theme, variant, Status::Active))
                 .into(),
