@@ -38,6 +38,26 @@
         { "expect": { "visible": ["July 10th, 2025"] } },
         { "snapshot": "july-10-selected" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "description": "Enter on the focused trigger opens the calendar, Tab moves through its controls, and Escape closes it, the focus back on the trigger. The popover of Base UI focuses its first control (the previous month button); ours focuses the days, so that the arrows move between them right away (opened, tabbed).",
+      "viewport": [320, 360],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "trigger-focused" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "expect": { "visible": ["June 2025"] } },
+        { "snapshot": "opened" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tabbed" },
+        { "press": "Escape" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["June 2025"] } },
+        { "snapshot": "closed-with-escape" }
+      ]
     }
   ]
 }

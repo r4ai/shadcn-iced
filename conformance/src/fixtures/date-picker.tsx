@@ -43,4 +43,5 @@ function DatePicker() {
 export default {
   default: () => <DatePicker />,
   navigate: () => <DatePicker />,
+  keyboard: () => <DatePicker />,
 } satisfies Fixtures

@@ -46,6 +46,7 @@ pub struct DatePicker<'a, Message> {
     chevron: bool,
     months: usize,
     dropdowns: Option<(i32, i32)>,
+    today: Option<Option<Date>>,
 }
 
 /// Creates a [`DatePicker`] for a single date. The displayed month lives in
@@ -71,6 +72,7 @@ pub fn date_picker<'a, Message: Clone + 'a>(
         chevron: true,
         months: 1,
         dropdowns: None,
+        today: None,
     }
 }
 
@@ -155,6 +157,13 @@ impl<'a, Message: Clone + 'a> DatePicker<'a, Message> {
     /// (`captionLayout="dropdown"`).
     pub fn dropdowns(mut self, from_year: i32, to_year: i32) -> Self {
         self.dropdowns = Some((from_year, to_year));
+        self
+    }
+
+    /// Sets the date the calendar highlights as today, if any (the date of
+    /// the system by default).
+    pub fn today(mut self, today: Option<Date>) -> Self {
+        self.today = Some(today);
         self
     }
 }
@@ -246,6 +255,10 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
 
         if let Some((from, to)) = picker.dropdowns {
             calendar = calendar.dropdowns(from, to);
+        }
+
+        if let Some(today) = picker.today {
+            calendar = calendar.today(today);
         }
 
         // `PopoverContent className="w-auto p-0"`
