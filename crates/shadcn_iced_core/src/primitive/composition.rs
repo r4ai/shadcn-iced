@@ -87,6 +87,16 @@ struct State {
     composing: bool,
 }
 
+impl Drop for State {
+    /// An input removed while it composes (with its dialog, or by the
+    /// application) ends its composition: no event would tell it.
+    fn drop(&mut self) {
+        if self.composing {
+            let _ = COMPOSING.try_with(|composing| composing.set(false));
+        }
+    }
+}
+
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Composition<'a, Message, Theme, Renderer>
 where
@@ -318,6 +328,17 @@ mod tests {
             ))),
             Some(false)
         );
+    }
+
+    #[test]
+    fn an_input_removed_while_composing_ends_its_composition() {
+        COMPOSING.set(true);
+        let composing = State { composing: true };
+        drop(State::default());
+        assert!(is_composing());
+
+        drop(composing);
+        assert!(!is_composing());
     }
 
     // The null renderer of iced (`()`) is only built with debug assertions.
