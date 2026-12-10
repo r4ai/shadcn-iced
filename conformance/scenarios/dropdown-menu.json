@@ -76,6 +76,23 @@
       ]
     },
     {
+      "id": "keyboard-open",
+      "description": "Opens with Enter on the focused trigger, whose ring shows again once Escape closes the content.",
+      "viewport": [480, 420],
+      "steps": [
+        { "click": "Open" },
+        { "expect": { "visible": ["My Account"] } },
+        { "press": "Escape" },
+        { "expect": { "hidden": ["My Account"] } },
+        { "press": "Enter" },
+        { "expect": { "visible": ["My Account"] } },
+        { "snapshot": "opened-with-enter" },
+        { "press": "Escape" },
+        { "expect": { "hidden": ["My Account"] } },
+        { "snapshot": "closed-with-escape" }
+      ]
+    },
+    {
       "id": "checkboxes",
       "viewport": [320, 240],
       "steps": [

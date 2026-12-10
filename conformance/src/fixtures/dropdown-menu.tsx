@@ -133,6 +133,7 @@ export default {
   basic,
   submenu: basic,
   keyboard: basic,
+  "keyboard-open": basic,
   checkboxes: () => <Checkboxes />,
   "radio-group": () => <RadioGroup />,
   destructive: () => (

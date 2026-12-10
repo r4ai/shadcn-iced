@@ -160,6 +160,7 @@ pub struct Anchored<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     touch_open: TouchOpen,
     menu_keys: bool,
     keep_highlight: bool,
+    expands: bool,
 }
 
 /// Where the anchor of open floating content is, for the content to point
@@ -218,6 +219,7 @@ where
             touch_open: TouchOpen::Hold,
             menu_keys: false,
             keep_highlight: false,
+            expands: false,
         }
     }
 
@@ -290,6 +292,15 @@ where
     /// [`Anchored::menu_keys`]).
     pub fn keep_highlight(mut self, keep: bool) -> Self {
         self.keep_highlight = keep;
+        self
+    }
+
+    /// Marks the anchor as expanded while the content is open
+    /// (`aria-expanded`): the controls of the anchor may tell with
+    /// [`is_expanded`] while drawn, like the trigger of a menu or of a
+    /// popover.
+    pub fn expands(mut self, expands: bool) -> Self {
+        self.expands = expands;
         self
     }
 
@@ -522,6 +533,16 @@ thread_local! {
     /// Whether the anchor being drawn is highlighted, see
     /// [`report_highlighted`].
     static HIGHLIGHTED: Cell<Option<bool>> = const { Cell::new(None) };
+
+    /// Whether the anchor being drawn is expanded, see [`is_expanded`].
+    static EXPANDED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the anchor being drawn is that of an [`Anchored`] that
+/// [expands](Anchored::expands), with its content open
+/// (`aria-expanded="true"`).
+pub fn is_expanded() -> bool {
+    EXPANDED.get()
 }
 
 thread_local! {
@@ -926,6 +947,32 @@ where
             shell,
             viewport,
         );
+
+        // Dismissed with the keyboard, the content leaves the focus to the
+        // control of the anchor that kept it: its own `focus-visible` style
+        // shows, as in a browser (the ring of the anchor is for an anchor
+        // without one).
+        if self.focus_ring.is_some() && tree.state.downcast_ref::<State>().focus_visible {
+            let mut focused = false;
+
+            focus::for_each_control(
+                &mut self.anchor,
+                &mut tree.children[0],
+                layout,
+                renderer,
+                |_, focus| {
+                    if focus.is_focused() {
+                        focus.focus_with_keyboard();
+                        focused = true;
+                    }
+                },
+            );
+
+            if focused {
+                tree.state.downcast_mut::<State>().focus_visible = false;
+                shell.request_redraw();
+            }
+        }
 
         // The keys of a text composed in the anchor are the IME's.
         if composition::is_for_ime(event) {
@@ -1513,6 +1560,7 @@ where
 
         // The anchor may tell whether it is highlighted while drawn.
         let outer = HIGHLIGHTED.replace(Some(false));
+        let expanded = EXPANDED.replace(self.expands && state.is_open(&self.trigger));
 
         self.anchor.as_widget().draw(
             &tree.children[0],
@@ -1523,6 +1571,8 @@ where
             cursor,
             viewport,
         );
+
+        EXPANDED.set(expanded);
 
         if let Some(highlighted) = HIGHLIGHTED.replace(outer) {
             state.highlighted.set(highlighted);
@@ -2475,6 +2525,10 @@ where
             {
                 shell.capture_event();
             }
+            // A release goes through, which presses nothing by itself: the
+            // anchor pressed to open the content stops looking pressed (a
+            // browser ends `:active` whatever is under the pointer).
+            Event::Mouse(mouse::Event::ButtonReleased(_)) => {}
             Event::Mouse(_) | Event::Touch(_) if self.modal => {
                 shell.capture_event();
             }

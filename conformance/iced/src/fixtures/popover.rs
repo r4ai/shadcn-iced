@@ -8,7 +8,7 @@ use iced::widget::{row, text};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" => Fixture::new(|_| {
+        "default" | "keyboard-open" => Fixture::new(|_| {
             popover(
                 button("Open Popover").variant(Variant::Outline),
                 header("Dimensions", "Set the dimensions for the layer."),

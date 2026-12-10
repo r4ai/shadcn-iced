@@ -252,6 +252,7 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
         let content = super::popover::shadow(container(calendar).style(super::popover::style));
 
         let anchored = Anchored::new(trigger, content)
+            .expands(true)
             .side(Side::Bottom)
             .align(Align::Start)
             .offset(4.0)

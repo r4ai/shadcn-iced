@@ -15,7 +15,7 @@
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;
-use shadcn_iced_core::primitive::{Pressable, underline};
+use shadcn_iced_core::primitive::{Pressable, anchored, underline};
 use shadcn_iced_core::theme::{alpha, mix, tokens};
 use shadcn_iced_core::{Element, font, style};
 
@@ -443,7 +443,8 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
                 }
 
                 // `aria-expanded:bg-muted aria-expanded:text-foreground`
-                if expanded
+                // (or the trigger of an open menu, see `Anchored::expands`)
+                if (expanded || anchored::is_expanded())
                     && status != Status::Disabled
                     && matches!(variant, Variant::Outline | Variant::Ghost)
                 {
