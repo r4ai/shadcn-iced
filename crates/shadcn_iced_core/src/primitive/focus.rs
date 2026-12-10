@@ -74,6 +74,7 @@ pub struct FocusWithin<'a, Message, Theme = iced::Theme, Renderer = iced::Render
     width: Length,
     height: Length,
     style: Box<dyn Fn(&Theme, Status) -> Style + 'a>,
+    disabled: bool,
 }
 
 impl<'a, Message, Theme, Renderer> FocusWithin<'a, Message, Theme, Renderer>
@@ -94,7 +95,15 @@ where
             width: size.width.fluid(),
             height: size.height.fluid(),
             style: Box::new(style),
+            disabled: false,
         }
+    }
+
+    /// Disables the content, like a disabled `<input>`: its controls lose
+    /// the focus, are out of the focus order, and no focus is shown.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     /// Sets the padding.
@@ -123,6 +132,78 @@ struct State {
 
 struct FocusQuery {
     focused: bool,
+}
+
+/// Takes the focus away from every control.
+struct Blur;
+
+impl Operation for Blur {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        operate(self);
+    }
+
+    fn focusable(
+        &mut self,
+        _id: Option<&Id>,
+        _bounds: Rectangle,
+        state: &mut dyn operation::Focusable,
+    ) {
+        state.unfocus();
+    }
+}
+
+/// An operation that does not see the focusable controls, which are then
+/// out of the focus order.
+struct Unfocusable<'a> {
+    inner: &'a mut dyn Operation,
+}
+
+impl Operation for Unfocusable<'_> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        self.inner
+            .traverse(&mut |inner| operate(&mut Unfocusable { inner }));
+    }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        self.inner.container(id, bounds);
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        translation: iced::Vector,
+        state: &mut dyn operation::Scrollable,
+    ) {
+        self.inner
+            .scrollable(id, bounds, content_bounds, translation, state);
+    }
+
+    fn focusable(
+        &mut self,
+        _id: Option<&Id>,
+        _bounds: Rectangle,
+        _state: &mut dyn operation::Focusable,
+    ) {
+    }
+
+    fn text_input(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        state: &mut dyn operation::TextInput,
+    ) {
+        self.inner.text_input(id, bounds, state);
+    }
+
+    fn text(&mut self, id: Option<&Id>, bounds: Rectangle, text: &str) {
+        self.inner.text(id, bounds, text);
+    }
+
+    fn custom(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+        self.inner.custom(id, bounds, state);
+    }
 }
 
 impl Operation for FocusQuery {
@@ -185,12 +266,23 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let content = layout.children().next().unwrap();
+
+        if self.disabled {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content,
+                renderer,
+                &mut Unfocusable { inner: operation },
+            );
+        } else {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content,
+                renderer,
+                operation,
+            );
+        }
     }
 
     fn update(
@@ -240,6 +332,17 @@ where
             &mut query,
         );
 
+        // Disabled while focused, the content lets go of the focus.
+        if self.disabled && query.focused {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content_layout,
+                renderer,
+                &mut Blur,
+            );
+            query.focused = false;
+        }
+
         let state = tree.state.downcast_mut::<State>();
 
         if state.focused != query.focused {
@@ -264,7 +367,7 @@ where
         let appearance = (self.style)(
             theme,
             Status {
-                focused: state.focused,
+                focused: state.focused && !self.disabled,
                 hovered: cursor.is_over(bounds),
             },
         );

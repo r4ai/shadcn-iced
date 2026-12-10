@@ -203,14 +203,20 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
 impl<'a, Message: Clone + 'a> From<Input<'a, Message>> for Element<'a, Message> {
     fn from(input: Input<'a, Message>) -> Self {
         let invalid = input.invalid;
+        let disabled = !input.enabled;
 
+        // A disabled input lets go of the focus, and is out of the focus
+        // order (the focus of iced's text input outlives its `on_input`).
         if input.chromeless {
-            return input.into_adaptive();
+            return FocusWithin::new(input.into_adaptive(), |_, _| focus::Style::default())
+                .disabled(disabled)
+                .into();
         }
 
         FocusWithin::new(input.into_adaptive(), move |theme, status| {
             ring(theme, status, invalid)
         })
+        .disabled(disabled)
         .into()
     }
 }

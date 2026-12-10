@@ -123,6 +123,7 @@ impl<'a, Message: Clone + 'a> From<Textarea<'a, Message>> for Element<'a, Messag
         shadcn_iced_core::primitive::FocusWithin::new(raw, move |theme, status| {
             super::input::ring(theme, status, invalid)
         })
+        .disabled(disabled)
         .into()
     }
 }
