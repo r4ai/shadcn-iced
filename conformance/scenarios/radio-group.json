@@ -141,6 +141,23 @@
           "snapshot": "end"
         }
       ]
+    },
+    {
+      "id": "disabled-item",
+      "description": "The arrow keys skip a disabled radio, both ways.",
+      "viewport": [200, 152],
+      "steps": [
+        { "click": "Default" },
+        { "press": "ArrowDown" },
+        { "expect": { "visible": ["Selected: compact"] } },
+        { "snapshot": "skipped-down" },
+        { "press": "ArrowUp" },
+        { "expect": { "visible": ["Selected: default"] } },
+        { "snapshot": "skipped-up" },
+        { "click": "Comfortable" },
+        { "expect": { "visible": ["Selected: default"] } }
+      ]
     }
+
   ]
 }
