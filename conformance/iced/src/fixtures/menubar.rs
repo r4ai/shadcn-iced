@@ -8,12 +8,11 @@ use iced::Element;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "basic" | "submenu" | "switch-menus" | "keyboard" | "checkboxes" | "radio-group" => {
-            Fixture::new(example).init(|s| {
-                s.set("urls", true);
-                s.set("profile", "benoit");
-            })
-        }
+        "basic" | "submenu" | "switch-menus" | "keyboard" | "disabled-keys" | "checkboxes"
+        | "radio-group" => Fixture::new(example).init(|s| {
+            s.set("urls", true);
+            s.set("profile", "benoit");
+        }),
         _ => return None,
     })
 }
