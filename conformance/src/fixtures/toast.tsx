@@ -55,4 +55,5 @@ const fixtures = {
 export default {
   ...fixtures,
   keyboard: fixtures["default"],
+  "tab-in": fixtures["default"],
 } satisfies Fixtures
