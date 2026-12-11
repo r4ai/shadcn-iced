@@ -1178,7 +1178,10 @@ mod tests {
     fn a_hovered_selected_day_looks_like_any_hovered_day_in_a_dark_theme() {
         let corners = Corners::ALL;
 
-        for theme in [crate::theme::light().build(), crate::theme::dark().build()] {
+        for theme in [
+            shadcn_iced_core::theme::light().build(),
+            shadcn_iced_core::theme::dark().build(),
+        ] {
             let p = tokens(&theme).palette;
             let idle = day_style(&theme, Status::Active, DayKind::Selected, false, corners);
             let hovered = day_style(&theme, Status::Hovered, DayKind::Selected, false, corners);
