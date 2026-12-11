@@ -163,10 +163,25 @@ fn the_hotkey_takes_the_focus_from_the_page() {
     let page = app.focused();
     assert_eq!(page.len(), 1, "Tab focuses the page");
 
+    // Like sonner, the hotkey focuses the list of the toasts, then Tab the
+    // toast itself, then its button.
     app.press(Key::Character("t".into()), keyboard::Modifiers::ALT);
-    let focused = app.focused();
-    assert_eq!(focused.len(), 1, "one control is focused: {focused:?}");
-    assert_ne!(focused, page, "the focus moved to the toast");
+    let list = app.focused();
+    assert_eq!(list.len(), 1, "the list is focused: {list:?}");
+    assert_ne!(list, page, "the focus moved to the toasts");
+
+    app.press(Key::Named(Named::Tab), keyboard::Modifiers::default());
+    let toast = app.focused();
+    assert_eq!(toast.len(), 1, "the toast is focused: {toast:?}");
+
+    // Enter on the toast itself does nothing.
+    app.press(Key::Named(Named::Enter), keyboard::Modifiers::default());
+    assert_eq!(app.messages.first(), None);
+
+    app.press(Key::Named(Named::Tab), keyboard::Modifiers::default());
+    let button = app.focused();
+    assert_eq!(button.len(), 1, "the button is focused: {button:?}");
+    assert!(toast[0].contains(button[0].center()), "{button:?} in {toast:?}");
 
     app.press(Key::Named(Named::Enter), keyboard::Modifiers::default());
     assert_eq!(app.messages.first(), Some(&Message::Undo));

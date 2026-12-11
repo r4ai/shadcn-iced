@@ -166,7 +166,10 @@ fn alt_t_focuses_the_toasts_of_sonner() {
     let mut ui = sonner_toasts(true);
     let _ = ui.simulate([redraw(Instant::now())]);
 
+    // The list, then the toast, then its button.
     let _ = ui.simulate([press(Key::Character("t".into()), Modifiers::ALT)]);
+    let _ = ui.tap_key(Named::Tab);
+    let _ = ui.tap_key(Named::Tab);
     let _ = ui.tap_key(Named::Enter);
 
     let messages: Vec<_> = ui.into_messages().collect();
@@ -174,7 +177,7 @@ fn alt_t_focuses_the_toasts_of_sonner() {
 }
 
 #[test]
-fn f8_focuses_the_toasts_and_escape_closes_one() {
+fn f6_focuses_the_toasts_and_escape_closes_one() {
     shadcn_iced::animation::set_enabled(false);
 
     let toasts = [toast::Toast::new(1, "Saved")];
@@ -185,9 +188,14 @@ fn f8_focuses_the_toasts_and_escape_closes_one() {
     );
     let _ = ui.simulate([redraw(Instant::now())]);
 
-    // Without the focus, Escape does nothing.
+    // Without the focus, Escape does nothing; on the viewport, focused by
+    // F6, it collapses the toasts, which stay, like Base UI's.
     let _ = ui.tap_key(Named::Escape);
     let _ = ui.simulate([press(Named::F6, Modifiers::empty())]);
+    let _ = ui.tap_key(Named::Escape);
+    // On a toast, reached with Tab, it closes it.
+    let _ = ui.simulate([press(Named::F6, Modifiers::empty())]);
+    let _ = ui.tap_key(Named::Tab);
     let _ = ui.tap_key(Named::Escape);
 
     let messages: Vec<_> = ui.into_messages().collect();

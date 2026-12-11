@@ -25,9 +25,11 @@
 //!
 //! With a [`Hotkey`], the keyboard reaches the toasts from anywhere (sonner's
 //! <kbd>Alt</kbd>+<kbd>T</kbd>, the <kbd>F6</kbd> of Base UI's toast viewport): it
-//! expands the stack and focuses the first control of the newest toast.
-//! <kbd>Tab</kbd> then moves through the toasts, and <kbd>Escape</kbd>
-//! dismisses the focused one. The timers pause while the focus is within.
+//! expands the stack and focuses the list of the toasts, which
+//! <kbd>Escape</kbd> collapses. <kbd>Tab</kbd> then moves through the toasts,
+//! each toast itself (drawn with a [`Ring`]) before its controls, and
+//! <kbd>Escape</kbd> dismisses the focused one. The timers pause while the
+//! focus is within.
 //!
 //! These are the motions of sonner, the defaults; a [`Motion`] changes how
 //! the toasts enter and leave and how the collapsed stack is drawn, which is
@@ -279,7 +281,32 @@ pub struct Toaster<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> 
     motion: Motion,
     hotkey: Option<Hotkey>,
     surface: Box<dyn Fn(&Theme) -> container::Style + 'a>,
+    ring: Box<dyn Fn(&Theme) -> Ring + 'a>,
     shadows: &'a [box_shadow::Layer],
+}
+
+/// How a toast that has the focus itself is drawn: a `width` thick ring of
+/// `color` around it, and a `border` color in place of its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ring {
+    /// The color of the border, if it changes.
+    pub border: Option<Color>,
+    /// The color of the ring.
+    pub color: Color,
+    /// How far the ring reaches past the border.
+    pub width: f32,
+}
+
+impl Default for Ring {
+    /// sonner's `[data-sonner-toast]:focus-visible`: `0 0 0 2px
+    /// rgba(0, 0, 0, 0.2)`.
+    fn default() -> Self {
+        Self {
+            border: None,
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.2),
+            width: 2.0,
+        }
+    }
 }
 
 impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
@@ -300,6 +327,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             motion: Motion::default(),
             hotkey: None,
             surface: Box::new(|_| container::Style::default()),
+            ring: Box::new(|_| Ring::default()),
             shadows: &[],
         }
     }
@@ -351,6 +379,14 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     /// Sets the background, border, shadow and text color of the toasts.
     pub fn surface(mut self, surface: impl Fn(&Theme) -> container::Style + 'a) -> Self {
         self.surface = Box::new(surface);
+        self
+    }
+
+    /// Sets how a toast that has the focus itself is drawn (a [`Ring`],
+    /// sonner's by default): <kbd>Tab</kbd> focuses each toast before its
+    /// controls, like the `tabIndex={0}` of sonner's toasts.
+    pub fn ring(mut self, ring: impl Fn(&Theme) -> Ring + 'a) -> Self {
+        self.ring = Box::new(ring);
         self
     }
 
@@ -470,6 +506,8 @@ struct State {
     press: Option<Pointer>,
     /// Whether the focus is within a toast.
     focused: bool,
+    /// The toast, or the list of the toasts, that has the focus itself.
+    stop: Option<Stop>,
     drag: Option<Drag>,
     /// The last time the timers were advanced.
     last: Option<Instant>,
@@ -966,17 +1004,33 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             .collect()
     }
 
-    /// Runs `operation` over the content of the toasts `ids`, newest first.
+    /// Runs `operation` over the toasts `ids`, newest first: each toast
+    /// itself (a [`Stop`]), then its content. With `list`, the list of the
+    /// toasts comes first while it has the focus.
+    #[allow(clippy::too_many_arguments)]
     fn operate_on(
         &mut self,
+        stop: &mut Option<Stop>,
         children: &mut [Tree],
         layout: Layout<'_>,
         renderer: &Renderer,
         ids: &[u64],
+        list: bool,
         operation: &mut dyn Operation,
     ) where
         Renderer: iced::advanced::Renderer,
     {
+        if list && *stop == Some(Stop::List) {
+            operation.focusable(
+                None,
+                layout.bounds(),
+                &mut Focus {
+                    stop,
+                    target: Stop::List,
+                },
+            );
+        }
+
         for ((toast, tree), layout) in self
             .toasts
             .iter_mut()
@@ -985,6 +1039,15 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             .rev()
         {
             if ids.contains(&toast.id) {
+                operation.focusable(
+                    None,
+                    layout.bounds(),
+                    &mut Focus {
+                        stop,
+                        target: Stop::Toast(toast.id),
+                    },
+                );
+
                 toast
                     .content
                     .as_widget_mut()
@@ -996,6 +1059,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     /// The toast among `ids` the focus is within.
     fn focused(
         &mut self,
+        stop: &mut Option<Stop>,
         children: &mut [Tree],
         layout: Layout<'_>,
         renderer: &Renderer,
@@ -1006,7 +1070,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     {
         ids.iter().copied().find(|id| {
             tab::has_focus(|operation| {
-                self.operate_on(children, layout, renderer, &[*id], operation);
+                self.operate_on(stop, children, layout, renderer, &[*id], false, operation);
             })
         })
     }
@@ -1038,7 +1102,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
         let children = &mut tree.children;
 
         // sonner's hotkey: `setExpanded(true)`, then the focus moves to the
-        // toasts, here to the first control of the newest one.
+        // list of the toasts.
         if self
             .hotkey
             .as_ref()
@@ -1058,10 +1122,20 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             state.touched = false;
             self.refresh(state, now);
 
+            // The list of the toasts (Base UI's viewport) takes the focus;
+            // Tab then reaches the toasts.
             let ids = self.interactive(state);
-            state.focused = tab::focus_first(|operation| {
-                self.operate_on(children, layout, renderer, &ids, operation);
-            });
+            self.operate_on(
+                &mut state.stop,
+                children,
+                layout,
+                renderer,
+                &ids,
+                true,
+                &mut focusable::unfocus::<()>(),
+            );
+            state.stop = Some(Stop::List);
+            state.focused = true;
 
             shell.capture_event();
             shell.request_redraw();
@@ -1089,15 +1163,30 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             // Radix and Base UI close the focused toast on Escape; the focus
             // leaves the toasts.
             keyboard::Key::Named(keyboard::key::Named::Escape) => {
-                let Some(id) = self.focused(children, layout, renderer, &ids) else {
+                // On the list, sonner's `setExpanded(false)`: the toasts
+                // collapse, unless hovered, and stay. So do Base UI's.
+                if state.stop == Some(Stop::List) {
+                    state.stop = None;
+                    state.tick(now);
+                    state.focused = false;
+                    self.hover(state, layout, pointer::hover(cursor), now, shell);
+                    shell.capture_event();
+                    shell.request_redraw();
+                    return;
+                }
+
+                let Some(id) = self.focused(&mut state.stop, children, layout, renderer, &ids)
+                else {
                     return;
                 };
 
                 self.operate_on(
+                    &mut state.stop,
                     children,
                     layout,
                     renderer,
                     &ids,
+                    true,
                     &mut focusable::unfocus::<()>(),
                 );
 
@@ -1116,7 +1205,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 };
 
                 let mut count = Count::default();
-                self.operate_on(children, layout, renderer, &ids, &mut count);
+                self.operate_on(&mut state.stop, children, layout, renderer, &ids, true, &mut count);
 
                 let Some(focused) = count.focused else {
                     return;
@@ -1131,20 +1220,24 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 match target {
                     Some(target) => {
                         self.operate_on(
+                            &mut state.stop,
                             children,
                             layout,
                             renderer,
                             &ids,
+                            true,
                             &mut FocusAt { target, current: 0 },
                         );
                         shell.capture_event();
                     }
                     None => {
                         self.operate_on(
+                            &mut state.stop,
                             children,
                             layout,
                             renderer,
                             &ids,
+                            true,
                             &mut focusable::unfocus::<()>(),
                         );
 
@@ -1192,6 +1285,38 @@ fn input(event: &Event, cursor: mouse::Cursor) -> Option<Input> {
         ) => Input::Released(Pointer::Finger(*id)),
         _ => return None,
     })
+}
+
+/// What has the focus itself, rather than a control within: a toast
+/// (sonner's `<li tabIndex={0}>`, Base UI's toast root), or the list of the
+/// toasts, focused by the hotkey (sonner's `<ol tabIndex={-1}>`, Base UI's
+/// viewport) and out of the order of <kbd>Tab</kbd>.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stop {
+    List,
+    Toast(u64),
+}
+
+/// A [`Stop`] for focus operations.
+struct Focus<'a> {
+    stop: &'a mut Option<Stop>,
+    target: Stop,
+}
+
+impl Focusable for Focus<'_> {
+    fn is_focused(&self) -> bool {
+        *self.stop == Some(self.target)
+    }
+
+    fn focus(&mut self) {
+        *self.stop = Some(self.target);
+    }
+
+    fn unfocus(&mut self) {
+        if self.is_focused() {
+            *self.stop = None;
+        }
+    }
 }
 
 /// Counts the focusable widgets an operation visits, and finds the focused
@@ -1304,6 +1429,17 @@ where
                 state.focused = false;
             }
 
+            // A toast that has the focus takes it along when it goes.
+            if let Some(Stop::Toast(id)) = state.stop
+                && !ids.contains(&id)
+            {
+                state.stop = None;
+            }
+
+            if ids.is_empty() {
+                state.stop = None;
+            }
+
             state.ids = ids;
         }
 
@@ -1383,7 +1519,23 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        // Newest first, the order of sonner's list and of the focus.
+        // Newest first, the order of sonner's list and of the focus: each
+        // toast that can be interacted with is focusable itself, before its
+        // controls.
+        let state = tree.state.downcast_mut::<State>();
+        let ids = self.interactive(state);
+
+        if state.stop == Some(Stop::List) {
+            operation.focusable(
+                None,
+                layout.bounds(),
+                &mut Focus {
+                    stop: &mut state.stop,
+                    target: Stop::List,
+                },
+            );
+        }
+
         for ((toast, tree), layout) in self
             .toasts
             .iter_mut()
@@ -1391,6 +1543,17 @@ where
             .zip(layout.children())
             .rev()
         {
+            if ids.contains(&toast.id) {
+                operation.focusable(
+                    None,
+                    layout.bounds(),
+                    &mut Focus {
+                        stop: &mut state.stop,
+                        target: Stop::Toast(toast.id),
+                    },
+                );
+            }
+
             toast
                 .content
                 .as_widget_mut()
@@ -1503,10 +1666,21 @@ where
             Event::Mouse(mouse::Event::CursorMoved { .. })
                 | Event::Touch(touch::Event::FingerMoved { .. })
         ) {
+            // A press moves the focus away from a toast itself or the list:
+            // onto a control it lands on, if any.
+            if matches!(
+                event,
+                Event::Mouse(mouse::Event::ButtonPressed(_))
+                    | Event::Touch(touch::Event::FingerPressed { .. })
+            ) {
+                state.stop = None;
+            }
+
             let ids = self.interactive(state);
-            let focused = self
-                .focused(&mut tree.children, layout, renderer, &ids)
-                .is_some();
+            let focused = state.stop == Some(Stop::List)
+                || self
+                    .focused(&mut state.stop, &mut tree.children, layout, renderer, &ids)
+                    .is_some();
 
             if focused != state.focused {
                 state.tick(now);
@@ -1676,6 +1850,7 @@ where
         let now = Instant::now();
         let anchor = self.anchor(layout.bounds());
         let surface = (self.surface)(theme);
+        let ring = (self.ring)(theme);
         let live = self.live(state);
 
         // Oldest first, so that the newest toast is on top (`--z-index`).
@@ -1729,11 +1904,40 @@ where
                     renderer.fill_quad(quad, Color::TRANSPARENT);
                 }
 
+                // The ring of a toast that has the focus itself, like a
+                // `box-shadow` spread past its border.
+                let focused = state.stop == Some(Stop::Toast(toast.id));
+
+                if focused && ring.width > 0.0 {
+                    renderer.fill_quad(
+                        renderer::Quad {
+                            bounds: placement.bounds.expand(ring.width),
+                            border: iced::Border {
+                                radius: {
+                                    let r = surface.border.radius;
+                                    iced::border::Radius {
+                                        top_left: r.top_left + ring.width,
+                                        top_right: r.top_right + ring.width,
+                                        bottom_right: r.bottom_right + ring.width,
+                                        bottom_left: r.bottom_left + ring.width,
+                                    }
+                                },
+                                ..iced::Border::default()
+                            },
+                            snap: false,
+                            ..renderer::Quad::default()
+                        },
+                        ring.color.scale_alpha(opacity),
+                    );
+                }
+
+                let border = ring.border.filter(|_| focused).unwrap_or(surface.border.color);
+
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: placement.bounds,
                         border: iced::Border {
-                            color: surface.border.color.scale_alpha(opacity),
+                            color: border.scale_alpha(opacity),
                             ..surface.border
                         },
                         shadow: iced::Shadow {
@@ -1899,7 +2103,7 @@ mod tests {
     // The null renderer of iced (`()`) is only built with debug assertions.
     #[cfg(debug_assertions)]
     #[test]
-    fn the_hotkey_without_controls_lets_the_keyboard_collapse_the_toasts() {
+    fn the_hotkey_focuses_the_list_then_tab_each_toast() {
         use iced::advanced::clipboard;
         use iced::widget::Space;
 
@@ -1966,18 +2170,59 @@ mod tests {
         );
         let state = tree.state.downcast_ref::<State>();
         assert!(state.expanded && state.paused());
-        assert!(!state.focused, "no control to focus");
+        assert_eq!(state.stop, Some(Stop::List), "sonner focuses its list");
 
+        // Escape on the list collapses the toasts, which stay.
+        let escape = key(
+            keyboard::Key::Named(keyboard::key::Named::Escape),
+            keyboard::Modifiers::empty(),
+        );
+        send(&mut toaster, &mut tree, escape);
+        let state = tree.state.downcast_ref::<State>();
+        assert!(!state.expanded && !state.paused());
+        assert_eq!(state.stop, None);
+        assert_eq!(state.ids, [1, 2]);
+
+        // Tab reaches the toasts themselves, newest first, then leaves.
+        let tab = |shift: bool| {
+            key(
+                keyboard::Key::Named(keyboard::key::Named::Tab),
+                if shift {
+                    keyboard::Modifiers::SHIFT
+                } else {
+                    keyboard::Modifiers::empty()
+                },
+            )
+        };
+        let alt_t = key(
+            keyboard::Key::Character("t".into()),
+            keyboard::Modifiers::ALT,
+        );
+        send(&mut toaster, &mut tree, alt_t.clone());
+        send(&mut toaster, &mut tree, tab(false));
+        assert_eq!(tree.state.downcast_ref::<State>().stop, Some(Stop::Toast(2)));
+        send(&mut toaster, &mut tree, tab(false));
+        assert_eq!(tree.state.downcast_ref::<State>().stop, Some(Stop::Toast(1)));
+        send(&mut toaster, &mut tree, tab(true));
+        assert_eq!(tree.state.downcast_ref::<State>().stop, Some(Stop::Toast(2)));
+        // Before the first toast, the focus leaves them: the list is out of
+        // the order of Tab.
+        send(&mut toaster, &mut tree, tab(true));
+        let state = tree.state.downcast_ref::<State>();
+        assert_eq!(state.stop, None);
+        assert!(!state.focused && !state.expanded);
+
+        // A press takes the focus away from a toast.
+        send(&mut toaster, &mut tree, alt_t);
+        send(&mut toaster, &mut tree, tab(false));
         send(
             &mut toaster,
             &mut tree,
-            key(
-                keyboard::Key::Named(keyboard::key::Named::Escape),
-                keyboard::Modifiers::empty(),
-            ),
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
         );
         let state = tree.state.downcast_ref::<State>();
-        assert!(!state.expanded && !state.paused());
+        assert_eq!(state.stop, None);
+        assert!(!state.focused);
     }
 
     // The null renderer of iced (`()`) is only built with debug assertions.

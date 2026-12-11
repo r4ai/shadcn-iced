@@ -291,6 +291,17 @@ impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message
             .motion(motion())
             .hotkey(toaster.hotkey)
             .surface(self::style)
+            // `focus-visible:border-ring focus-visible:ring-[3px]
+            // focus-visible:ring-ring/50`
+            .ring(|theme| {
+                let palette = tokens(theme).palette;
+
+                stack::Ring {
+                    border: Some(palette.ring),
+                    color: shadcn_iced_core::theme::alpha(palette.ring, 0.5),
+                    width: 3.0,
+                }
+            })
             .shadows(style::SHADOW_LG);
 
         // `fixed bottom-4 right-4 max-w-sm w-full`
