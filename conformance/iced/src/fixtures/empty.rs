@@ -11,7 +11,7 @@ use iced::{Center, Theme};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "demo" => Fixture::new(|_| {
+        "demo" | "demo-keyboard" => Fixture::new(|_| {
             empty::<Msg>("No Projects Yet")
                 .icon(lucide::FOLDER_CODE)
                 .description(
