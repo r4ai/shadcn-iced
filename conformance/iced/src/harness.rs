@@ -310,6 +310,20 @@ impl Harness {
         }
 
         let (key, text) = parse_key(name)?;
+        // Like winit (`text_with_all_modifiers`), Control turns a letter
+        // into its control character, which text inputs do not insert.
+        let text = match text {
+            Some(text) if modifiers.control() && !modifiers.alt() => {
+                let mut chars = text.chars();
+                match (chars.next(), chars.next()) {
+                    (Some(c), None) if c.is_ascii_alphabetic() => {
+                        Some(char::from(c.to_ascii_lowercase() as u8 & 0x1f).to_string())
+                    }
+                    _ => Some(text),
+                }
+            }
+            text => text,
+        };
 
         self.set_modifiers(modifiers);
         let captured = self.key(key.clone(), text);

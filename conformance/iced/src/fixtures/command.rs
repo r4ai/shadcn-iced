@@ -9,7 +9,7 @@ use iced::widget::container;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "basic" | "keyboard" | "filter" | "empty" | "ranked" => Fixture::new(basic),
+        "basic" | "keyboard" | "jumps" | "filter" | "empty" | "ranked" => Fixture::new(basic),
         _ => return None,
     })
 }
