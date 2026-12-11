@@ -920,4 +920,41 @@ mod tests {
             Some(1.0 + 4.0 * f32::EPSILON)
         );
     }
+
+    proptest::proptest! {
+        #[test]
+        fn pushes_keep_the_thumbs_in_order_and_in_range(
+            mut values in proptest::collection::vec(0u8..=100, 1..5),
+            index in 0usize..5,
+            target in -50.0f32..150.0,
+        ) {
+            values.sort_unstable();
+            let index = index % values.len();
+            let values: Vec<f32> = values.into_iter().map(f32::from).collect();
+            let slider = Slider::<()>::new(0.0..=100.0, values.clone());
+
+            let mut pushed = values.clone();
+            for (thumb, value) in slider.push_to(index, target) {
+                pushed[thumb] = value;
+            }
+
+            // The dragged thumb follows the pointer, the others only move
+            // when they are in its way.
+            proptest::prop_assert_eq!(pushed[index], slider.snap(target));
+            proptest::prop_assert!(pushed.windows(2).all(|pair| pair[0] <= pair[1]));
+            proptest::prop_assert!(pushed.iter().all(|value| (0.0..=100.0).contains(value)));
+            for (thumb, (&before, &after)) in values.iter().zip(&pushed).enumerate() {
+                if thumb < index {
+                    proptest::prop_assert_eq!(after, before.min(pushed[index]));
+                } else if thumb > index {
+                    proptest::prop_assert_eq!(after, before.max(pushed[index]));
+                }
+            }
+
+            // The keys move the thumb alone, between its neighbors.
+            let stepped = slider.step_to(index, target).unwrap_or(values[index]);
+            let (low, high) = slider.limits(index);
+            proptest::prop_assert!(low <= stepped && stepped <= high);
+        }
+    }
 }
