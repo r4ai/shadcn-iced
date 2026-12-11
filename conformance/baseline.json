@@ -1,6 +1,14 @@
 {
   "platform": "linux",
   "scores": {
+    "accordion/arrows/down/dark": 0,
+    "accordion/arrows/down/light": 0,
+    "accordion/arrows/end-open/dark": 0,
+    "accordion/arrows/end-open/light": 0,
+    "accordion/arrows/home/dark": 0,
+    "accordion/arrows/home/light": 0,
+    "accordion/arrows/wrapped/dark": 0,
+    "accordion/arrows/wrapped/light": 0,
     "accordion/borders/first-open/dark": 0,
     "accordion/borders/first-open/light": 0,
     "accordion/borders/second-open/dark": 0,

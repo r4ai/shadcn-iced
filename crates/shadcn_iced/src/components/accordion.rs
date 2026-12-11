@@ -17,14 +17,13 @@
 //! # }
 //! ```
 use shadcn_iced_core::icon::lucide;
-use shadcn_iced_core::primitive::roving::Keys;
-use shadcn_iced_core::primitive::{Disclosure, Pressable, pointer, roving};
+use shadcn_iced_core::primitive::{Disclosure, Pressable, pointer};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
+use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell};
 use iced::widget::{Column, Row, container, space, text};
 use iced::{Alignment, Background, Color, Event, Length, Rectangle, Size, Theme, mouse};
@@ -121,11 +120,6 @@ impl<'a, Message: Clone + 'a> Accordion<'a, Message> {
     }
 }
 
-/// The id of the triggers, so that the arrow keys move between them only.
-fn trigger_id() -> Id {
-    Id::new("shadcn-accordion-trigger")
-}
-
 /// `AccordionTrigger`: `rounded-lg py-2.5 text-left text-sm font-medium
 /// hover:underline`, with a muted `size-4` chevron.
 fn trigger<'a, Message: Clone + 'a>(
@@ -178,7 +172,6 @@ fn trigger<'a, Message: Clone + 'a>(
     // `focus-visible:border-ring focus-visible:ring-3
     // focus-visible:ring-ring/50`
     Pressable::new(row)
-        .id(trigger_id())
         .disabled(disabled)
         .focusable(true)
         .width(Length::Fill)
@@ -257,12 +250,9 @@ impl<'a, Message: Clone + 'a> From<Accordion<'a, Message>> for Element<'a, Messa
                 }
             });
 
-        // Like Radix's accordion, every trigger is in the Tab order, and the
-        // arrow keys move between them (wrapping around), Home and End to
-        // the first and the last ones, skipping the disabled ones.
-        let column = roving(Column::with_children(items).width(accordion.width))
-            .keys(Keys::Vertical)
-            .only(trigger_id());
+        // Every trigger is in the Tab order. Unlike Radix's, Base UI's
+        // accordion leaves the arrow keys, Home and End alone.
+        let column = Column::with_children(items).width(accordion.width);
 
         if bordered {
             // The items sit inside the border.

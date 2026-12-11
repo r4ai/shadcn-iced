@@ -225,23 +225,16 @@ fn accordion_keys(keys: &[Named]) -> Vec<Message> {
 }
 
 #[test]
-fn the_arrow_keys_move_between_the_accordion_triggers() {
+fn the_arrow_keys_leave_the_accordion_triggers_alone() {
+    // Like Base UI's accordion: Tab moves between the triggers, the arrow
+    // keys, Home and End do nothing.
     assert_eq!(accordion_keys(&[]), [Message::Open(Some(0))]);
-    assert_eq!(
-        accordion_keys(&[Named::ArrowDown]),
-        [Message::Open(Some(1))]
-    );
-    // They wrap around.
-    assert_eq!(accordion_keys(&[Named::ArrowUp]), [Message::Open(Some(2))]);
-    assert_eq!(
-        accordion_keys(&[Named::ArrowDown, Named::ArrowDown, Named::ArrowDown]),
-        [Message::Open(Some(0))]
-    );
-    assert_eq!(accordion_keys(&[Named::End]), [Message::Open(Some(2))]);
-    assert_eq!(
-        accordion_keys(&[Named::End, Named::Home]),
-        [Message::Open(Some(0))]
-    );
+
+    for key in [Named::ArrowDown, Named::ArrowUp, Named::End, Named::Home] {
+        assert_eq!(accordion_keys(&[key]), [Message::Open(Some(0))]);
+    }
+
+    assert_eq!(accordion_keys(&[Named::Tab]), [Message::Open(Some(1))]);
 }
 
 fn ctrl_b() -> Event {

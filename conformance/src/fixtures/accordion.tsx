@@ -28,6 +28,7 @@ const product = () => (
 export default {
   default: product,
   keyboard: product,
+  arrows: product,
   multiple: () => (
     <Accordion multiple defaultValue={["item-1"]} className="max-w-lg">
       <AccordionItem value="item-1">

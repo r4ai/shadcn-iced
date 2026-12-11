@@ -8,7 +8,7 @@ use iced::{Element, Fill};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard" => Fixture::new(product).init(|s| {
+        "default" | "keyboard" | "arrows" => Fixture::new(product).init(|s| {
             s.set("open", "0");
         }),
         "multiple" => Fixture::new(|_| {
