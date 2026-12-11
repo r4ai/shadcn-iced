@@ -349,7 +349,7 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
 
     /// Whether the keys can highlight the `child`.
     fn navigable(&self, child: &Child<'_, Message, Theme, Renderer>) -> bool {
-        child.selectable || (self.highlight_disabled && child.disabled)
+        navigable(child.selectable, child.disabled, self.highlight_disabled)
     }
 
     fn active(&self, state: &State) -> Option<usize> {
@@ -1726,12 +1726,30 @@ where
     }
 }
 
+/// Whether the keys reach an item: a selectable one, or a disabled one when
+/// disabled items are highlighted (Base UI's `disabledIndices` left empty).
+fn navigable(selectable: bool, disabled: bool, highlight_disabled: bool) -> bool {
+    selectable || (highlight_disabled && disabled)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const FRUITS: [(usize, &str); 4] =
         [(0, "Apple"), (1, "Banana"), (2, "Blueberry"), (4, "Cherry")];
+
+    #[test]
+    fn the_keys_reach_disabled_items_only_when_they_are_highlighted() {
+        // Selectable items, whatever the option.
+        assert!(navigable(true, false, false));
+        assert!(navigable(true, false, true));
+        // Disabled ones only when highlighted.
+        assert!(!navigable(false, true, false));
+        assert!(navigable(false, true, true));
+        // Neither selectable nor disabled: a label or a separator.
+        assert!(!navigable(false, false, true));
+    }
 
     #[test]
     fn typing_moves_to_the_item_starting_with_the_search() {
