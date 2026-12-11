@@ -93,6 +93,28 @@
           "snapshot": "end"
         }
       ]
+    },
+    {
+      "id": "editing",
+      "description": "More keys in the hidden input of input-otp: Home, Delete, Control+Backspace, letters.",
+      "viewport": [260, 64],
+      "steps": [
+        { "click": { "at": [32, 32] } },
+        { "type": "1234" },
+        { "press": "Home" },
+        { "wait": 100 },
+        { "snapshot": "home" },
+        { "press": "Delete" },
+        { "wait": 100 },
+        { "snapshot": "delete" },
+        { "press": "End" },
+        { "press": "Control+Backspace" },
+        { "wait": 100 },
+        { "snapshot": "word-deleted" },
+        { "type": "ab" },
+        { "wait": 100 },
+        { "snapshot": "letters" }
+      ]
     }
   ]
 }

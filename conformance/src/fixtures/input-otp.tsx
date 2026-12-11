@@ -50,4 +50,5 @@ const fixtures = {
 export default {
   ...fixtures,
   keyboard: fixtures["default"],
+  editing: fixtures["default"],
 } satisfies Fixtures
