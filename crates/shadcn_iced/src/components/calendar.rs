@@ -416,6 +416,15 @@ fn day_style(
     let hover = if dark { alpha(p.muted, 0.5) } else { p.muted };
 
     let (background, text_color) = match kind {
+        // `dark:hover:bg-muted/50` and `dark:hover:text-foreground` come
+        // after the `data-[selected-single=true]:` and `data-[range-*]:`
+        // classes in the stylesheet: in a dark theme, a hovered day of a
+        // selection looks like any hovered day.
+        DayKind::Selected | DayKind::RangeStart | DayKind::RangeEnd | DayKind::RangeMiddle
+            if dark && hovered && status != Status::Disabled =>
+        {
+            (Some(hover), p.foreground)
+        }
         DayKind::Selected | DayKind::RangeStart | DayKind::RangeEnd => {
             (Some(p.primary), p.primary_foreground)
         }
@@ -1164,6 +1173,28 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Labeled<'_, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hovered_selected_day_looks_like_any_hovered_day_in_a_dark_theme() {
+        let corners = Corners::ALL;
+
+        for theme in [crate::theme::light().build(), crate::theme::dark().build()] {
+            let p = tokens(&theme).palette;
+            let idle = day_style(&theme, Status::Active, DayKind::Selected, false, corners);
+            let hovered = day_style(&theme, Status::Hovered, DayKind::Selected, false, corners);
+            let normal = day_style(&theme, Status::Hovered, DayKind::Normal, false, corners);
+
+            assert_eq!(idle.background, Some(Background::Color(p.primary)));
+
+            if tokens(&theme).is_dark() {
+                assert_eq!(hovered.background, normal.background);
+                assert_eq!(hovered.text_color, p.foreground);
+            } else {
+                assert_eq!(hovered.background, idle.background);
+                assert_eq!(hovered.text_color, p.primary_foreground);
+            }
+        }
+    }
 
     #[test]
     fn days_round_trip() {
