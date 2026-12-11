@@ -226,7 +226,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .into()
         }),
-        "bar-horizontal" => Fixture::new(|_| {
+        "bar-horizontal" | "bar-horizontal-keyboard" => Fixture::new(|_| {
             bars()
                 .margin(iced::Padding {
                     left: -20.0,

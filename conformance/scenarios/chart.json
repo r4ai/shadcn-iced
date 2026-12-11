@@ -1518,6 +1518,23 @@
       ]
     },
     {
+      "id": "bar-horizontal-keyboard",
+      "description": "The accessibilityLayer of Recharts on the bar-horizontal chart: Tab, an arrow, Tab away.",
+      "viewport": [416, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
       "id": "radial-keyboard",
       "description": "The accessibilityLayer of Recharts on the radial-simple chart: Tab, an arrow, Tab away.",
       "viewport": [282, 282],

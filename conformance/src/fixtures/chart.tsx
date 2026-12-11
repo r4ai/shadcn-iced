@@ -121,6 +121,7 @@ export default {
   "bar-default": () => <ChartBarDefault />,
   "bar-keyboard": () => <ChartBarDefault />,
   "bar-horizontal": () => <ChartBarHorizontal />,
+  "bar-horizontal-keyboard": () => <ChartBarHorizontal />,
   "bar-label": () => <ChartBarLabel />,
   "bar-label-custom": () => <ChartBarLabelCustom />,
   "bar-mixed": () => <ChartBarMixed />,

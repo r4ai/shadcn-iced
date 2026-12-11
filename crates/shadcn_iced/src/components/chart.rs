@@ -805,8 +805,9 @@ impl Chart {
     /// The chart is a Tab stop: its focus shows the tooltip of the first
     /// category (or of the [default one](Self::default_index)),
     /// <kbd>ArrowLeft</kbd> and <kbd>ArrowRight</kbd> move it to the
-    /// previous and the next one, <kbd>Enter</kbd> hides or shows it, and
-    /// leaving the chart hides it. Like
+    /// previous and the next one (the other way round in a
+    /// [horizontal](Self::horizontal) chart, like Recharts), <kbd>Enter</kbd>
+    /// hides or shows it, and leaving the chart hides it. Like
     /// shadcn/ui (`[&_.recharts-surface]:outline-hidden`), no focus ring is
     /// drawn: the tooltip and the active point show where the focus is.
     pub fn accessibility_layer(mut self, accessibility_layer: bool) -> Self {
@@ -3066,9 +3067,17 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
 
                 // Like Recharts' `keyboardEventsMiddleware`: the arrows, and
                 // Enter, which hides or shows the tooltip where it is.
+                // Its direction is not left-to-right for a horizontal bar
+                // chart (`top-to-bottom`), which reverses the arrows.
+                let (back, forward) = if self.chart.horizontal && self.chart.is_cartesian() {
+                    (Named::ArrowRight, Named::ArrowLeft)
+                } else {
+                    (Named::ArrowLeft, Named::ArrowRight)
+                };
+
                 let target = match key {
-                    Named::ArrowLeft => current.saturating_sub(1),
-                    Named::ArrowRight => (current + 1).min(last),
+                    key if *key == back => current.saturating_sub(1),
+                    key if *key == forward => (current + 1).min(last),
                     Named::Enter => {
                         state.hidden = !state.hidden;
                         state.hovered = Some(current);
