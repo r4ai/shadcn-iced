@@ -55,6 +55,23 @@
         { "expect": { "visible": ["Sidebar: 20%"] } },
         { "snapshot": "resized-left" }
       ]
+    },
+    {
+      "id": "vertical-keyboard",
+      "description": "The handle of vertical panels from the keyboard: ArrowDown, ArrowRight, Home, End.",
+      "viewport": [440, 240],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowDown" },
+        { "press": "ArrowDown" },
+        { "snapshot": "down" },
+        { "press": "ArrowRight" },
+        { "snapshot": "right" },
+        { "press": "Home" },
+        { "snapshot": "home" },
+        { "press": "End" },
+        { "snapshot": "end" }
+      ]
     }
   ]
 }

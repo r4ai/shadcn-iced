@@ -22,7 +22,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .default_ratio(0.5),
             )
         }),
-        "vertical" => Fixture::new(|_| {
+        "vertical" | "vertical-keyboard" => Fixture::new(|_| {
             panels(
                 resizable(panel("Header"), panel("Content"))
                     .axis(Axis::Vertical)

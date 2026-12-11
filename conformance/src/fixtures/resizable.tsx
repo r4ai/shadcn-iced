@@ -95,4 +95,7 @@ export default {
   ),
   handle: () => handle(),
   keyboard: () => <Keyboard />,
+  get "vertical-keyboard"() {
+    return this.vertical
+  },
 } satisfies Fixtures
