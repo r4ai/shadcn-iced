@@ -155,6 +155,7 @@ export default {
   "switch-menus": () => <Example />,
   keyboard: () => <Example />,
   "disabled-keys": () => <Example />,
+  tab: () => <Example />,
   checkboxes: () => <Example />,
   "radio-group": () => <Example />,
 } satisfies Fixtures

@@ -170,6 +170,20 @@
         { "wait": 200 },
         { "snapshot": "typed-new-i" }
       ]
+    },
+    {
+      "id": "tab",
+      "description": "Tab closes an open menu of the menubar.",
+      "viewport": [480, 320],
+      "steps": [
+        { "click": "File" },
+        { "wait": 300 },
+        { "expect": { "visible": ["New Incognito Window"] } },
+        { "press": "Tab" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["New Incognito Window"] } }
+      ]
     }
+
   ]
 }
