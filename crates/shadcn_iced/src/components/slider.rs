@@ -261,13 +261,19 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
     /// value if it changed.
     fn move_to(&self, index: usize, value: f32) -> (usize, Option<f32>) {
         let index = self.moving(index, value);
+
+        (index, self.step_to(index, value))
+    }
+
+    /// Moves the thumb at `index` itself towards `value`, snapped to the
+    /// steps and kept between its neighbors, like the keys of a Base UI
+    /// thumb: thumbs stacked on it do not part. Returns its new value if it
+    /// changed.
+    fn step_to(&self, index: usize, value: f32) -> Option<f32> {
         let (low, high) = self.limits(index);
         let value = math::clamp(self.snap(value), low, high);
 
-        (
-            index,
-            ((value - self.values[index]).abs() > f32::EPSILON).then_some(value),
-        )
+        ((value - self.values[index]).abs() > f32::EPSILON).then_some(value)
     }
 
     fn hovered_thumb(&self, bounds: Rectangle, cursor: mouse::Cursor) -> Option<usize> {
@@ -457,17 +463,10 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             };
 
             if let Some(target) = target {
-                let (moved, target) = self.move_to(index, target);
-
-                if let Some(target) = target {
-                    shell.publish(on_change(moved, target));
-                }
-
-                // The focus follows a thumb parting from the ones stacked
-                // on it.
-                if moved != index {
-                    state.focus[index].blur();
-                    state.focus[moved].focus_with_keyboard();
+                // Unlike a drag, the keys never part stacked thumbs: the
+                // focused one stops at its neighbors.
+                if let Some(target) = self.step_to(index, target) {
+                    shell.publish(on_change(index, target));
                 }
 
                 shell.capture_event();
@@ -800,6 +799,16 @@ mod tests {
         assert_eq!(slider.move_to(0, 70.0), (1, Some(70.0)));
         assert_eq!(slider.move_to(1, 30.0), (0, Some(30.0)));
         assert_eq!(slider.move_to(0, 50.0), (0, None));
+    }
+
+    #[test]
+    fn the_keys_move_a_stacked_thumb_only_away_from_its_neighbor() {
+        let slider = Slider::<()>::new(0.0..=100.0, vec![75.0, 75.0]);
+
+        assert_eq!(slider.step_to(1, 0.0), None);
+        assert_eq!(slider.step_to(0, 100.0), None);
+        assert_eq!(slider.step_to(1, 85.0), Some(85.0));
+        assert_eq!(slider.step_to(0, 65.0), Some(65.0));
     }
 
     #[test]

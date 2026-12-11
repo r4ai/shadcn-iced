@@ -162,6 +162,26 @@
           "snapshot": "moved"
         }
       ]
+    },
+    {
+      "id": "range-keyboard",
+      "description": "The thumbs of a range slider from the keyboard: End on the first stops at the second, Home on the second stops at the first, then PageDown.",
+      "viewport": [320, 56],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "first-focused" },
+        { "press": "End" },
+        { "snapshot": "first-end" },
+        { "press": "Tab" },
+        { "snapshot": "second-focused" },
+        { "press": "Home" },
+        { "snapshot": "second-home" },
+        { "press": "PageUp" },
+        { "snapshot": "second-page-up" },
+        { "press": "Shift+Tab" },
+        { "press": "PageDown" },
+        { "snapshot": "first-page-down" }
+      ]
     }
   ]
 }
