@@ -23,8 +23,8 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::widget::{container, text};
-use iced::{Event, Length, Rectangle, Size, Theme, Vector, mouse, touch};
+use iced::widget::{Row, container, text};
+use iced::{Alignment, Event, Length, Rectangle, Size, Theme, Vector, mouse, touch};
 
 enum Selection {
     Single(Option<Date>),
@@ -217,27 +217,44 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
         let empty = label.is_none();
 
         // `justify-between text-left font-normal
-        // data-[empty=true]:text-muted-foreground`
-        let mut trigger = Button::new(
-            text(label.unwrap_or_else(|| picker.placeholder.clone()))
-                .size(style::text::SM)
-                .font(font::sans())
-                .width(Length::Fill)
-                .wrapping(text::Wrapping::None)
-                .style(move |theme: &Theme| text::Style {
-                    color: empty.then(|| tokens(theme).palette.muted_foreground),
-                }),
-        )
-        .variant(Variant::Outline)
-        .on_press_maybe(picker.on_open)
-        .width(picker.width);
+        // data-[empty=true]:text-muted-foreground`: the chevron is muted too
+        // while empty, even hovered or open.
+        let muted = move |theme: &Theme| empty.then(|| tokens(theme).palette.muted_foreground);
+        let label = text(label.unwrap_or_else(|| picker.placeholder.clone()))
+            .size(style::text::SM)
+            .font(font::sans())
+            .width(Length::Fill)
+            .wrapping(text::Wrapping::None)
+            .style(move |theme: &Theme| text::Style {
+                color: muted(theme),
+            });
+
+        // `data-icon="inline-end"`, `gap-1.5`.
+        let content: Element<'a, Message> = if picker.chevron {
+            Row::new()
+                .push(label)
+                .push(
+                    lucide::CHEVRON_DOWN
+                        .sized(16)
+                        .style(move |theme: &Theme| text::Style {
+                            color: muted(theme),
+                        }),
+                )
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .into()
+        } else {
+            label.into()
+        };
+
+        let mut trigger = Button::new(content)
+            .variant(Variant::Outline)
+            .inline_end(picker.chevron)
+            .on_press_maybe(picker.on_open)
+            .width(picker.width);
 
         if picker.icon {
             trigger = trigger.icon(lucide::CALENDAR);
-        }
-
-        if picker.chevron {
-            trigger = trigger.trailing_icon(lucide::CHEVRON_DOWN);
         }
 
         let mut calendar = calendar(picker.month, picker.on_navigate)
