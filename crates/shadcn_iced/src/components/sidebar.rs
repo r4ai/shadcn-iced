@@ -474,7 +474,7 @@ fn menu_button<'a, Message: Clone + 'a>(
     // keeps its focus when the sidebar collapses or expands.
     let button: Element<'a, Message> = super::tooltip::tooltip(button, label)
         .side(Side::Right)
-        .offset(8.0)
+        .offset(4.0)
         .hidden(!collapsed)
         .into();
 
