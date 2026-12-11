@@ -141,7 +141,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .value_ticks(3)
                 .into()
         }),
-        "area-default" => Fixture::new(|_| {
+        "area-default" | "area-keyboard" => Fixture::new(|_| {
             months(chart::area(MONTHS))
                 .series(desktop())
                 .tooltip_indicator(Indicator::Line)
@@ -393,7 +393,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .into()
         }),
-        "line-multiple" => Fixture::new(|_| {
+        "line-multiple" | "line-keyboard" => Fixture::new(|_| {
             months(chart::line(MONTHS))
                 .series(desktop())
                 .series(mobile())
@@ -441,7 +441,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .into()
         }),
         "pie-separator-none" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
-        "pie-simple" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
+        "pie-simple" | "pie-keyboard" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
         "pie-stacked" => Fixture::new(|_| {
             let months = ["January", "February", "March", "April", "May"];
 
@@ -460,7 +460,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         }),
 
         // Radar charts.
-        "radar-default" => Fixture::new(|_| {
+        "radar-default" | "radar-keyboard" => Fixture::new(|_| {
             square(chart::radar(MONTHS).series(Series::new(
                 "Desktop",
                 [186.0, 305.0, 237.0, 273.0, 209.0, 214.0],

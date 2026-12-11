@@ -1407,6 +1407,12 @@ impl Chart {
                     )
                 }
                 Some(cursor) => cursor,
+                // From the keyboard, Recharts takes the angle of the corner,
+                // in degrees, for the y of the tooltip: mirror it, so the
+                // tooltip ends where it does in a browser.
+                None if self.kind == Kind::Radar => {
+                    Point::new(polar.center.x, self.corner(hovered))
+                }
                 None => plot.center(),
             }
         };
