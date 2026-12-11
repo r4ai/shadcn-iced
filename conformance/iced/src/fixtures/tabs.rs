@@ -49,7 +49,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|s| {
             s.set("tab", "account");
         }),
-        "disabled" => Fixture::new(|s| {
+        "disabled" | "disabled-keys" => Fixture::new(|s| {
             let content = match s.str("tab") {
                 "settings" => "Disabled content.",
                 _ => "Home content.",

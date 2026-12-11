@@ -105,4 +105,5 @@ const fixtures = {
 export default {
   ...fixtures,
   "vertical-keys": fixtures.vertical,
+  "disabled-keys": fixtures.disabled,
 } satisfies Fixtures

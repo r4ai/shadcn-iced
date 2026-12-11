@@ -51,10 +51,14 @@ impl App {
     }
 
     /// A button, a group of four controls whose first one is the stop (like
-    /// the triggers of a menubar), and another button.
+    /// the triggers of a menubar) followed by two disabled ones, the first
+    /// focusable when disabled (like a Base UI tab), and another button.
     fn view() -> Element<'static, Message> {
-        let items = (0..4).map(|index| {
-            control(&format!("Item {index}"), Message::Item(index), index == 0).into()
+        let items = (0..6).map(|index| {
+            control(&format!("Item {index}"), Message::Item(index), index == 0)
+                .disabled(index >= 4)
+                .focusable_when_disabled(index == 4)
+                .into()
         });
 
         column![
@@ -190,4 +194,23 @@ fn tab_leaves_a_group_from_any_of_its_controls() {
 
     app.tab();
     assert_eq!(app.focused(), Some(Message::After));
+}
+
+#[test]
+fn the_arrows_reach_a_control_focusable_when_disabled() {
+    let mut app = App::new();
+
+    app.tab();
+    app.tab();
+    // Backwards from the first item, past the disabled item 5, onto the
+    // item 4, which Enter does not press.
+    app.tap(Named::ArrowLeft);
+    assert_eq!(app.focused(), None);
+    app.tap(Named::ArrowLeft);
+    assert_eq!(app.focused(), Some(Message::Item(3)));
+
+    // Forwards from the item 4, past the item 5, around to the first.
+    app.tap(Named::ArrowRight);
+    app.tap(Named::ArrowRight);
+    assert_eq!(app.focused(), Some(Message::Item(0)));
 }

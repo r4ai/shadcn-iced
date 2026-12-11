@@ -199,6 +199,9 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
                 .on_press_maybe((!disabled && !active).then(|| (tabs.on_select)(value)))
                 .disabled(disabled)
                 .focusable(true)
+                // Base UI's tabs are `focusableWhenDisabled`: the arrow keys
+                // stop on a disabled tab too.
+                .focusable_when_disabled(true)
                 .tab_stop(tab_stop == Some(value))
                 .width(if fill { Length::Fill } else { Length::Shrink })
                 .height(if vertical { 26.0 } else { TRIGGER_HEIGHT })
@@ -207,28 +210,33 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
                 .focus_style(move |theme, status, focused| {
                     let mut style = trigger(theme, status, active, variant);
 
-                    // `focus-visible:border-ring`
+                    // `focus-visible:border-ring`, faded on a disabled tab
+                    // (`disabled:opacity-50`) like the rest of it.
                     if focused {
-                        style.border.color = tokens(theme).palette.ring;
+                        style.border.color = fade(tokens(theme).palette.ring, status);
                     }
 
                     style
                 })
                 // `focus-visible:ring-[3px] focus-visible:ring-ring/50`
-                .ring(|theme, _status, focused| {
+                .ring(|theme, status, focused| {
                     focused.then(|| {
                         let t = tokens(theme);
+                        let ring = style::ring(&t, t.radius_md());
 
-                        style::ring(&t, t.radius_md())
+                        Ring {
+                            color: fade(ring.color, status),
+                            ..ring
+                        }
                     })
                 })
                 // `focus-visible:outline-1 focus-visible:outline-ring`
-                .outline(|theme, _status, focused| {
+                .outline(|theme, status, focused| {
                     focused.then(|| {
                         let t = tokens(theme);
 
                         Ring {
-                            color: t.palette.ring,
+                            color: fade(t.palette.ring, status),
                             width: 1.0,
                             radius: t.radius_md().into(),
                         }
@@ -434,6 +442,15 @@ pub fn trigger(theme: &Theme, status: Status, active: bool, variant: Variant) ->
     }
 
     style
+}
+
+/// A color of a trigger, faded when it is disabled (`disabled:opacity-50`).
+fn fade(color: Color, status: Status) -> Color {
+    if status == Status::Disabled {
+        alpha(color, style::DISABLED_OPACITY)
+    } else {
+        color
+    }
 }
 
 /// Takes the space of its content without showing it, nor exposing it to

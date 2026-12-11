@@ -57,6 +57,7 @@ pub struct Pressable<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer
     ring: Option<Box<dyn Fn(&Theme, Status, bool) -> Option<Ring> + 'a>>,
     outline: Option<Box<dyn Fn(&Theme, Status, bool) -> Option<Ring> + 'a>>,
     focusable: bool,
+    focusable_when_disabled: bool,
     yield_focus: bool,
     tab_stop: bool,
     enter: bool,
@@ -105,6 +106,7 @@ where
             ring: None,
             outline: None,
             focusable: false,
+            focusable_when_disabled: false,
             yield_focus: false,
             tab_stop: true,
             enter: true,
@@ -220,6 +222,20 @@ where
     pub fn focusable(mut self, focusable: bool) -> Self {
         self.focusable = focusable;
         self
+    }
+
+    /// Keeps a [`focusable`](Self::focusable) [`Pressable`] focusable while
+    /// it is disabled, like Base UI's `focusableWhenDisabled` (a tab): the
+    /// arrow keys of a roving group still reach it, and it shows its
+    /// focus, but it is still never pressed. Defaults to `false`.
+    pub fn focusable_when_disabled(mut self, focusable: bool) -> Self {
+        self.focusable_when_disabled = focusable;
+        self
+    }
+
+    /// Whether the [`Pressable`] can take the focus now.
+    fn takes_focus(&self) -> bool {
+        self.focusable && (!self.disabled || self.focusable_when_disabled)
     }
 
     /// Leaves the focus to the controls of the content, if it has any: a
@@ -485,7 +501,7 @@ where
             tree.state.downcast_mut::<State>().yielded = yielded;
         }
 
-        if self.focusable && !self.disabled && !tree.state.downcast_ref::<State>().yielded {
+        if self.takes_focus() && !tree.state.downcast_ref::<State>().yielded {
             let state = tree.state.downcast_mut::<State>();
             let bounds = layout.bounds();
 
@@ -600,7 +616,7 @@ where
         }
 
         if self.focusable {
-            if self.disabled || state.yielded {
+            if !self.takes_focus() || state.yielded {
                 state.focus.blur();
             } else {
                 match event {
@@ -624,7 +640,10 @@ where
                             shell.request_redraw();
                         }
 
+                        // A disabled pressable keeping the focus presses
+                        // nothing.
                         if !shell.is_event_captured()
+                            && !self.disabled
                             && let Some(on_press) = &self.on_press
                         {
                             match key {
@@ -744,7 +763,7 @@ where
         let status = self.status(state, cursor, bounds);
         let now = Instant::now();
 
-        let focused = !self.disabled && state.focus.is_visible();
+        let focused = (!self.disabled || self.focusable_when_disabled) && state.focus.is_visible();
 
         let style = match (state.origin, state.status) {
             (Some(origin), Some(current))
