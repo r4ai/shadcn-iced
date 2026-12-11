@@ -551,7 +551,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .series(desktop().icon(lucide::ARROW_DOWN_FROM_LINE))
                     .series(mobile().icon(lucide::ARROW_UP_FROM_LINE).fill_opacity(1.0))
                     .cursor(false)
-                    .tooltip_indicator(Indicator::Line),
+                    .tooltip_indicator(Indicator::Line)
+                    .margin(iced::Padding {
+                        top: -40.0,
+                        right: 0.0,
+                        bottom: -10.0,
+                        left: 0.0,
+                    })
+                    .legend_gap(32.0),
             )
             .width(250)
             .into()
@@ -562,7 +569,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .series(desktop())
                     .series(mobile().fill_opacity(1.0))
                     .cursor(false)
-                    .tooltip_indicator(Indicator::Line),
+                    .tooltip_indicator(Indicator::Line)
+                    .margin(iced::Padding {
+                        top: -40.0,
+                        right: 0.0,
+                        bottom: -10.0,
+                        left: 0.0,
+                    })
+                    .legend_gap(32.0),
             )
             .width(250)
             .into()

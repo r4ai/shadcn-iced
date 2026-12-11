@@ -284,6 +284,7 @@ pub struct Chart {
     // Legend and tooltip.
     legend: bool,
     legend_position: LegendPosition,
+    legend_gap: f32,
     tooltip: bool,
     cursor: bool,
     indicator: Indicator,
@@ -346,6 +347,7 @@ fn chart(kind: Kind, categories: impl IntoIterator<Item = impl Into<String>>) ->
         center_label: None,
         legend: true,
         legend_position: LegendPosition::Bottom,
+        legend_gap: 0.0,
         tooltip: true,
         cursor: true,
         indicator: Indicator::Dot,
@@ -706,6 +708,13 @@ impl Chart {
     /// Puts the legend above or below the chart (`verticalAlign`).
     pub fn legend_position(mut self, position: LegendPosition) -> Self {
         self.legend_position = position;
+        self
+    }
+
+    /// Adds space between the legend and the plot, past its padding of 12,
+    /// e.g. 32 for `<ChartLegendContent className="mt-8" />`.
+    pub fn legend_gap(mut self, gap: f32) -> Self {
+        self.legend_gap = gap;
         self
     }
 
@@ -1167,11 +1176,19 @@ impl Chart {
         }
     }
 
-    fn polar(&self, plot: Rectangle) -> Polar {
+    /// The center and radii of a polar chart of `size`. A pie is centered in
+    /// its plot; a radar and a radial chart in the whole chart, margins and
+    /// legend included, like Recharts' `selectPolarViewBox`. The radius
+    /// comes from the plot either way.
+    fn polar(&self, size: Size, plot: Rectangle) -> Polar {
         let max = plot.width.min(plot.height) / 2.0;
+        let center = match self.kind {
+            Kind::Radar | Kind::Radial => Point::new(size.width / 2.0, size.height / 2.0),
+            _ => plot.center(),
+        };
 
         Polar {
-            center: plot.center(),
+            center,
             inner: self.inner_radius.unwrap_or(0.0),
             outer: self.outer_radius.unwrap_or(max * 0.8),
         }
@@ -1246,13 +1263,13 @@ impl Chart {
 
     /// What the tooltip shows when the pointer is over a point: a category,
     /// or a slice of a ring of a pie (`series * count + category`).
-    fn hovered(&self, plot: Rectangle, point: Point) -> Option<usize> {
+    fn hovered(&self, size: Size, plot: Rectangle, point: Point) -> Option<usize> {
         let count = self.count();
 
         match self.kind {
             Kind::Bar | Kind::Line | Kind::Area => self.categories(plot).at(point),
             Kind::Pie => {
-                let polar = self.polar(plot);
+                let polar = self.polar(size, plot);
                 let (start, end) = self.angles;
 
                 self.series.iter().enumerate().find_map(|(index, series)| {
@@ -1262,7 +1279,7 @@ impl Chart {
                 })
             }
             Kind::Radar => {
-                let polar = self.polar(plot);
+                let polar = self.polar(size, plot);
 
                 if count == 0
                     || plot::distance(polar.center, point) > polar.outer + ANGLE_TICK * 2.0
@@ -1276,7 +1293,7 @@ impl Chart {
                 Some((turns.round().rem_euclid(count as f32)) as usize % count)
             }
             Kind::Radial => {
-                let polar = self.polar(plot);
+                let polar = self.polar(size, plot);
                 let distance = plot::distance(polar.center, point);
 
                 if count == 0 || distance < polar.inner || distance > polar.outer {
@@ -1299,12 +1316,14 @@ impl Chart {
     }
 
     /// Where the tooltip goes: past the hovered category (or the pointer)
-    /// by 10, flipped to stay inside the plot, like Recharts.
+    /// by 10, flipped to stay inside the plot, like Recharts. `chart` is the
+    /// size of the chart and `size` the size of the tooltip.
     fn tooltip_position(
         &self,
         plot: Rectangle,
         hovered: usize,
         cursor: Option<Point>,
+        chart: Size,
         size: Size,
     ) -> Point {
         let anchor = if self.is_cartesian() {
@@ -1326,7 +1345,7 @@ impl Chart {
         } else if self.kind == Kind::Pie {
             // The middle of the slice, like the `tooltipPosition` of the
             // sectors of Recharts.
-            let polar = self.polar(plot);
+            let polar = self.polar(chart, plot);
             let count = self.count().max(1);
             let (series, category) = (hovered / count, hovered % count);
             let ring = self.ring(polar, series);
@@ -1351,7 +1370,7 @@ impl Chart {
             // The pointer snapped to the hovered category: along the angle of
             // the corner of a radar, at the middle of the ring of a radial
             // chart, like the `activeCoordinate` of Recharts.
-            let polar = self.polar(plot);
+            let polar = self.polar(chart, plot);
 
             match cursor {
                 Some(cursor) if self.kind == Kind::Radar => plot::polar(
@@ -1391,9 +1410,9 @@ impl Chart {
 
         match self.kind {
             Kind::Bar | Kind::Line | Kind::Area => self.draw_cartesian(frame, t, plot, hovered),
-            Kind::Pie => self.draw_pie(frame, t, plot),
-            Kind::Radar => self.draw_radar(frame, t, plot, hovered),
-            Kind::Radial => self.draw_radial(frame, t, plot),
+            Kind::Pie => self.draw_pie(frame, t, size, plot),
+            Kind::Radar => self.draw_radar(frame, t, size, plot, hovered),
+            Kind::Radial => self.draw_radial(frame, t, size, plot),
         }
 
         if let Some(label) = &self.center_label {
@@ -1863,9 +1882,9 @@ impl Chart {
         }
     }
 
-    fn draw_pie(&self, frame: &mut Frame, t: &Tokens, plot: Rectangle) {
+    fn draw_pie(&self, frame: &mut Frame, t: &Tokens, size: Size, plot: Rectangle) {
         let p = t.palette;
-        let polar = self.polar(plot);
+        let polar = self.polar(size, plot);
         let (start, end) = self.angles;
         let mut labels = Vec::new();
 
@@ -1939,7 +1958,14 @@ impl Chart {
         }
     }
 
-    fn draw_radar(&self, frame: &mut Frame, t: &Tokens, plot: Rectangle, hovered: Option<usize>) {
+    fn draw_radar(
+        &self,
+        frame: &mut Frame,
+        t: &Tokens,
+        size: Size,
+        plot: Rectangle,
+        hovered: Option<usize>,
+    ) {
         let p = t.palette;
         let count = self.count();
 
@@ -1947,7 +1973,7 @@ impl Chart {
             return;
         }
 
-        let polar = self.polar(plot);
+        let polar = self.polar(size, plot);
         let domain = plot::ticks(
             0.0,
             plot::extent(self.values(), count, None).1,
@@ -2101,9 +2127,9 @@ impl Chart {
         }
     }
 
-    fn draw_radial(&self, frame: &mut Frame, t: &Tokens, plot: Rectangle) {
+    fn draw_radial(&self, frame: &mut Frame, t: &Tokens, size: Size, plot: Rectangle) {
         let p = t.palette;
-        let polar = self.polar(plot);
+        let polar = self.polar(size, plot);
         let corner = self.corner_radius;
 
         if let Some((inner, outer)) = self.track {
@@ -2258,8 +2284,8 @@ impl Chart {
         });
 
         let padding = match self.legend_position {
-            LegendPosition::Top => Padding::ZERO.bottom(12),
-            LegendPosition::Bottom => Padding::ZERO.top(12),
+            LegendPosition::Top => Padding::ZERO.bottom(12.0 + self.legend_gap),
+            LegendPosition::Bottom => Padding::ZERO.top(12.0 + self.legend_gap),
         };
 
         container(
@@ -2691,7 +2717,7 @@ impl<'a, Message: 'a> ChartWidget<'a, Message> {
         shell: &mut Shell<'_, Message>,
     ) {
         let plot = self.chart.plot(bounds.size(), state.legend);
-        let hovered = position.and_then(|point| self.chart.hovered(plot, point));
+        let hovered = position.and_then(|point| self.chart.hovered(bounds.size(), plot, point));
         let position = position.filter(|_| hovered.is_some());
 
         // A new category shows another tooltip, which needs a layout; the
@@ -2829,9 +2855,9 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
                     } else {
                         target % self.chart.count().max(1)
                     };
-                    let position = self
-                        .chart
-                        .tooltip_position(plot, category, cursor, node.size());
+                    let position =
+                        self.chart
+                            .tooltip_position(plot, category, cursor, size, node.size());
 
                     nodes.push(node.move_to(position));
                 }
@@ -3090,6 +3116,7 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
             self.chart.plot(bounds.size(), state.legend),
             category,
             state.cursor,
+            bounds.size(),
             laid.size(),
         );
         let position = Point::new(
@@ -3335,7 +3362,36 @@ fn radar_points(
 
 #[cfg(test)]
 mod tests {
-    use super::{format_tick, format_value, radar_points, runs};
+    use super::{Series, format_tick, format_value, pie, radar, radar_points, radial, runs};
+
+    #[test]
+    fn a_radar_is_centered_in_the_chart_and_a_pie_in_its_plot() {
+        // `margin={{ top: -40, bottom: -10 }}` and a legend 60 high, like
+        // the radar of shadcn's `chart-radar-legend`.
+        let size = iced::Size::new(250.0, 250.0);
+        let margin = iced::Padding {
+            top: -40.0,
+            right: 0.0,
+            bottom: -10.0,
+            left: 0.0,
+        };
+        let months = ["Jan", "Feb", "Mar"];
+
+        for chart in [radar(months), radial(months)] {
+            let chart = chart
+                .series(Series::new("A", [1.0, 2.0, 3.0]))
+                .margin(margin);
+            let polar = chart.polar(size, chart.plot(size, 60.0));
+
+            assert_eq!(polar.center, Point::new(125.0, 125.0));
+            // 80% of half the plot, 240 high.
+            assert!((polar.outer - 96.0).abs() < 1e-4, "{}", polar.outer);
+        }
+
+        let chart = pie(months, [1.0, 2.0, 3.0]).margin(margin);
+        let plot = chart.plot(size, 60.0);
+        assert_eq!(chart.polar(size, plot).center, plot.center());
+    }
 
     #[test]
     fn missing_values_of_a_radar_have_no_corner() {
