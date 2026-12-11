@@ -165,6 +165,7 @@ export default {
   "radial-label": () => <ChartRadialLabel />,
   "radial-shape": () => <ChartRadialShape />,
   "radial-simple": () => <ChartRadialSimple />,
+  "radial-keyboard": () => <ChartRadialSimple />,
   "radial-stacked": () => <ChartRadialStacked />,
   "radial-text": () => <ChartRadialText />,
   "tooltip-advanced": () => <ChartTooltipAdvanced />,

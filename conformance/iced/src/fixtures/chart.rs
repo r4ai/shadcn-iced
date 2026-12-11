@@ -656,7 +656,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .tooltip(false),
             )
         }),
-        "radial-simple" => Fixture::new(|_| {
+        "radial-simple" | "radial-keyboard" => Fixture::new(|_| {
             square(
                 chart::radial(BROWSERS)
                     .series(Series::new("Visitors", VISITORS))

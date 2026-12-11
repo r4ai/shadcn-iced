@@ -1407,11 +1407,17 @@ impl Chart {
                     )
                 }
                 Some(cursor) => cursor,
-                // From the keyboard, Recharts takes the angle of the corner,
-                // in degrees, for the y of the tooltip: mirror it, so the
-                // tooltip ends where it does in a browser.
+                // From the keyboard, Recharts takes the angle of the corner of
+                // a radar, in degrees, for the y of the tooltip: mirror it, so
+                // the tooltip ends where it does in a browser.
                 None if self.kind == Kind::Radar => {
                     Point::new(polar.center.x, self.corner(hovered))
+                }
+                // And the radius of the middle of the ring for a radial chart.
+                None if self.kind == Kind::Radial => {
+                    let band = (polar.outer - polar.inner) / self.count().max(1) as f32;
+
+                    Point::new(polar.center.x, polar.inner + band * (hovered as f32 + 0.5))
                 }
                 None => plot.center(),
             }
