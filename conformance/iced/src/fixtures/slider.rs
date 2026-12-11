@@ -35,7 +35,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|store| {
             store.set("value", 50.0f32);
         }),
-        "range" | "range-keyboard" => Fixture::new(|store| {
+        "range" | "range-keyboard" | "range-push" => Fixture::new(|store| {
             range_slider(
                 0.0..=100.0,
                 &[store.num("low"), store.num("high")],

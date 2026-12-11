@@ -182,6 +182,17 @@
         { "press": "PageDown" },
         { "snapshot": "first-page-down" }
       ]
+    },
+    {
+      "id": "range-push",
+      "description": "Dragging a thumb of a range slider into the other pushes it (Base UI's default thumbCollisionBehavior), then dragging the stack back moves the last used thumb.",
+      "viewport": [320, 56],
+      "steps": [
+        { "drag": { "from": { "at": [88, 18] }, "to": { "at": [275, 18] } } },
+        { "snapshot": "pushed" },
+        { "drag": { "from": { "at": [275, 18] }, "to": { "at": [40, 18] } } },
+        { "snapshot": "back" }
+      ]
     }
   ]
 }
