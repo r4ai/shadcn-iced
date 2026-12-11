@@ -12,7 +12,7 @@ use iced::{Element, Fill};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard" => Fixture::new(|s| {
+        "default" | "keyboard" | "tab" => Fixture::new(|s| {
             // `max-w-xs`, with the buttons outside of it (`px-12`).
             container(carousel(index(s), go).items((1..=5).map(|n| slide(n, 36.0, true))))
                 .max_width(320 + 96)
@@ -28,7 +28,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .max_width(384 + 96)
             .into()
         }),
-        "vertical" => Fixture::new(|s| {
+        "vertical" | "vertical-keyboard" => Fixture::new(|s| {
             // `max-w-xs`, `-mt-1 h-[200px]` (a 196px tall viewport), `pt-1
             // basis-1/2` (the cards are taller than half of it)
             container(
