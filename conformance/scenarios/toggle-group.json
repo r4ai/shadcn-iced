@@ -181,6 +181,21 @@
         { "press": "Space" },
         { "snapshot": "pressed" }
       ]
+    },
+    {
+      "id": "disabled-item",
+      "description": "The roving focus of a toggle group around a disabled item: ArrowRight, ArrowRight, ArrowLeft.",
+      "viewport": [160, 64],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowRight" },
+        { "snapshot": "right" },
+        { "press": "ArrowRight" },
+        { "snapshot": "right-twice" },
+        { "press": "ArrowLeft" },
+        { "snapshot": "left" }
+      ]
     }
+
   ]
 }
