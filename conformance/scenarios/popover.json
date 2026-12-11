@@ -67,6 +67,21 @@
         { "press": "Escape" },
         { "expect": { "hidden": ["Aligned to end"] } }
       ]
+    },
+    {
+      "id": "align-tab",
+      "description": "Tab from a popover opened with a click closes it and moves on from its trigger.",
+      "viewport": [360, 120],
+      "steps": [
+        { "click": "Start" },
+        { "expect": { "visible": ["Aligned to start"] } },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "expect": { "hidden": ["Aligned to start"] } },
+        { "snapshot": "start-tabbed" }
+      ]
     }
+
+
   ]
 }

@@ -16,7 +16,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .align(Align::Start)
             .into()
         }),
-        "align" => Fixture::new(|_| {
+        "align" | "align-tab" => Fixture::new(|_| {
             let aligned = |label: &'static str, content: &'static str, align: Align| {
                 popover_with_width(
                     button(label).variant(Variant::Outline).size(Size::Sm),

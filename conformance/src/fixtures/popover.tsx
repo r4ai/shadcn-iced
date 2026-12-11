@@ -25,7 +25,7 @@ const basic = () => (
   </Popover>
 )
 
-export default {
+const fixtures = {
   default: basic,
   "keyboard-open": basic,
   align: () => (
@@ -48,4 +48,9 @@ export default {
       ))}
     </div>
   ),
+}
+
+export default {
+  ...fixtures,
+  "align-tab": fixtures.align,
 } satisfies Fixtures
