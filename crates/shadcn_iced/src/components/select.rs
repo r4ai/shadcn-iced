@@ -545,13 +545,9 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
                     renderer,
                 )
             {
-                let search = tree
-                    .state
-                    .downcast_mut::<listbox::Typeahead>()
-                    .push(typed, now);
-
-                if let Some(index) = listbox::next_match(
-                    search,
+                if let Some(index) = tree.state.downcast_mut::<listbox::Typeahead>().find(
+                    typed,
+                    now,
                     self.options
                         .iter()
                         .enumerate()

@@ -230,7 +230,8 @@ where
     /// which owns the keyboard: <kbd>Space</kbd> selects the highlighted
     /// item like <kbd>Enter</kbd>, and typed characters highlight the next
     /// item whose [`text_value`](Self::text_value) starts with them.
-    /// Characters typed less than a second apart make up one search, and
+    /// Characters typed less than [`TYPEAHEAD_TIMEOUT`] apart make up one
+    /// search, which starts over as soon as nothing matches it, and
     /// repeating a single character cycles through the items starting with
     /// it; <kbd>Space</kbd> is part of a search while typing one.
     ///
@@ -393,20 +394,6 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
         Some(index)
     }
 
-    /// The next item whose text starts with the `search` typed ahead, from
-    /// the `active` one.
-    fn find(&self, search: &str, active: Option<usize>) -> Option<usize> {
-        next_match(
-            search,
-            self.children
-                .iter()
-                .enumerate()
-                .filter(|(_, child)| child.selectable)
-                .filter_map(|(index, child)| Some((index, child.text.as_deref()?))),
-            active,
-        )
-    }
-
     /// Adds `text` to the search typed ahead, and returns the item to
     /// highlight: the next match, or the `active` item if nothing matches.
     fn type_ahead(
@@ -416,9 +403,15 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
         active: Option<usize>,
         now: Instant,
     ) -> Option<usize> {
-        let search = state.typeahead.push(text, now);
+        let items: Vec<_> = self
+            .children
+            .iter()
+            .enumerate()
+            .filter(|(_, child)| child.selectable)
+            .filter_map(|(index, child)| Some((index, child.text.as_deref()?)))
+            .collect();
 
-        self.find(search, active).or(active)
+        state.typeahead.find(text, now, items, active).or(active)
     }
 }
 
@@ -433,21 +426,38 @@ impl<Message: Clone, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
     }
 }
 
-/// How long the characters typed ahead make up a single search: like Radix,
-/// the search starts over a second after the last key.
-pub const TYPEAHEAD_TIMEOUT: Duration = Duration::from_millis(1000);
+/// How long the characters typed ahead make up a single search: like Base
+/// UI's `useTypeahead`, the search starts over 750 ms after the last key.
+pub const TYPEAHEAD_TIMEOUT: Duration = Duration::from_millis(750);
 
 /// The characters typed ahead in a list, to move to the item starting with
 /// them (Radix's `useTypeaheadSearch`). Used by [`Listbox::typeahead`], and
 /// by anything picking an item by typing its text, like the closed trigger
 /// of a select.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Typeahead {
     search: String,
     last: Option<Instant>,
+    timeout: Duration,
+}
+
+impl Default for Typeahead {
+    fn default() -> Self {
+        Self::with_timeout(TYPEAHEAD_TIMEOUT)
+    }
 }
 
 impl Typeahead {
+    /// A search that starts over `timeout` after the last key, rather than
+    /// [`TYPEAHEAD_TIMEOUT`]: a second for the list of a native `<select>`.
+    pub fn with_timeout(timeout: Duration) -> Self {
+        Self {
+            search: String::new(),
+            last: None,
+            timeout,
+        }
+    }
+
     /// Whether a search is going on: something was typed less than
     /// [`TYPEAHEAD_TIMEOUT`] ago. <kbd>Space</kbd> is then part of the
     /// search rather than selecting.
@@ -455,11 +465,39 @@ impl Typeahead {
         !self.search.is_empty()
             && self
                 .last
-                .is_some_and(|last| now.saturating_duration_since(last) < TYPEAHEAD_TIMEOUT)
+                .is_some_and(|last| now.saturating_duration_since(last) < self.timeout)
+    }
+
+    /// Ends the search: the next key starts a new one.
+    pub fn clear(&mut self) {
+        self.search.clear();
+        self.last = None;
+    }
+
+    /// Adds `text` to the search and returns the item it leads to among
+    /// `items` from the `current` one, like [`next_match`]. Like Base UI,
+    /// the search starts over as soon as no item at all (the current one
+    /// included) starts with it.
+    pub fn find<'t>(
+        &mut self,
+        text: &str,
+        now: Instant,
+        items: impl IntoIterator<Item = (usize, &'t str)>,
+        current: Option<usize>,
+    ) -> Option<usize> {
+        let items: Vec<_> = items.into_iter().collect();
+        let search = self.push(text, now);
+        let found = next_match(search, items.iter().copied(), current);
+
+        if found.is_none() && !any_match(search, &items) {
+            self.clear();
+        }
+
+        found
     }
 
     /// Adds `text` to the search, which starts over when the previous key is
-    /// older than [`TYPEAHEAD_TIMEOUT`], and returns the search.
+    /// older than the timeout, and returns the search.
     pub fn push(&mut self, text: &str, now: Instant) -> &str {
         if !self.is_typing(now) {
             self.search.clear();
@@ -469,6 +507,25 @@ impl Typeahead {
         self.last = Some(now);
 
         &self.search
+    }
+}
+
+/// Whether any of the `items` starts with the `search`, a character
+/// repeated searching for itself as in [`next_match`].
+fn any_match(search: &str, items: &[(usize, &str)]) -> bool {
+    let search = effective_search(search);
+
+    !search.is_empty()
+        && items
+            .iter()
+            .any(|(_, text)| text.to_lowercase().starts_with(&search))
+}
+
+/// The lowercased search to match: a character repeated searches for itself.
+fn effective_search(search: &str) -> String {
+    match search.chars().next() {
+        Some(first) if search.chars().all(|c| c == first) => first.to_lowercase().collect(),
+        _ => search.to_lowercase(),
     }
 }
 
@@ -1667,14 +1724,39 @@ mod tests {
     }
 
     #[test]
-    fn the_search_starts_over_after_a_second() {
+    fn the_search_starts_over_after_the_timeout() {
         let now = Instant::now();
         let mut typeahead = Typeahead::default();
 
         assert_eq!(typeahead.push("b", now), "b");
         assert_eq!(typeahead.push("l", now + Duration::from_millis(500)), "bl");
-        assert!(typeahead.is_typing(now + Duration::from_millis(900)));
-        assert!(!typeahead.is_typing(now + Duration::from_millis(1600)));
-        assert_eq!(typeahead.push("c", now + Duration::from_millis(1600)), "c");
+        assert!(typeahead.is_typing(now + Duration::from_millis(1200)));
+        assert!(!typeahead.is_typing(now + Duration::from_millis(1300)));
+        assert_eq!(typeahead.push("c", now + Duration::from_millis(1300)), "c");
+
+        let mut slow = Typeahead::with_timeout(Duration::from_secs(1));
+        slow.push("b", now);
+        assert!(slow.is_typing(now + Duration::from_millis(900)));
+    }
+
+    #[test]
+    fn the_search_starts_over_when_nothing_matches() {
+        let now = Instant::now();
+        let fruits = [(0, "Apple"), (1, "Banana"), (2, "Blueberry"), (3, "Grapes")];
+        let mut typeahead = Typeahead::default();
+
+        assert_eq!(typeahead.find("b", now, fruits, Some(0)), Some(1));
+        assert_eq!(typeahead.find("b", now, fruits, Some(1)), Some(2));
+        // "bbg" matches nothing: the search ends, and `g` starts a new one.
+        assert_eq!(typeahead.find("g", now, fruits, Some(2)), None);
+        assert!(!typeahead.is_typing(now));
+        assert_eq!(typeahead.find("g", now, fruits, Some(2)), Some(3));
+
+        // Only the current item matching keeps the search going.
+        let mut typeahead = Typeahead::default();
+        assert_eq!(typeahead.find("g", now, fruits, Some(3)), None);
+        assert!(typeahead.is_typing(now));
+        assert_eq!(typeahead.find("r", now, fruits, Some(3)), None);
+        assert_eq!(typeahead.push("", now), "gr");
     }
 }

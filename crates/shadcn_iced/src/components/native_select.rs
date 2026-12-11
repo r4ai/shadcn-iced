@@ -428,7 +428,11 @@ where
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State::default())
+        tree::State::new(State {
+            // A browser's own `<select>` gives a search a second.
+            typeahead: listbox::Typeahead::with_timeout(iced::time::Duration::from_secs(1)),
+            ..State::default()
+        })
     }
 
     fn children(&self) -> Vec<Tree> {

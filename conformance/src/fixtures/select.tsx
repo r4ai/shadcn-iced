@@ -68,6 +68,7 @@ export default {
   basic,
   reopen: basic,
   keyboard: basic,
+  typeahead: basic,
   "keyboard-reopen": basic,
   "below-trigger": () => (
     <Select items={items}>

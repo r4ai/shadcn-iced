@@ -147,6 +147,34 @@
         { "hover": "Small" },
         { "snapshot": "hover-small" }
       ]
+    },
+    {
+      "id": "typeahead",
+      "description": "Typing in a select: a letter highlights the next item starting with it, End the last item, Home the first; Enter selects. Then a letter on the closed, focused trigger.",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "wait": 300 },
+        { "press": "b" },
+        { "wait": 600 },
+        { "snapshot": "typed-b" },
+        { "press": "b" },
+        { "wait": 600 },
+        { "snapshot": "typed-b-again" },
+        { "press": "End" },
+        { "snapshot": "end" },
+        { "press": "Home" },
+        { "snapshot": "home" },
+        { "wait": 800 },
+        { "press": "g" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "snapshot": "selected" },
+        { "wait": 600 },
+        { "press": "p" },
+        { "wait": 300 },
+        { "snapshot": "closed-typed" }
+      ]
     }
   ]
 }
