@@ -193,6 +193,24 @@
         { "drag": { "from": { "at": [275, 18] }, "to": { "at": [40, 18] } } },
         { "snapshot": "back" }
       ]
+    },
+    {
+      "id": "steps",
+      "description": "The keys of a slider by 3 from 50, off its steps: like Base UI, an arrow moves from the value snapped to the steps, Shift with an arrow by a large step of 10, End to the end of the range off the steps.",
+      "viewport": [320, 88],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowRight" },
+        { "expect": { "visible": ["Value: 54"] } },
+        { "press": "Shift+ArrowRight" },
+        { "expect": { "visible": ["Value: 64"] } },
+        { "snapshot": "large-step" },
+        { "press": "End" },
+        { "expect": { "visible": ["Value: 100"] } },
+        { "press": "ArrowLeft" },
+        { "expect": { "visible": ["Value: 96"] } },
+        { "snapshot": "back-from-the-end" }
+      ]
     }
   ]
 }

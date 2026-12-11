@@ -52,6 +52,7 @@ pub struct Slider<'a, Message> {
     range: RangeInclusive<f32>,
     values: Vec<f32>,
     step: f32,
+    large_step: f32,
     on_change: Option<Box<dyn Fn(usize, f32) -> Message + 'a>>,
     on_release: Option<Message>,
     orientation: Orientation,
@@ -104,6 +105,7 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
             range,
             values,
             step: 1.0,
+            large_step: 10.0,
             on_change: None,
             on_release: None,
             orientation: Orientation::Horizontal,
@@ -129,6 +131,14 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
     /// Sets the step. Defaults to `1.0`.
     pub fn step(mut self, step: f32) -> Self {
         self.step = step;
+        self
+    }
+
+    /// Sets how far <kbd>PageUp</kbd>, <kbd>PageDown</kbd> and
+    /// <kbd>Shift</kbd> with an arrow move a thumb, in values (Base UI's
+    /// `largeStep`). Defaults to `10.0`.
+    pub fn large_step(mut self, large_step: f32) -> Self {
+        self.large_step = large_step;
         self
     }
 
@@ -260,15 +270,30 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
             .collect()
     }
 
-    /// Moves the thumb at `index` itself towards `value`, snapped to the
-    /// steps and kept between its neighbors, like the keys of a Base UI
-    /// thumb: thumbs stacked on it do not part. Returns its new value if it
-    /// changed.
+    /// Moves the thumb at `index` itself towards `value`, kept in the range
+    /// and between its neighbors, like the keys of a Base UI thumb: thumbs
+    /// stacked on it do not part, and the ends of the range are reached
+    /// even off the steps. Returns its new value if it changed.
     fn step_to(&self, index: usize, value: f32) -> Option<f32> {
+        let (start, end) = (*self.range.start(), *self.range.end());
         let (low, high) = self.limits(index);
-        let value = math::clamp(self.snap(value), low, high);
+        let value = math::clamp(math::clamp(value, start, end), low, high);
 
         ((value - self.values[index]).abs() > f32::EPSILON).then_some(value)
+    }
+
+    /// The value of the thumb at `index` moved by `increment` with a key,
+    /// like Base UI's `getNewValue`: from its value snapped to the steps,
+    /// rounded to the decimals of the three so that steps do not drift.
+    fn stepped(&self, index: usize, increment: f32) -> f32 {
+        let base = self.snap(self.values[index]);
+        let decimals = decimals(base)
+            .max(decimals(increment))
+            .max(decimals(*self.range.start()));
+        let factor = 10f64.powi(decimals.min(9));
+        let value = f64::from(base) + f64::from(increment);
+
+        ((value * factor).round() / factor) as f32
     }
 
     fn hovered_thumb(
@@ -439,8 +464,8 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
         };
 
         // The keyboard moves the focused thumb: the arrow keys by a step
-        // (`largeStep`, ten steps, with Shift or the page keys), Home and
-        // End to the ends of the range.
+        // (the `large_step` with Shift or the page keys), Home and End to
+        // the ends of the range.
         if let Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) = event
             && !shell.is_event_captured()
             && let Some(index) = state.focus(count).iter().position(Focus::is_focused)
@@ -454,18 +479,18 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             } else {
                 (end - start) / 100.0
             };
-            let large = step * 10.0;
-            let value = self.values[index];
+            let large = self.large_step;
+            let increment = if modifiers.shift() { large } else { step };
 
             let target = match key {
                 keyboard::Key::Named(Named::ArrowRight | Named::ArrowUp) => {
-                    Some(value + if modifiers.shift() { large } else { step })
+                    Some(self.stepped(index, increment))
                 }
                 keyboard::Key::Named(Named::ArrowLeft | Named::ArrowDown) => {
-                    Some(value - if modifiers.shift() { large } else { step })
+                    Some(self.stepped(index, -increment))
                 }
-                keyboard::Key::Named(Named::PageUp) => Some(value + large),
-                keyboard::Key::Named(Named::PageDown) => Some(value - large),
+                keyboard::Key::Named(Named::PageUp) => Some(self.stepped(index, large)),
+                keyboard::Key::Named(Named::PageDown) => Some(self.stepped(index, -large)),
                 keyboard::Key::Named(Named::Home) => Some(start),
                 keyboard::Key::Named(Named::End) => Some(end),
                 _ => None,
@@ -802,7 +827,7 @@ mod tests {
     fn steps_do_not_drift() {
         let slider = Slider::<()>::new(0.0..=1.0, vec![0.3]).step(0.1);
 
-        assert_eq!(slider.step_to(0, 0.3 + 0.1), Some(0.4));
+        assert_eq!(slider.step_to(0, slider.stepped(0, 0.1)), Some(0.4));
         assert_eq!(slider.snap(0.1 + 0.2), 0.3);
         assert_eq!(slider.snap(0.66), 0.7);
         assert_eq!(slider.snap(1.2), 1.0);
@@ -815,6 +840,21 @@ mod tests {
         // From a value off the grid, the next step lands on it.
         assert_eq!(slider.snap(4.0 + 2.0), 7.0);
         assert_eq!(slider.snap(5.9), 5.0);
+    }
+
+    #[test]
+    fn the_keys_move_from_the_step_like_base_ui() {
+        let slider = Slider::<()>::new(0.0..=100.0, vec![4.0]).step(3.0);
+
+        // From the value snapped to the steps, by a step or a large step
+        // of ten, which can leave the steps.
+        assert_eq!(slider.stepped(0, 3.0), 6.0);
+        assert_eq!(slider.stepped(0, 10.0), 13.0);
+
+        // The ends of the range are reached off the steps.
+        let slider = Slider::<()>::new(0.0..=10.0, vec![9.0]).step(3.0);
+        assert_eq!(slider.step_to(0, 10.0), Some(10.0));
+        assert_eq!(slider.step_to(0, 13.0), Some(10.0));
     }
 
     #[test]
