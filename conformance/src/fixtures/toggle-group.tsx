@@ -42,10 +42,11 @@ function Formatting(props: React.ComponentProps<typeof ToggleGroup>) {
   )
 }
 
-export default {
+const fixtures = {
   multiple: () => <Formatting multiple variant="outline" spacing={0} />,
   single: () => <Single />,
   tab: () => <Single />,
+  keys: () => <Single />,
   sizes: () => (
     <div className="flex items-center gap-4">
       <Formatting multiple variant="outline" size="sm" spacing={0} />
@@ -66,4 +67,9 @@ export default {
     />
   ),
   disabled: () => <Formatting disabled defaultValue={["bold"]} />,
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  "vertical-keys": fixtures.vertical,
 } satisfies Fixtures

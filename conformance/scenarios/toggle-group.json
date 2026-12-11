@@ -149,6 +149,38 @@
           "snapshot": "center"
         }
       ]
+    },
+    {
+      "id": "keys",
+      "description": "The roving focus of a toggle group: End, ArrowRight wrapping to the first item, ArrowLeft wrapping to the last, Home, then Space.",
+      "viewport": [260, 96],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "End" },
+        { "snapshot": "end" },
+        { "press": "ArrowRight" },
+        { "snapshot": "wrapped-first" },
+        { "press": "ArrowLeft" },
+        { "snapshot": "wrapped-last" },
+        { "press": "Home" },
+        { "press": "Space" },
+        { "snapshot": "home-pressed" }
+      ]
+    },
+    {
+      "id": "vertical-keys",
+      "description": "A vertical toggle group: ArrowDown moves the focus, and ArrowRight too (Base UI's both orientations), then Space.",
+      "viewport": [96, 144],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowDown" },
+        { "snapshot": "down" },
+        { "press": "ArrowRight" },
+        { "snapshot": "right" },
+        { "press": "ArrowUp" },
+        { "press": "Space" },
+        { "snapshot": "pressed" }
+      ]
     }
   ]
 }

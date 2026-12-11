@@ -19,7 +19,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .spacing(0.0)
                 .into()
         }),
-        "single" | "tab" => Fixture::new(|store| {
+        "single" | "tab" | "keys" => Fixture::new(|store| {
             let selected = store.opt("align");
             let on: Vec<&'static str> = ["left", "center", "right"]
                 .into_iter()
@@ -70,7 +70,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 store.set("bold", true);
             })
         }
-        "vertical" => Fixture::new(|store| {
+        "vertical" | "vertical-keys" => Fixture::new(|store| {
             formatting(store)
                 .variant(Variant::Outline)
                 .spacing(0.0)
