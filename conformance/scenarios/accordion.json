@@ -122,6 +122,19 @@
         { "wait": 400 },
         { "snapshot": "end-open" }
       ]
+    },
+    {
+      "id": "disabled-arrows",
+      "description": "The arrow keys go around a disabled trigger.",
+      "viewport": [560, 280],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowDown" },
+        { "snapshot": "down" },
+        { "press": "ArrowUp" },
+        { "snapshot": "up" }
+      ]
     }
+
   ]
 }

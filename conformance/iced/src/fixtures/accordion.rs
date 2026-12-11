@@ -27,7 +27,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .max_width(512)
             .into()
         }),
-        "disabled" => Fixture::new(|_| {
+        "disabled" | "disabled-arrows" => Fixture::new(|_| {
             container(
                 accordion()
                     .item("Account history", body("View your complete history."))
