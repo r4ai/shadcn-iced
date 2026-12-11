@@ -110,7 +110,8 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> Tabs<'a, T, Message> {
         self
     }
 
-    /// Sets the orientation.
+    /// Sets the orientation. Like shadcn/ui, which keeps it from Base UI's
+    /// tabs, the focus moves with <kbd>←</kbd> and <kbd>→</kbd> either way.
     pub fn orientation(mut self, orientation: Orientation) -> Self {
         self.orientation = orientation;
         self
@@ -284,12 +285,11 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
             .into()
         };
 
+        // ArrowLeft and ArrowRight, even for vertical tabs: shadcn/ui keeps
+        // the orientation for its styles, and Base UI's tabs stay
+        // horizontal.
         let list = Roving::new(list)
-            .keys(if vertical {
-                Keys::Vertical
-            } else {
-                Keys::Horizontal
-            })
+            .keys(Keys::Horizontal)
             .activate_on_focus(tabs.activate_on_focus)
             .single_tab_stop(true);
 

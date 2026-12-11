@@ -20,7 +20,7 @@ const account = () => (
   </Tabs>
 )
 
-export default {
+const fixtures = {
   default: account,
   keyboard: account,
   tab: account,
@@ -100,4 +100,9 @@ export default {
       </TabsContent>
     </Tabs>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  "vertical-keys": fixtures.vertical,
 } satisfies Fixtures

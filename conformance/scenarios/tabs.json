@@ -134,6 +134,22 @@
         },
         { "snapshot": "password" }
       ]
+    },
+    {
+      "id": "vertical-keys",
+      "description": "Vertical tabs from the keyboard: shadcn/ui keeps the orientation from Base UI, so ArrowDown does nothing and ArrowRight moves the focus; End, then Enter selects.",
+      "viewport": [360, 140],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowDown" },
+        { "snapshot": "down" },
+        { "press": "ArrowRight" },
+        { "snapshot": "right" },
+        { "press": "End" },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Choose what you get notified about."] } },
+        { "snapshot": "selected" }
+      ]
     }
   ]
 }
