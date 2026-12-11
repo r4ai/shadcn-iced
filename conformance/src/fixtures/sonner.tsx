@@ -4,7 +4,12 @@ import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
 import type { Fixtures } from "@/fixtures"
 
-export default {
+// shadcn/ui's Toaster takes its theme from next-themes, which an app sets up
+// with a ThemeProvider; this page has none, so pass the page's theme along.
+const theme = () =>
+  document.documentElement.classList.contains("dark") ? "dark" : "light"
+
+const fixtures = {
   default: () => (
     <>
       <Button
@@ -21,7 +26,7 @@ export default {
       >
         Show Toast
       </Button>
-      <Toaster />
+      <Toaster theme={theme()} />
     </>
   ),
   "auto-dismiss": () => (
@@ -29,7 +34,7 @@ export default {
       <Button variant="outline" onClick={() => toast("Event has been created")}>
         Show Toast
       </Button>
-      <Toaster />
+      <Toaster theme={theme()} />
     </>
   ),
   types: () => (
@@ -48,7 +53,13 @@ export default {
           Error
         </Button>
       </div>
-      <Toaster />
+      <Toaster theme={theme()} />
     </>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["default"],
+  "tab-in": fixtures["default"],
 } satisfies Fixtures

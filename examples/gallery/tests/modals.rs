@@ -620,3 +620,20 @@ fn closing_a_dialog_focuses_its_trigger_only_if_it_is_still_there() {
     assert!(!ui.app.first_row && !ui.app.open);
     assert_eq!(ui.focused(ROWS), []);
 }
+
+#[test]
+fn opening_a_drawer_focuses_no_control_until_tab() {
+    const DRAWER: &[&str] = &["Open", "Page", "Submit"];
+    let mut ui = Harness::new(Kind::Drawer, false);
+
+    // Like the popup of a Base UI drawer, the panel itself takes the focus.
+    ui.click("Open");
+    ui.take_messages();
+    assert_eq!(ui.focused(DRAWER), vec![]);
+
+    ui.tab();
+    assert_eq!(labels(ui.focused(DRAWER)), ["Submit"]);
+
+    ui.key(Named::Escape, keyboard::Modifiers::NONE);
+    assert_eq!(ui.take_messages(), vec![Message::Close]);
+}

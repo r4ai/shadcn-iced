@@ -16,9 +16,10 @@ pub fn get(id: &str) -> Option<Fixture> {
                 store.set_editor("message", "");
             })
         }
-        "typing" => Fixture::new(|store| {
+        "typing" | "editing" => Fixture::new(|store| {
             let value = store.editor("message").text();
-            let value = value.trim_end();
+            // HTML collapses the line breaks of the text into spaces.
+            let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
 
             narrow(
                 column![
@@ -41,7 +42,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|store| {
             store.set_editor("message", "");
         }),
-        "states" => Fixture::new(|store| {
+        "states" | "keyboard" => Fixture::new(|store| {
             narrow(
                 column![
                     editable(store, "value", false),

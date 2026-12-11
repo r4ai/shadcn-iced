@@ -25,9 +25,10 @@ const product = () => (
   </Accordion>
 )
 
-export default {
+const fixtures = {
   default: product,
   keyboard: product,
+  arrows: product,
   multiple: () => (
     <Accordion multiple defaultValue={["item-1"]} className="max-w-lg">
       <AccordionItem value="item-1">
@@ -80,4 +81,9 @@ export default {
       </AccordionItem>
     </Accordion>
   ),
+}
+
+export default {
+  ...fixtures,
+  "disabled-arrows": fixtures.disabled,
 } satisfies Fixtures

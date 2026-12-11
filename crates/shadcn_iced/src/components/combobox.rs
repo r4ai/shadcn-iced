@@ -8,15 +8,21 @@
 //! <kbd>Tab</kbd>: <kbd>↓</kbd> or <kbd>Alt</kbd>+<kbd>↓</kbd> open the
 //! list from it, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>,
 //! <kbd>End</kbd>, <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move the
-//! highlight, and <kbd>Space</kbd> types into the input rather than
-//! selecting. A finger selects an option with a tap, and scrolls the list
-//! with a drag.
+//! highlight (typing clears it), and <kbd>Space</kbd> types into the input
+//! rather than selecting. The whole list opens on the selected item.
+//! <kbd>Tab</kbd> closes the list and moves on from the input, and
+//! <kbd>Escape</kbd> closes the list, then empties
+//! the input on the closed list ([`Combobox::on_clear`]). Once the list
+//! closes, however it closes, the query is dropped and the input shows the
+//! selection again. A finger selects an option with a tap, and scrolls the
+//! list with a drag.
 //!
 //! ```no_run
 //! # use shadcn_iced::combobox::combobox;
-//! # #[derive(Clone)] enum Message { Query(String), Framework(&'static str) }
+//! # #[derive(Clone)] enum Message { Query(String), Framework(&'static str), Clear }
 //! # fn view<'a>(query: &'a str, framework: Option<&'static str>) -> iced::Element<'a, Message> {
 //! combobox(framework, Message::Framework, query, Message::Query)
+//!     .on_clear(Message::Clear)
 //!     .placeholder("Select a framework")
 //!     .option("next", "Next.js")
 //!     .option("svelte", "SvelteKit")
@@ -29,10 +35,12 @@ use super::menu::{self, menu_tokens};
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::anchored::toggle;
 use shadcn_iced_core::primitive::focus::{self, FocusWithin};
+use shadcn_iced_core::primitive::keys::keys;
 use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, listbox};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::keyboard::{self, key};
 use iced::widget::{Row, container, scrollable, text};
 use iced::{Alignment, Length, Padding, Theme};
 
@@ -42,6 +50,7 @@ pub struct Combobox<'a, T, Message> {
     on_select: Box<dyn Fn(T) -> Message + 'a>,
     query: String,
     on_query: Box<dyn Fn(String) -> Message + 'a>,
+    on_clear: Option<Message>,
     options: Vec<(T, String)>,
     placeholder: String,
     empty: String,
@@ -62,6 +71,7 @@ pub fn combobox<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a>(
         on_select: Box::new(on_select),
         query: query.to_owned(),
         on_query: Box::new(on_query),
+        on_clear: None,
         options: Vec::new(),
         placeholder: String::new(),
         empty: "No items found.".to_owned(),
@@ -102,6 +112,16 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> Combobox<'a, T, Message
         self
     }
 
+    /// Sets the message produced when the input is emptied while an option
+    /// is selected, in place of an empty query, and by <kbd>Escape</kbd> on
+    /// the closed list: it should clear both the selection and the query.
+    /// Like the Base UI combobox, emptying the input then clears the
+    /// selection; without it, the input shows the selected label again.
+    pub fn on_clear(mut self, message: Message) -> Self {
+        self.on_clear = Some(message);
+        self
+    }
+
     /// Disables the combobox.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -134,23 +154,43 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 
         let filter = (!combobox.query.is_empty()
             && Some(&combobox.query) != selected_label.as_ref())
-        .then(|| combobox.query.trim().to_lowercase());
+        .then(|| combobox.query.trim().to_owned());
 
         let disabled = combobox.disabled;
         let invalid = combobox.invalid;
 
         let mut input = super::input::input(&combobox.placeholder, &value)
             .chromeless(true)
-            // `px-2.5`, `pr-1.5` before the addon; less the 1px border.
+            // `px-2.5`, `pr-1.5` before the addon (inside the 1px border of
+            // the group), like the input of an input group.
             .padding(Padding {
                 top: 5.0,
                 right: 6.0,
                 bottom: 5.0,
-                left: 9.0,
+                left: 10.0,
             });
 
+        let on_query: std::rc::Rc<dyn Fn(String) -> Message + 'a> = combobox.on_query.into();
+        // Escape on the closed list, like Base UI, empties the input and
+        // clears the selection: `on_clear`, or else the query.
+        let on_escape = combobox
+            .on_clear
+            .clone()
+            .unwrap_or_else(|| on_query(String::new()));
+
         if !disabled {
-            input = input.on_input(combobox.on_query);
+            let on_query = on_query.clone();
+
+            input = match combobox.on_clear.filter(|_| selected_label.is_some()) {
+                Some(on_clear) => input.on_input(move |query| {
+                    if query.is_empty() {
+                        on_clear.clone()
+                    } else {
+                        on_query(query)
+                    }
+                }),
+                None => input.on_input(move |query| on_query(query)),
+            };
         }
 
         // `InputGroupButton size="icon-xs" variant="ghost"` at `pr-2
@@ -190,7 +230,6 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             style
         });
 
-        // `InputGroup`: `h-8 rounded-lg border border-input dark:bg-input/30`.
         // `InputGroup`: `h-8 rounded-lg border border-input dark:bg-input/30`,
         // with `border-ring ring-3 ring-ring/50` while the input is focused.
         let field = FocusWithin::new(
@@ -212,15 +251,24 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
         let on_select = &combobox.on_select;
         let selected = combobox.selected.clone();
 
-        // The first match is highlighted again whenever the filter changes.
+        // Typing clears the highlight, like a Base UI combobox without
+        // `autoHighlight`: the arrows then start from the first match. The
+        // whole list opens on the selected item, if any.
+        let highlighted = filter.is_none().then(|| {
+            combobox
+                .options
+                .iter()
+                .position(|(value, _)| Some(value) == selected.as_ref())
+        });
+        let highlighted = highlighted.flatten();
         let mut list = listbox::Listbox::new(menu::highlight)
-            .highlight_first(filter.is_some())
-            .key(&filter);
+            .key(&filter)
+            .highlighted(highlighted);
         let mut count = 0;
 
         for (value, label) in combobox.options {
             if let Some(filter) = &filter
-                && !label.to_lowercase().contains(filter)
+                && !contains(&label, filter)
             {
                 continue;
             }
@@ -290,14 +338,196 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             return field.into();
         }
 
+        // The open list takes the `Escape` that closes it; on the closed
+        // list, `Escape` empties the input and keeps its focus (an iced
+        // input would lose it).
+        let field = keys(field, move |key, modifiers| {
+            (*key == keyboard::Key::Named(key::Named::Escape) && modifiers.is_empty())
+                .then(|| on_escape.clone())
+        });
+
         // `side="bottom" align="start" sideOffset={6}`; the chevron, typing
         // or `ArrowDown` open the list, not a click on the input.
-        Anchored::new(field, popup)
+        let anchored = Anchored::new(field, popup)
             .combobox()
             .side(Side::Bottom)
             .align(Align::Start)
             .offset(6.0)
+            // `ring-1` around the panel, which is aligned with the input,
+            // inside the 1px border of the group.
+            .outset(1.0)
+            .align_offset(1.0)
             .close_on_select(true)
-            .into()
+            // `ArrowDown` opens the list on its selected item, and moves the
+            // highlight from none to the first item otherwise.
+            .replay_opening_arrow(highlighted.is_none());
+
+        // Once the list closes, the input shows the selection again (or
+        // nothing), like Base UI: the query typed is dropped, an item
+        // selected or not.
+        if combobox.query.is_empty() {
+            anchored.into()
+        } else {
+            anchored.on_close(on_query(String::new())).into()
+        }
+    }
+}
+
+/// Whether `label` contains `query` like the default filter of a Base UI
+/// combobox: an `Intl.Collator` with `sensitivity: "base"` and
+/// `ignorePunctuation`, comparing `query` with each slice of `label` of its
+/// length. Case and the accents of Latin letters do not count (`jose`
+/// matches `José`, `lodz` matches `Łódź`), nor do spaces and punctuation in
+/// the slice compared (`next js` matches `Next.js`, but `nextjs` does not).
+pub fn contains(label: &str, query: &str) -> bool {
+    let query: Vec<char> = query.chars().collect();
+
+    if query.is_empty() {
+        return true;
+    }
+
+    let key = |chars: &[char]| -> Vec<char> {
+        chars
+            .iter()
+            .filter(|c| !is_ignorable(**c))
+            .map(|c| fold(*c))
+            .collect()
+    };
+    let query_key = key(&query);
+    let label: Vec<char> = label.chars().collect();
+
+    label
+        .windows(query.len())
+        .any(|window| key(window) == query_key)
+}
+
+/// The characters a collator ignoring punctuation skips: spaces,
+/// punctuation (not symbols such as `$` or `+`), and combining marks (an
+/// accent, at the base strength).
+fn is_ignorable(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '!' | '"' | '#' | '%' | '&' | '\'' | '(' | ')' | '*' | ',' | '-' | '.' | '/' | ':'
+            | ';' | '?' | '@' | '[' | '\\' | ']' | '_' | '{' | '}'
+            | '\u{00a0}' | '\u{00a1}' | '\u{00ab}' | '\u{00b7}' | '\u{00bb}' | '\u{00bf}'
+            | '\u{2010}'..='\u{2014}' | '\u{2018}' | '\u{2019}' | '\u{201c}' | '\u{201d}'
+            | '\u{2026}' | '\u{3000}' | '\u{0300}'..='\u{036f}'
+    ) || c.is_whitespace()
+}
+
+/// A letter at the base strength of a collator: lowercase, and without the
+/// accents of the Latin letters of Latin-1 and Latin Extended-A and -B.
+fn fold(c: char) -> char {
+    match c {
+        '\u{00c0}'..='\u{00c5}'
+        | '\u{00e0}'..='\u{00e5}'
+        | '\u{0100}'..='\u{0105}'
+        | '\u{01cd}'..='\u{01ce}'
+        | '\u{01de}'..='\u{01e1}'
+        | '\u{01fa}'..='\u{01fb}'
+        | '\u{0200}'..='\u{0203}'
+        | '\u{0226}'..='\u{0227}' => 'a',
+        '\u{00c7}' | '\u{00e7}' | '\u{0106}'..='\u{010d}' => 'c',
+        '\u{00d0}' | '\u{00f0}' | '\u{010e}'..='\u{0111}' => 'd',
+        '\u{00c8}'..='\u{00cb}'
+        | '\u{00e8}'..='\u{00eb}'
+        | '\u{0112}'..='\u{011b}'
+        | '\u{0204}'..='\u{0207}'
+        | '\u{0228}'..='\u{0229}' => 'e',
+        '\u{011c}'..='\u{0123}' | '\u{01e6}'..='\u{01e7}' | '\u{01f4}'..='\u{01f5}' => 'g',
+        '\u{0124}'..='\u{0127}' | '\u{021e}'..='\u{021f}' => 'h',
+        '\u{00cc}'..='\u{00cf}'
+        | '\u{00ec}'..='\u{00ef}'
+        | '\u{0128}'..='\u{0130}'
+        | '\u{01cf}'..='\u{01d0}'
+        | '\u{0208}'..='\u{020b}' => 'i',
+        '\u{0134}'..='\u{0135}' | '\u{01f0}' => 'j',
+        '\u{0136}'..='\u{0137}' | '\u{01e8}'..='\u{01e9}' => 'k',
+        '\u{0139}'..='\u{0142}' => 'l',
+        '\u{00d1}' | '\u{00f1}' | '\u{0143}'..='\u{0148}' | '\u{01f8}'..='\u{01f9}' => 'n',
+        '\u{00d2}'..='\u{00d6}'
+        | '\u{00d8}'
+        | '\u{00f2}'..='\u{00f6}'
+        | '\u{00f8}'
+        | '\u{014c}'..='\u{0151}'
+        | '\u{01a0}'..='\u{01a1}'
+        | '\u{01d1}'..='\u{01d2}'
+        | '\u{01ea}'..='\u{01ed}'
+        | '\u{01fe}'..='\u{01ff}'
+        | '\u{020c}'..='\u{020f}'
+        | '\u{022a}'..='\u{0231}' => 'o',
+        '\u{0154}'..='\u{0159}' | '\u{0210}'..='\u{0213}' => 'r',
+        '\u{015a}'..='\u{0161}' | '\u{017f}' | '\u{0218}'..='\u{0219}' => 's',
+        '\u{0162}'..='\u{0165}' | '\u{021a}'..='\u{021b}' => 't',
+        '\u{00d9}'..='\u{00dc}'
+        | '\u{00f9}'..='\u{00fc}'
+        | '\u{0168}'..='\u{0173}'
+        | '\u{01af}'..='\u{01b0}'
+        | '\u{01d3}'..='\u{01dc}'
+        | '\u{0214}'..='\u{0217}' => 'u',
+        '\u{0174}'..='\u{0175}' => 'w',
+        '\u{00dd}'
+        | '\u{00fd}'
+        | '\u{00ff}'
+        | '\u{0176}'..='\u{0178}'
+        | '\u{0232}'..='\u{0233}' => 'y',
+        '\u{0179}'..='\u{017e}' => 'z',
+        _ => c.to_lowercase().next().unwrap_or(c),
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::contains;
+
+    /// Results of the `contains` filter of Base UI 1.9 (`Intl.Collator` of
+    /// Node 22).
+    #[test]
+    fn contains_matches_base_ui() {
+        let cases = [
+            ("Next.js", "next", true),
+            ("Next.js", "next.js", true),
+            ("Next.js", "next js", true),
+            ("Next.js", "nextjs", false),
+            ("Next.js", "NEXT", true),
+            ("José", "jose", true),
+            ("José", "JOSÉ", true),
+            ("Crème brûlée", "creme brulee", true),
+            ("Crème brûlée", "brûl", true),
+            ("naïve", "naive", true),
+            ("Ångström", "angstrom", true),
+            ("Łódź", "lodz", true),
+            ("Straße", "strasse", false),
+            ("Straße", "straße", true),
+            ("SvelteKit", "kit", true),
+            ("Nuxt.js", "t.j", true),
+            ("Nuxt.js", "tj", false),
+            ("Remix", "x", true),
+            ("Astro", "z", false),
+            ("a-b", "ab", false),
+            ("a-b", "a b", true),
+            ("a b", "a-b", true),
+            ("C++", "c++", true),
+            ("C++", "c+", true),
+            ("C#", "c", true),
+            ("$100", "100", true),
+            ("$100", "$1", true),
+            ("e-mail", "email", false),
+            ("Œuvre", "oeuvre", false),
+            ("Æsir", "aesir", false),
+            ("Ølstue", "olstue", true),
+            ("Ñandú", "nandu", true),
+            ("Çava", "cava", true),
+            ("Đorđe", "dorde", true),
+            ("Hello, World", "o, w", true),
+            ("Hello, World", "ow", false),
+            ("İstanbul", "istanbul", true),
+            ("ﬁne", "fine", false),
+            ("Ǆ", "dž", false),
+        ];
+
+        for (label, query, expected) in cases {
+            assert_eq!(contains(label, query), expected, "{query:?} in {label:?}");
+        }
     }
 }

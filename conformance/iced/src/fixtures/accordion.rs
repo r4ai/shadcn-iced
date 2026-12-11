@@ -8,7 +8,7 @@ use iced::{Element, Fill};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard" => Fixture::new(product).init(|s| {
+        "default" | "keyboard" | "arrows" => Fixture::new(product).init(|s| {
             s.set("open", "0");
         }),
         "multiple" => Fixture::new(|_| {
@@ -27,7 +27,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .max_width(512)
             .into()
         }),
-        "disabled" => Fixture::new(|_| {
+        "disabled" | "disabled-arrows" => Fixture::new(|_| {
             container(
                 accordion()
                     .item("Account history", body("View your complete history."))

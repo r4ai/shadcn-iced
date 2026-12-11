@@ -68,11 +68,14 @@ const fixtures = {
       </InputGroup>
     </div>
   ),
+  get keyboard() {
+    return this.button
+  },
 } satisfies Fixtures
 
 // The page is 768px wide so that `md:text-sm` applies, like on iced; the
 // fixtures are `w-80` wide.
-const narrow = new Set(["icon", "text", "button", "kbd", "states"])
+const narrow = new Set(["icon", "text", "button", "kbd", "states", "keyboard"])
 
 export default Object.fromEntries(
   Object.entries(fixtures).map(([id, render]) => [

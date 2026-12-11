@@ -30,6 +30,22 @@
         { "hover": "USB-C Hub" },
         { "snapshot": "hover-row" }
       ]
+    },
+    {
+      "id": "actions-keyboard",
+      "description": "Tab goes through the buttons of the rows: the table itself is no Tab stop while it does not scroll.",
+      "viewport": [480, 210],
+      "steps": [
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-3" }
+      ]
     }
   ]
 }

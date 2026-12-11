@@ -57,6 +57,53 @@
         },
         { "snapshot": "empty" }
       ]
+    },
+    {
+      "id": "ranked",
+      "description": "Like cmdk, the items match the query fuzzily (command-score), the best ones first: Search Emoji, where E starts a word, before Calendar; \"sg\" matches Settings.",
+      "viewport": [416, 360],
+      "steps": [
+        { "click": { "at": [140, 37] } },
+        { "type": "e" },
+        {
+          "expect": {
+            "visible": ["Calendar", "Search Emoji", "Profile", "Settings"],
+            "hidden": ["Billing"]
+          }
+        },
+        { "snapshot": "ranked" },
+        { "press": "Backspace" },
+        { "type": "sg" },
+        {
+          "expect": {
+            "visible": ["Settings"],
+            "hidden": ["Calendar", "Search Emoji", "Profile", "Billing", "No results found."]
+          }
+        },
+        { "snapshot": "fuzzy" }
+      ]
+    },
+    {
+      "id": "jumps",
+      "description": "cmdk's other keys: End and Home, Control+N / Control+P and Control+J / Control+K like the arrows, Alt+ArrowDown / Alt+ArrowUp to the next and previous groups.",
+      "viewport": [416, 360],
+      "steps": [
+        { "click": { "at": [140, 37] } },
+        { "press": "End" },
+        { "snapshot": "end" },
+        { "press": "Home" },
+        { "snapshot": "home" },
+        { "press": "Control+n" },
+        { "snapshot": "control-n" },
+        { "press": "Control+j" },
+        { "snapshot": "control-j" },
+        { "press": "Control+p" },
+        { "snapshot": "control-p" },
+        { "press": "Alt+ArrowDown" },
+        { "snapshot": "next-group" },
+        { "press": "Alt+ArrowUp" },
+        { "snapshot": "previous-group" }
+      ]
     }
   ]
 }

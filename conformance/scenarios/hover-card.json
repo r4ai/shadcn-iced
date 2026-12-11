@@ -27,6 +27,19 @@
       ]
     },
     {
+      "id": "keyboard",
+      "description": "Opens when the trigger is focused with Tab, closes when it loses the focus.",
+      "viewport": [320, 200],
+      "steps": [
+        { "press": "Tab" },
+        { "wait": 800 },
+        { "snapshot": "focused" },
+        { "press": "Shift+Tab" },
+        { "wait": 600 },
+        { "snapshot": "blurred" }
+      ]
+    },
+    {
       "id": "escape",
       "description": "Closes with Escape while the pointer is over the trigger.",
       "viewport": [320, 200],

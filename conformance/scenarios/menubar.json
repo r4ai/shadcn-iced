@@ -142,6 +142,48 @@
         { "expect": { "visible": ["Andy"] } },
         { "snapshot": "reopened-after-select" }
       ]
+    },
+    {
+      "id": "disabled-keys",
+      "description": "End and the arrows in the File menu stop on the disabled New Incognito Window, where Enter does nothing; typing its letter reaches it too.",
+      "viewport": [480, 320],
+      "steps": [
+        { "click": "File" },
+        { "wait": 300 },
+        { "press": "End" },
+        { "wait": 100 },
+        { "press": "ArrowUp" },
+        { "wait": 100 },
+        { "press": "ArrowUp" },
+        { "wait": 200 },
+        { "snapshot": "arrow-onto-disabled" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "enter-on-disabled" },
+        { "press": "Home" },
+        { "wait": 800 },
+        { "press": "n" },
+        { "press": "e" },
+        { "press": "w" },
+        { "press": " " },
+        { "press": "i" },
+        { "wait": 200 },
+        { "snapshot": "typed-new-i" }
+      ]
+    },
+    {
+      "id": "tab",
+      "description": "Tab closes an open menu of the menubar.",
+      "viewport": [480, 320],
+      "steps": [
+        { "click": "File" },
+        { "wait": 300 },
+        { "expect": { "visible": ["New Incognito Window"] } },
+        { "press": "Tab" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["New Incognito Window"] } }
+      ]
     }
+
   ]
 }

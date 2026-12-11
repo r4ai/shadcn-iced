@@ -11,7 +11,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-export default {
+const fixtures = {
   default: () => (
     <Breadcrumb>
       <BreadcrumbList>
@@ -71,4 +71,9 @@ export default {
       </BreadcrumbList>
     </Breadcrumb>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["ellipsis"],
 } satisfies Fixtures

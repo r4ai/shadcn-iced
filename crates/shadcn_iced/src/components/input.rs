@@ -28,6 +28,11 @@ pub struct Input<'a, Message: Clone> {
     chromeless: bool,
     /// Whether the font size was set, rather than following the window.
     fixed_size: bool,
+    /// Whether [`Input::on_input`] was set: the input is disabled without.
+    enabled: bool,
+    /// The message of <kbd>Enter</kbd>, which a disabled input does not
+    /// produce (an iced text input does, once clicked).
+    on_submit: Option<Message>,
 }
 
 /// Creates an [`Input`] with a placeholder and a value.
@@ -45,6 +50,8 @@ pub fn input<'a, Message: Clone + 'a>(placeholder: &str, value: &str) -> Input<'
         icon: None,
         chromeless: false,
         fixed_size: false,
+        enabled: false,
+        on_submit: None,
     }
 }
 
@@ -52,18 +59,21 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
     /// Sets the message produced when the value changes.
     pub fn on_input(mut self, f: impl Fn(String) -> Message + 'a) -> Self {
         self.raw = self.raw.on_input(f);
+        self.enabled = true;
         self
     }
 
     /// Sets the message produced when the value changes, if any.
     pub fn on_input_maybe(mut self, f: Option<impl Fn(String) -> Message + 'a>) -> Self {
+        self.enabled = f.is_some();
         self.raw = self.raw.on_input_maybe(f);
         self
     }
 
-    /// Sets the message produced when <kbd>Enter</kbd> is pressed.
+    /// Sets the message produced when <kbd>Enter</kbd> is pressed, while
+    /// the input is enabled.
     pub fn on_submit(mut self, message: Message) -> Self {
-        self.raw = self.raw.on_submit(message);
+        self.on_submit = Some(message);
         self
     }
 
@@ -133,10 +143,14 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
     /// was set.
     ///
     /// The keys pressed while a text is composed with an IME (the Japanese
-    /// one, for example) are left to the IME (see [`composition`]).
+    /// one, for example) are left to the IME (see [`composition`](mod@composition)),
+    /// and <kbd>Tab</kbd> selects the text of the input it focuses, like
+    /// browsers do.
     pub fn into_adaptive(self) -> Element<'a, Message> {
         if self.fixed_size {
-            return composition(self.into_text_input()).into();
+            return composition(self.into_text_input())
+                .select_on_tab(true)
+                .into();
         }
 
         composition(adaptive(
@@ -150,6 +164,7 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
                 })
             },
         ))
+        .select_on_tab(true)
         .into()
     }
 
@@ -161,16 +176,20 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
         let chromeless = self.chromeless;
         let mut raw = self.raw;
 
+        if let Some(message) = self.on_submit.filter(|_| self.enabled) {
+            raw = raw.on_submit(message);
+        }
+
         if let Some(icon) = self.icon {
-            raw = raw
-                .icon(text_input::Icon {
-                    font: font::ICONS,
-                    code_point: icon.codepoint(),
-                    size: Some(Pixels(16.0)),
-                    spacing: 8.0,
-                    side: text_input::Side::Left,
-                })
-                .padding([6, 11]);
+            // The padding stays the one of the input (`px-2.5`), or the
+            // one set: the icon has its own spacing.
+            raw = raw.icon(text_input::Icon {
+                font: font::ICONS,
+                code_point: icon.codepoint(),
+                size: Some(Pixels(16.0)),
+                spacing: 8.0,
+                side: text_input::Side::Left,
+            });
         }
 
         raw.style(move |theme, status| {
@@ -189,14 +208,20 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
 impl<'a, Message: Clone + 'a> From<Input<'a, Message>> for Element<'a, Message> {
     fn from(input: Input<'a, Message>) -> Self {
         let invalid = input.invalid;
+        let disabled = !input.enabled;
 
+        // A disabled input lets go of the focus, and is out of the focus
+        // order (the focus of iced's text input outlives its `on_input`).
         if input.chromeless {
-            return input.into_adaptive();
+            return FocusWithin::new(input.into_adaptive(), |_, _| focus::Style::default())
+                .disabled(disabled)
+                .into();
         }
 
         FocusWithin::new(input.into_adaptive(), move |theme, status| {
             ring(theme, status, invalid)
         })
+        .disabled(disabled)
         .into()
     }
 }

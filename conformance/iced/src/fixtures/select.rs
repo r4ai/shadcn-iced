@@ -8,8 +8,10 @@ use iced::{Element, Padding};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "basic" | "reopen" | "keyboard" => Fixture::new(basic),
-        "below-trigger" => Fixture::new(below_trigger),
+        "basic" | "reopen" | "keyboard" | "typeahead" | "keyboard-reopen" | "tab" => {
+            Fixture::new(basic)
+        }
+        "below-trigger" | "disabled-keys" => Fixture::new(below_trigger),
         "long-top" => Fixture::new(|s| long(s, 48, "12")),
         "long-middle" => Fixture::new(|s| long(s, 168, "2")),
         "long-bottom" => Fixture::new(|s| long(s, 304, "30")),

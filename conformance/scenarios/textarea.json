@@ -58,6 +58,66 @@
     {
       "id": "states",
       "viewport": [768, 360]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        768,
+        360
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "X"
+        },
+        {
+          "snapshot": "typed"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Y"
+        },
+        {
+          "snapshot": "typed-2"
+        }
+      ]
+    },
+    {
+      "id": "editing",
+      "description": "Editing keys in the typing textarea: Enter, ArrowUp, Home and End, Control+Backspace (the previous word), Control+A.",
+      "viewport": [768, 200],
+      "steps": [
+        { "click": { "at": [100, 48] } },
+        { "type": "one" },
+        { "press": "Enter" },
+        { "type": "two words" },
+        { "press": "Enter" },
+        { "type": "three" },
+        { "snapshot": "lines" },
+        { "press": "ArrowUp" },
+        { "press": "Home" },
+        { "type": ">" },
+        { "snapshot": "home" },
+        { "press": "End" },
+        { "press": "Control+Backspace" },
+        { "snapshot": "word-deleted" },
+        { "press": "Control+a" },
+        { "press": "Backspace" },
+        { "snapshot": "cleared" }
+      ]
     }
   ]
 }

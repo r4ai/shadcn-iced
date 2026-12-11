@@ -141,7 +141,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .value_ticks(3)
                 .into()
         }),
-        "area-default" => Fixture::new(|_| {
+        "area-default" | "area-keyboard" => Fixture::new(|_| {
             months(chart::area(MONTHS))
                 .series(desktop())
                 .tooltip_indicator(Indicator::Line)
@@ -219,14 +219,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .into()
         }),
-        "bar-default" => Fixture::new(|_| {
+        "bar-default" | "bar-keyboard" => Fixture::new(|_| {
             bars()
                 .series(desktop())
                 .radius(8.0)
                 .tooltip_label(false)
                 .into()
         }),
-        "bar-horizontal" => Fixture::new(|_| {
+        "bar-horizontal" | "bar-horizontal-keyboard" => Fixture::new(|_| {
             bars()
                 .margin(iced::Padding {
                     left: -20.0,
@@ -393,7 +393,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .into()
         }),
-        "line-multiple" => Fixture::new(|_| {
+        "line-multiple" | "line-keyboard" => Fixture::new(|_| {
             months(chart::line(MONTHS))
                 .series(desktop())
                 .series(mobile())
@@ -432,12 +432,16 @@ pub fn get(id: &str) -> Option<Fixture> {
             Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS).category_labels(true)))
         }
         "pie-legend" => Fixture::new(|_| {
-            iced::widget::container(chart::pie(BROWSERS, VISITORS).tooltip(false))
-                .width(250)
-                .into()
+            iced::widget::container(
+                chart::pie(BROWSERS, VISITORS)
+                    .tooltip(false)
+                    .legend_offset(-8.0),
+            )
+            .width(250)
+            .into()
         }),
         "pie-separator-none" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
-        "pie-simple" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
+        "pie-simple" | "pie-keyboard" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
         "pie-stacked" => Fixture::new(|_| {
             let months = ["January", "February", "March", "April", "May"];
 
@@ -456,7 +460,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         }),
 
         // Radar charts.
-        "radar-default" => Fixture::new(|_| {
+        "radar-default" | "radar-keyboard" => Fixture::new(|_| {
             square(chart::radar(MONTHS).series(Series::new(
                 "Desktop",
                 [186.0, 305.0, 237.0, 273.0, 209.0, 214.0],
@@ -551,7 +555,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .series(desktop().icon(lucide::ARROW_DOWN_FROM_LINE))
                     .series(mobile().icon(lucide::ARROW_UP_FROM_LINE).fill_opacity(1.0))
                     .cursor(false)
-                    .tooltip_indicator(Indicator::Line),
+                    .tooltip_indicator(Indicator::Line)
+                    .margin(iced::Padding {
+                        top: -40.0,
+                        right: 0.0,
+                        bottom: -10.0,
+                        left: 0.0,
+                    })
+                    .legend_gap(32.0),
             )
             .width(250)
             .into()
@@ -562,7 +573,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .series(desktop())
                     .series(mobile().fill_opacity(1.0))
                     .cursor(false)
-                    .tooltip_indicator(Indicator::Line),
+                    .tooltip_indicator(Indicator::Line)
+                    .margin(iced::Padding {
+                        top: -40.0,
+                        right: 0.0,
+                        bottom: -10.0,
+                        left: 0.0,
+                    })
+                    .legend_gap(32.0),
             )
             .width(250)
             .into()
@@ -638,7 +656,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .tooltip(false),
             )
         }),
-        "radial-simple" => Fixture::new(|_| {
+        "radial-simple" | "radial-keyboard" => Fixture::new(|_| {
             square(
                 chart::radial(BROWSERS)
                     .series(Series::new("Visitors", VISITORS))
@@ -684,6 +702,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .tooltip_unit("kcal")
                 .tooltip_total(true)
+                .tooltip_width(180.0)
                 .into()
         }),
         "tooltip-default" => Fixture::new(|_| activities().into()),

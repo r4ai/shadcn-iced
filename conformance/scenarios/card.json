@@ -23,6 +23,31 @@
         { "snapshot": "hover-outline" }
       ]
     },
-    { "id": "small", "viewport": [416, 210] }
+    { "id": "small", "viewport": [416, 210] },
+    {
+      "id": "login-keyboard",
+      "description": "Tab goes through the login card in the order of the page: Sign Up, the email, the link to the forgotten password, the password, and both buttons.",
+      "viewport": [416, 460],
+      "steps": [
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-3" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-4" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-5" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-6" }
+      ]
+    }
   ]
 }

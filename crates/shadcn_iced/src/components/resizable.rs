@@ -37,7 +37,9 @@ pub fn resizable<'a, Message: 'a>(
     second: impl Into<Element<'a, Message>>,
 ) -> Resizable<'a, Message> {
     Resizable {
-        split: Split::new(first, second, style),
+        // Like the panels of react-resizable-panels (`minSize` 0%,
+        // `maxSize` 100%), either panel can shrink to nothing.
+        split: Split::new(first, second, style).limits(0.0, 1.0),
         axis: Axis::Horizontal,
         grip: false,
     }
@@ -63,7 +65,8 @@ impl<'a, Message: 'a> Resizable<'a, Message> {
         self
     }
 
-    /// Sets the bounds of the ratio.
+    /// Sets the bounds of the ratio, `0.0` and `1.0` by default (the
+    /// `minSize` and `maxSize` of the panels).
     pub fn limits(mut self, min: f32, max: f32) -> Self {
         self.split = self.split.limits(min, max);
         self

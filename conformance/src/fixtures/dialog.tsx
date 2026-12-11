@@ -34,6 +34,7 @@ const profile = () => (
 export default {
   default: profile,
   "close-button": profile,
+  keyboard: profile,
   footer: profile,
   "outside-click": profile,
   narrow: profile,

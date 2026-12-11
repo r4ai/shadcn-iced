@@ -20,7 +20,15 @@
       "steps": [
         { "scroll": { "at": [100, 150], "delta": [0, 200] } },
         { "expect": { "hidden": ["Tags"] } },
-        { "snapshot": "scrolled" }
+        { "snapshot": "scrolled" },
+        { "click": { "at": [100, 150] } },
+        { "press": "End" },
+        { "wait": 600 },
+        { "snapshot": "end" },
+        { "press": "Home" },
+        { "wait": 600 },
+        { "expect": { "visible": ["Tags"] } },
+        { "snapshot": "home" }
       ]
     },
     {
@@ -35,6 +43,30 @@
           "drag": { "from": { "at": [100, 268] }, "to": { "at": [220, 268] } }
         },
         { "snapshot": "scrolled" }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        260,
+        330
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "snapshot": "end"
+        }
       ]
     }
   ]

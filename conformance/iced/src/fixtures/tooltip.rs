@@ -12,7 +12,7 @@ use crate::store::Msg;
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         // `pt-12`
-        "default" => Fixture::new(|_| {
+        "default" | "press" => Fixture::new(|_| {
             container(tooltip(
                 button("Hover").variant(Variant::Outline),
                 "Add to library",

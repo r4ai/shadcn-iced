@@ -4,14 +4,14 @@ use crate::store::Msg;
 use shadcn_iced::scroll_area::{horizontal_scroll_area, scroll_area};
 use shadcn_iced::separator::separator;
 use shadcn_iced::style::border;
-use shadcn_iced::{font, tokens};
+use shadcn_iced::{Tokens, font, tokens};
 
 use iced::widget::{column, container, row, space, text};
 use iced::{Element, Fill, Padding, Pixels, Theme};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "wheel" => Fixture::new(|_| {
+        "default" | "wheel" | "keyboard" => Fixture::new(|_| {
             // `h-72 w-48 rounded-md border`
             // Every separator has a `my-2`, the last one included.
             let tags = column((1..=50).rev().map(|i| {
@@ -39,7 +39,8 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .padding(16)
                     .width(Fill),
                 )
-                .height(Fill),
+                .height(Fill)
+                .radius(Tokens::radius_md),
             )
             .width(192)
             .height(288)
@@ -53,7 +54,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .spacing(16)
                 .padding(16);
 
-            container(horizontal_scroll_area(works))
+            container(horizontal_scroll_area(works).radius(Tokens::radius_md))
                 .width(384)
                 .padding(1)
                 .style(frame)

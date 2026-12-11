@@ -38,7 +38,8 @@ pub enum State {
     /// Ready.
     #[default]
     Done,
-    /// Failed: destructive border, media and description.
+    /// Failed: destructive border, media and description, and a dimmed
+    /// image.
     Error,
 }
 
@@ -525,7 +526,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Outline<'_, Message> {
             t.radius_xl()
         };
 
-        if tree.state.downcast_ref::<Focus>().0 {
+        // An attachment made unpressable while focused loses its ring.
+        if self.focusable && tree.state.downcast_ref::<Focus>().0 {
             renderer.fill_quad(
                 renderer::Quad {
                     bounds: bounds.expand(1.0),

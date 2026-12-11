@@ -31,4 +31,7 @@ export default {
   filter: basic,
   empty: basic,
   keyboard: basic,
+  collation: basic,
+  escape: basic,
+  reselect: basic,
 } satisfies Fixtures

@@ -526,6 +526,9 @@ fn a_combobox_takes_japanese() {
     ui.ime(input_method::Event::Closed);
     assert_eq!(ui.state.selected, None);
 
+    // Like Base UI without `autoHighlight`, typing highlights nothing: the
+    // arrow highlights the match, which Enter then selects.
+    ui.key(Key::Named(Named::ArrowDown), None);
     ui.key(Key::Named(Named::Enter), Some("\r"));
     assert_eq!(ui.state.selected, Some(2));
 }
@@ -594,4 +597,55 @@ fn a_one_time_password_leaves_the_keys_of_the_ime() {
 
     assert_eq!(ui.state.value, "12");
     assert_eq!(ui.state.submitted, 0);
+}
+
+fn input_unless_closed(form: &Form) -> Element<'_, Message> {
+    if form.closed > 0 {
+        page(text("Closed").into())
+    } else {
+        input(form)
+    }
+}
+
+#[test]
+fn an_input_removed_while_composing_ends_the_composition() {
+    use shadcn_iced::primitive::composition::is_composing;
+
+    let mut ui = Ui::new(Form::default(), input_unless_closed, apply);
+    ui.click("Name");
+    ui.ime(input_method::Event::Opened);
+    ui.ime(input_method::Event::Preedit("にほ".to_owned(), Some(6..6)));
+    assert!(is_composing());
+
+    // The application removes the input, and no event tells the IME.
+    ui.state.closed = 1;
+    ui.redraw();
+    assert!(!is_composing());
+}
+
+/// The input of [`input`], disabled once `closed` is set.
+fn input_disabled_once_closed(form: &Form) -> Element<'_, Message> {
+    page(
+        shadcn_iced::input::input("Name", &form.value)
+            .on_input_maybe((form.closed == 0).then_some(Message::Value))
+            .width(240)
+            .into(),
+    )
+}
+
+#[test]
+fn an_input_disabled_while_composing_ends_the_composition() {
+    use shadcn_iced::primitive::composition::is_composing;
+
+    let mut ui = Ui::new(Form::default(), input_disabled_once_closed, apply);
+    ui.click("Name");
+    ui.ime(input_method::Event::Opened);
+    ui.ime(input_method::Event::Preedit("にほ".to_owned(), Some(6..6)));
+    assert!(is_composing());
+
+    // The application disables the input, and no event tells the IME.
+    ui.state.closed = 1;
+    ui.redraw();
+    ui.redraw();
+    assert!(!is_composing());
 }

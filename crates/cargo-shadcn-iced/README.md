@@ -77,6 +77,8 @@ cargo shadcn-iced add <NAME>...       Copy components (and the components they u
 cargo shadcn-iced add --all           Copy every component
 cargo shadcn-iced diff <NAME>...      Show which local copies differ from the registry
                                       (exits with status 1 if any differs or is missing)
+cargo shadcn-iced diff                The same for the components found in the directory
+cargo shadcn-iced diff --all          The same for every component
 cargo shadcn-iced view <NAME>         Print the source of a component
 
 Options:

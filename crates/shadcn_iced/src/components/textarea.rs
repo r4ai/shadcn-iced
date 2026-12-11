@@ -39,7 +39,11 @@ pub fn textarea<'a, Message: Clone + 'a>(content: &'a Content) -> Textarea<'a, M
             .padding([9, 11])
             .font(font::sans())
             // iced applies the minimum height inside the padding.
-            .min_height(64 - 18),
+            .min_height(64 - 18)
+            .key_binding(move |press| {
+                word_deletion(&press, content.selection().is_some())
+                    .or_else(|| text_editor::Binding::from_key_press(press))
+            }),
         invalid: false,
         disabled: true,
         fixed_size: false,
@@ -90,6 +94,38 @@ impl<'a, Message: Clone + 'a> Textarea<'a, Message> {
     }
 }
 
+/// <kbd>Control</kbd>+<kbd>Backspace</kbd> and
+/// <kbd>Control</kbd>+<kbd>Delete</kbd> (<kbd>Alt</kbd> on macOS) delete the
+/// word before or after the cursor, like a `<textarea>` and iced's text
+/// inputs; with a selection, they delete it, like the plain keys.
+fn word_deletion<Message>(
+    press: &text_editor::KeyPress,
+    selection: bool,
+) -> Option<text_editor::Binding<Message>> {
+    use iced::keyboard::{Key, key::Named};
+    use text_editor::{Binding, Motion};
+
+    if !matches!(press.status, Status::Focused { .. })
+        || !press.modifiers.jump()
+        || press.modifiers.shift()
+        || selection
+    {
+        return None;
+    }
+
+    match press.key.as_ref() {
+        Key::Named(Named::Backspace) => Some(Binding::Sequence(vec![
+            Binding::Select(Motion::WordLeft),
+            Binding::Backspace,
+        ])),
+        Key::Named(Named::Delete) => Some(Binding::Sequence(vec![
+            Binding::Select(Motion::WordRight),
+            Binding::Delete,
+        ])),
+        _ => None,
+    }
+}
+
 impl<'a, Message: Clone + 'a> From<Textarea<'a, Message>> for Element<'a, Message> {
     fn from(textarea: Textarea<'a, Message>) -> Self {
         let invalid = textarea.invalid;
@@ -123,6 +159,7 @@ impl<'a, Message: Clone + 'a> From<Textarea<'a, Message>> for Element<'a, Messag
         shadcn_iced_core::primitive::FocusWithin::new(raw, move |theme, status| {
             super::input::ring(theme, status, invalid)
         })
+        .disabled(disabled)
         .into()
     }
 }
@@ -147,5 +184,61 @@ pub fn style(theme: &Theme, status: Status, invalid: bool) -> Style {
         placeholder: input.placeholder,
         value: input.value,
         selection: input.selection,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use iced::keyboard::{Key, Modifiers, key};
+    use text_editor::{Binding, KeyPress, Motion};
+
+    fn press(named: key::Named, modifiers: Modifiers) -> KeyPress {
+        KeyPress {
+            key: Key::Named(named),
+            modified_key: Key::Named(named),
+            physical_key: key::Physical::Unidentified(key::NativeCode::Unidentified),
+            modifiers,
+            text: None,
+            status: Status::Focused { is_hovered: false },
+        }
+    }
+
+    #[test]
+    fn control_backspace_and_delete_delete_a_word() {
+        let jump = if cfg!(target_os = "macos") {
+            Modifiers::ALT
+        } else {
+            Modifiers::CTRL
+        };
+
+        assert!(matches!(
+            word_deletion::<()>(&press(key::Named::Backspace, jump), false).as_ref(),
+            Some(Binding::Sequence(keys))
+                if matches!(keys.as_slice(), [Binding::Select(Motion::WordLeft), Binding::Backspace])
+        ));
+        assert!(matches!(
+            word_deletion::<()>(&press(key::Named::Delete, jump), false).as_ref(),
+            Some(Binding::Sequence(keys))
+                if matches!(keys.as_slice(), [Binding::Select(Motion::WordRight), Binding::Delete])
+        ));
+
+        // The plain keys, a selection and Shift keep iced's bindings.
+        assert!(
+            word_deletion::<()>(&press(key::Named::Backspace, Modifiers::empty()), false).is_none()
+        );
+        assert!(word_deletion::<()>(&press(key::Named::Backspace, jump), true).is_none());
+        assert!(
+            word_deletion::<()>(
+                &press(key::Named::Backspace, jump | Modifiers::SHIFT),
+                false
+            )
+            .is_none()
+        );
+        assert!(word_deletion::<()>(&press(key::Named::Enter, jump), false).is_none());
+
+        let mut unfocused = press(key::Named::Backspace, jump);
+        unfocused.status = Status::Active;
+        assert!(word_deletion::<()>(&unfocused, false).is_none());
     }
 }

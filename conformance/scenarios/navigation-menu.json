@@ -41,6 +41,23 @@
       ]
     },
     {
+      "id": "keyboard",
+      "description": "Tab focuses the first trigger, Enter opens its content and Escape closes it.",
+      "viewport": [560, 280],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "trigger-focused" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "expect": { "visible": ["Introduction"] } },
+        { "snapshot": "opened-with-enter" },
+        { "press": "Escape" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["Introduction"] } },
+        { "snapshot": "closed-with-escape" }
+      ]
+    },
+    {
       "id": "components",
       "viewport": [800, 400],
       "steps": [
@@ -83,6 +100,73 @@
         { "snapshot": "with-icon-open" },
         { "hover": "To Do" },
         { "snapshot": "icon-link-hover" }
+      ]
+    },
+    {
+      "id": "keyboard-tab",
+      "description": "With a panel opened with Enter, Tab moves into it, Shift+Tab from its first link back to the trigger, and Tab from its last link on to the next trigger. Base UI leaves the panel open until the focus leaves the whole menu; ours closes it as the focus moves on (past-last).",
+      "viewport": [
+        560,
+        280
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "first-link"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "second-link"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "trigger-again"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "snapshot": "past-last"
+        }
       ]
     }
   ]

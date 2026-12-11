@@ -54,6 +54,43 @@
         { "wait": 800 },
         { "snapshot": "second" }
       ]
+    },
+    {
+      "id": "tab",
+      "description": "Tab to the next button (the previous one is disabled), Enter, then Shift+Tab to the previous one and Space.",
+      "viewport": [450, 420],
+      "steps": [
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "next-focused" },
+        { "press": "Enter" },
+        { "wait": 800 },
+        { "snapshot": "second" },
+        { "press": "Shift+Tab" },
+        { "wait": 200 },
+        { "snapshot": "previous-focused" },
+        { "press": "Space" },
+        { "wait": 800 },
+        { "snapshot": "first" }
+      ]
+    },
+    {
+      "id": "vertical-keyboard",
+      "description": "The arrows of a vertical carousel: ArrowRight and ArrowLeft, like the horizontal one.",
+      "viewport": [360, 360],
+      "steps": [
+        { "click": { "at": [176, 298] } },
+        { "wait": 800 },
+        { "press": "ArrowRight" },
+        { "wait": 800 },
+        { "snapshot": "third" },
+        { "press": "ArrowDown" },
+        { "wait": 800 },
+        { "snapshot": "down" },
+        { "press": "ArrowLeft" },
+        { "wait": 800 },
+        { "snapshot": "second" }
+      ]
     }
   ]
 }

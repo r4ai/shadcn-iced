@@ -98,7 +98,9 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Skeleton {
         // animate-pulse: opacity 1 -> 0.5 -> 1 over 2s, cubic-bezier(0.4, 0, 0.6, 1),
         // at rest (opaque) when animations are disabled.
         let opacity = if animation::enabled() {
-            let phase = (START.elapsed().as_secs_f32() % 2.0) / 2.0;
+            // The phase in `f64`: the seconds since the start lose the
+            // precision of an `f32` after days.
+            let phase = ((START.elapsed().as_secs_f64() % 2.0) / 2.0) as f32;
             0.75 + 0.25 * (phase * std::f32::consts::TAU).cos()
         } else {
             1.0

@@ -717,6 +717,7 @@ pub const COMBOBOX: Page = Page {
                 &d.query,
                 |q| demo(DemoMessage::Query(q)),
             )
+            .on_clear(demo(DemoMessage::ClearFramework))
             .placeholder("Select a framework")
             .empty("No items found.")
             .option("Next.js", "Next.js")

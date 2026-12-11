@@ -46,6 +46,29 @@
       ]
     },
     {
+      "id": "keyboard-reopen",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "click": "Grapes" },
+        { "expect": { "hidden": ["Apple"] } },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Fruits", "Apple", "Pineapple"] } },
+        { "snapshot": "reopened-with-enter" },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Grapes"], "hidden": ["Apple", "Fruits"] } },
+        { "press": "ArrowDown" },
+        { "expect": { "visible": ["Fruits", "Apple", "Pineapple"] } },
+        { "snapshot": "reopened-with-arrow" },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Grapes"], "hidden": ["Apple", "Fruits"] } },
+        { "press": "Enter" },
+        { "press": "Escape" },
+        { "expect": { "hidden": ["Apple", "Fruits"] } },
+        { "snapshot": "dismissed-with-escape" }
+      ]
+    },
+    {
       "id": "keyboard",
       "viewport": [320, 300],
       "steps": [
@@ -124,6 +147,67 @@
         { "hover": "Small" },
         { "snapshot": "hover-small" }
       ]
+    },
+    {
+      "id": "typeahead",
+      "description": "Typing in a select: a letter highlights the next item starting with it, End the last item, Home the first; Enter selects. Then a letter on the closed, focused trigger.",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "wait": 300 },
+        { "press": "b" },
+        { "wait": 600 },
+        { "snapshot": "typed-b" },
+        { "press": "b" },
+        { "wait": 600 },
+        { "snapshot": "typed-b-again" },
+        { "press": "End" },
+        { "snapshot": "end" },
+        { "press": "Home" },
+        { "snapshot": "home" },
+        { "wait": 800 },
+        { "press": "g" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "snapshot": "selected" },
+        { "wait": 600 },
+        { "press": "p" },
+        { "wait": 300 },
+        { "snapshot": "closed-typed" }
+      ]
+    },
+    {
+      "id": "disabled-keys",
+      "description": "The arrow keys onto the disabled Pineapple, then Enter on it, then typing its letter.",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "wait": 300 },
+        { "press": "End" },
+        { "wait": 300 },
+        { "snapshot": "end" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "snapshot": "enter-on-disabled" },
+        { "press": "Home" },
+        { "press": "p" },
+        { "wait": 300 },
+        { "snapshot": "typed-p" }
+      ]
+    },
+    {
+      "id": "tab",
+      "description": "Tab closes the open list of a select.",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "wait": 300 },
+        { "expect": { "visible": ["Apple"] } },
+        { "press": "Tab" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["Apple"] } }
+      ]
     }
+
   ]
 }

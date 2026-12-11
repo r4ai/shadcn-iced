@@ -54,6 +54,70 @@
         },
         { "snapshot": "stacked" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        640,
+        260
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "shown"
+        },
+        {
+          "press": "Alt+t"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "hotkey"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "undone"
+        }
+      ]
+    },
+    {
+      "id": "tab-in",
+      "description": "Tab from the page reaches the toast itself (sonner's <li tabIndex={0}>), then its action.",
+      "viewport": [640, 260],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "Enter" },
+        { "wait": 600 },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "toast" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "action" }
+      ]
     }
   ]
 }

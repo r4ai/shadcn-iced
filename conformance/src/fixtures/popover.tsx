@@ -9,22 +9,25 @@ import {
 } from "@/components/ui/popover"
 import type { Fixtures } from "@/fixtures"
 
-export default {
-  default: () => (
-    <Popover>
-      <PopoverTrigger render={<Button variant="outline" />}>
-        Open Popover
-      </PopoverTrigger>
-      <PopoverContent align="start">
-        <PopoverHeader>
-          <PopoverTitle>Dimensions</PopoverTitle>
-          <PopoverDescription>
-            Set the dimensions for the layer.
-          </PopoverDescription>
-        </PopoverHeader>
-      </PopoverContent>
-    </Popover>
-  ),
+const basic = () => (
+  <Popover>
+    <PopoverTrigger render={<Button variant="outline" />}>
+      Open Popover
+    </PopoverTrigger>
+    <PopoverContent align="start">
+      <PopoverHeader>
+        <PopoverTitle>Dimensions</PopoverTitle>
+        <PopoverDescription>
+          Set the dimensions for the layer.
+        </PopoverDescription>
+      </PopoverHeader>
+    </PopoverContent>
+  </Popover>
+)
+
+const fixtures = {
+  default: basic,
+  "keyboard-open": basic,
   align: () => (
     <div className="flex gap-2">
       {(
@@ -45,4 +48,9 @@ export default {
       ))}
     </div>
   ),
+}
+
+export default {
+  ...fixtures,
+  "align-tab": fixtures.align,
 } satisfies Fixtures

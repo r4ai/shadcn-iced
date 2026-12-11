@@ -129,6 +129,8 @@ const example = () => (
 export default {
   closed: example,
   "getting-started": example,
+  keyboard: example,
+  "keyboard-tab": example,
   components: example,
   switch: example,
 } satisfies Fixtures

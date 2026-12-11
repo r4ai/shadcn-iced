@@ -37,7 +37,42 @@
         { "snapshot": "page-3" },
         { "click": "5" },
         { "expect": { "visible": ["1", "2", "3", "4", "5"] } },
-        { "snapshot": "page-5" }
+        { "snapshot": "page-5" },
+        { "hover": { "at": [5, 5] } },
+        { "press": "Shift+Tab" },
+        { "snapshot": "page-4-focused" },
+        { "press": "Enter" },
+        { "snapshot": "page-4-selected" }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        680,
+        72
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "snapshot": "shift-tab"
+        }
       ]
     }
   ]

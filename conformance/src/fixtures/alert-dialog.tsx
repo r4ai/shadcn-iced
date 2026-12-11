@@ -71,6 +71,7 @@ function SmallDialog() {
 export default {
   default: confirm,
   cancel: confirm,
+  keyboard: confirm,
   "outside-click": confirm,
   "small-media": () => <SmallDialog />,
   narrow: confirm,

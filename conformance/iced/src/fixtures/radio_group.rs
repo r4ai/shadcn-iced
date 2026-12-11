@@ -44,6 +44,28 @@ pub fn get(id: &str) -> Option<Fixture> {
         })
         .init(init),
         "disabled" => Fixture::new(|store| density(store).disabled(true).into()).init(init),
+        "disabled-item" => Fixture::new(|store| {
+            let value = store.str("value");
+
+            column![
+                radio_group(store.opt("value").and_then(known), select)
+                    .font(font::sans())
+                    .option("default", "Default")
+                    .disabled_option("comfortable", "Comfortable")
+                    .option("compact", "Compact"),
+                text(format!("Selected: {value}"))
+                    .size(14)
+                    .line_height(iced::Pixels(20.0))
+                    .style(|theme: &Theme| text::Style {
+                        color: Some(tokens(theme).palette.muted_foreground),
+                    }),
+            ]
+            .spacing(12)
+            .into()
+        })
+        .init(|store| {
+            store.set("value", "default");
+        }),
         "invalid" => Fixture::new(|store| density(store).invalid(true).into()).init(init),
         _ => return None,
     })

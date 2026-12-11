@@ -12,7 +12,7 @@
 //! # }
 //! ```
 use super::button::{Button, Variant};
-use super::calendar::{Date, Month, calendar};
+use super::calendar::{Date, Month, calendar, ordered};
 
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::{Align, Anchored, Side, focus_grid, tab};
@@ -23,8 +23,8 @@ use iced::advanced::renderer;
 use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell, overlay};
 use iced::keyboard::{self, key::Named};
-use iced::widget::{container, text};
-use iced::{Event, Length, Rectangle, Size, Theme, Vector, mouse, touch};
+use iced::widget::{Row, container, text};
+use iced::{Alignment, Event, Length, Rectangle, Size, Theme, Vector, mouse, touch};
 
 enum Selection {
     Single(Option<Date>),
@@ -46,6 +46,7 @@ pub struct DatePicker<'a, Message> {
     chevron: bool,
     months: usize,
     dropdowns: Option<(i32, i32)>,
+    today: Option<Option<Date>>,
 }
 
 /// Creates a [`DatePicker`] for a single date. The displayed month lives in
@@ -71,6 +72,7 @@ pub fn date_picker<'a, Message: Clone + 'a>(
         chevron: true,
         months: 1,
         dropdowns: None,
+        today: None,
     }
 }
 
@@ -84,7 +86,10 @@ pub fn date_range_picker<'a, Message: Clone + 'a>(
     on_navigate: impl Fn(Month) -> Message + 'a,
 ) -> DatePicker<'a, Message> {
     DatePicker {
-        selection: Selection::Range(start, end),
+        selection: {
+            let (start, end) = ordered(start, end);
+            Selection::Range(start, end)
+        },
         format: short_date,
         icon: true,
         chevron: false,
@@ -154,6 +159,13 @@ impl<'a, Message: Clone + 'a> DatePicker<'a, Message> {
         self.dropdowns = Some((from_year, to_year));
         self
     }
+
+    /// Sets the date the calendar highlights as today, if any (the date of
+    /// the system by default).
+    pub fn today(mut self, today: Option<Date>) -> Self {
+        self.today = Some(today);
+        self
+    }
 }
 
 /// Writes a date like `October 16th, 2026` (`PPP` in date-fns).
@@ -205,27 +217,44 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
         let empty = label.is_none();
 
         // `justify-between text-left font-normal
-        // data-[empty=true]:text-muted-foreground`
-        let mut trigger = Button::new(
-            text(label.unwrap_or_else(|| picker.placeholder.clone()))
-                .size(style::text::SM)
-                .font(font::sans())
-                .width(Length::Fill)
-                .wrapping(text::Wrapping::None)
-                .style(move |theme: &Theme| text::Style {
-                    color: empty.then(|| tokens(theme).palette.muted_foreground),
-                }),
-        )
-        .variant(Variant::Outline)
-        .on_press_maybe(picker.on_open)
-        .width(picker.width);
+        // data-[empty=true]:text-muted-foreground`: the chevron is muted too
+        // while empty, even hovered or open.
+        let muted = move |theme: &Theme| empty.then(|| tokens(theme).palette.muted_foreground);
+        let label = text(label.unwrap_or_else(|| picker.placeholder.clone()))
+            .size(style::text::SM)
+            .font(font::sans())
+            .width(Length::Fill)
+            .wrapping(text::Wrapping::None)
+            .style(move |theme: &Theme| text::Style {
+                color: muted(theme),
+            });
+
+        // `data-icon="inline-end"`, `gap-1.5`.
+        let content: Element<'a, Message> = if picker.chevron {
+            Row::new()
+                .push(label)
+                .push(
+                    lucide::CHEVRON_DOWN
+                        .sized(16)
+                        .style(move |theme: &Theme| text::Style {
+                            color: muted(theme),
+                        }),
+                )
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .into()
+        } else {
+            label.into()
+        };
+
+        let mut trigger = Button::new(content)
+            .variant(Variant::Outline)
+            .inline_end(picker.chevron)
+            .on_press_maybe(picker.on_open)
+            .width(picker.width);
 
         if picker.icon {
             trigger = trigger.icon(lucide::CALENDAR);
-        }
-
-        if picker.chevron {
-            trigger = trigger.trailing_icon(lucide::CHEVRON_DOWN);
         }
 
         let mut calendar = calendar(picker.month, picker.on_navigate)
@@ -245,10 +274,15 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
             calendar = calendar.dropdowns(from, to);
         }
 
+        if let Some(today) = picker.today {
+            calendar = calendar.today(today);
+        }
+
         // `PopoverContent className="w-auto p-0"`
         let content = super::popover::shadow(container(calendar).style(super::popover::style));
 
         let anchored = Anchored::new(trigger, content)
+            .expands(true)
             .side(Side::Bottom)
             .align(Align::Start)
             .offset(4.0)

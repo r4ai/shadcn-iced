@@ -25,6 +25,39 @@
     { "id": "variants", "viewport": [480, 280] },
     { "id": "sizes", "viewport": [480, 270] },
     { "id": "avatar", "viewport": [544, 190] },
-    { "id": "group", "viewport": [416, 380] }
+    { "id": "group", "viewport": [416, 380] },
+    {
+      "id": "keyboard",
+      "viewport": [
+        480,
+        190
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-1"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-3"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "snapshot": "shift-tab"
+        }
+      ]
+    }
   ]
 }

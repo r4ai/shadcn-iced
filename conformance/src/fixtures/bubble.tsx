@@ -32,7 +32,7 @@ function Picker() {
   )
 }
 
-export default {
+const fixtures = {
   variants: () => (
     <div className="flex w-full max-w-sm flex-col gap-4">
       <Bubble>
@@ -84,4 +84,9 @@ export default {
     </div>
   ),
   button: () => <Picker />,
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["button"],
 } satisfies Fixtures

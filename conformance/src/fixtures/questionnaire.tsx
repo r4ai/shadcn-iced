@@ -55,6 +55,7 @@ const descriptions: Record<string, string> = {
 
 export default {
   flow: () => <Demo />,
+  keyboard: () => <Demo />,
   skip: () => <Demo />,
 } satisfies Fixtures
 

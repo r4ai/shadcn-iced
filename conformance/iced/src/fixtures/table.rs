@@ -48,7 +48,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .align(3, Horizontal::Right)
                 .into()
         }),
-        "actions" => Fixture::new(|_| {
+        "actions" | "actions-keyboard" => Fixture::new(|_| {
             let actions = |product: &'static str, price: &'static str| -> [Cell<'static, Msg>; 3] {
                 [
                     medium(product).into(),

@@ -7,7 +7,7 @@ use iced::Element;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" => Fixture::new(default).init(|s| {
+        "default" | "keyboard" => Fixture::new(default).init(|s| {
             s.set("page", 2.0);
         }),
         "simple" => Fixture::new(simple).init(|s| {

@@ -246,6 +246,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<RadioGroup<'a, T, M
             .keys(Keys::Both)
             .home_end(false)
             .activate_on_focus(true)
+            .single_tab_stop(true)
             .into()
     }
 }

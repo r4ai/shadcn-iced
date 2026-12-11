@@ -55,7 +55,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .diff()
                 .into())
         }),
-        "floating-actions" => Fixture::new(|_| {
+        "floating-actions" | "keyboard" => Fixture::new(|_| {
             md(code_block(INSTALL)
                 .copy_button(Msg::Noop, false)
                 .floating_actions(true)
