@@ -308,7 +308,7 @@ jobs:
               -f crates/shadcn_iced/src/components/input_otp.rs
               -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|group_ranges|fit)$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|push_to|step_to|stepped|ratio)|runs|is_finite|slots|group_ranges|fit)$'
           - name: components 2/4
             shard: 1/4
             cache: components
@@ -323,7 +323,7 @@ jobs:
               -f crates/shadcn_iced/src/components/input_otp.rs
               -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|group_ranges|fit)$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|push_to|step_to|stepped|ratio)|runs|is_finite|slots|group_ranges|fit)$'
           - name: components 3/4
             shard: 2/4
             cache: components
@@ -338,7 +338,7 @@ jobs:
               -f crates/shadcn_iced/src/components/input_otp.rs
               -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|group_ranges|fit)$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|push_to|step_to|stepped|ratio)|runs|is_finite|slots|group_ranges|fit)$'
           - name: components 4/4
             shard: 3/4
             cache: components
@@ -353,7 +353,7 @@ jobs:
               -f crates/shadcn_iced/src/components/input_otp.rs
               -f crates/shadcn_iced/src/components/aspect_ratio.rs
             # The functions that compute, not the views.
-            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|moving|move_to|ratio)|runs|is_finite|slots|group_ranges|fit)$'
+            filter: '\sin\s(navigation|next_focus|week_number|add_months|long_date|short_date|numeric_date|month_name|decimals|split_lines|gutter_digits|Grid<.*>::column_widths|Slider<.*>::(snap|limits|push_to|step_to|stepped|ratio)|runs|is_finite|slots|group_ranges|fit)$'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
