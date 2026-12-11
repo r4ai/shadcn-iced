@@ -702,6 +702,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .tooltip_unit("kcal")
                 .tooltip_total(true)
+                .tooltip_width(180.0)
                 .into()
         }),
         "tooltip-default" => Fixture::new(|_| activities().into()),

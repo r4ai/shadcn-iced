@@ -294,6 +294,7 @@ pub struct Chart {
     tooltip_formatter: Option<ValueFormatter>,
     tooltip_unit: Option<String>,
     tooltip_total: bool,
+    tooltip_width: Option<f32>,
     default_index: Option<usize>,
     accessibility_layer: bool,
 }
@@ -358,6 +359,7 @@ fn chart(kind: Kind, categories: impl IntoIterator<Item = impl Into<String>>) ->
         tooltip_formatter: None,
         tooltip_unit: None,
         tooltip_total: false,
+        tooltip_width: None,
         default_index: None,
         accessibility_layer: true,
     }
@@ -779,6 +781,14 @@ impl Chart {
     /// Adds the total of the values of the category to the tooltip.
     pub fn tooltip_total(mut self, total: bool) -> Self {
         self.tooltip_total = total;
+        self
+    }
+
+    /// Sets the width of the tooltip, border included (`className="w-[180px]"`
+    /// on `ChartTooltipContent`). By default it fits its content, and is at
+    /// least 128 wide (`min-w-32`).
+    pub fn tooltip_width(mut self, width: f32) -> Self {
+        self.tooltip_width = Some(width);
         self
     }
 
@@ -2541,14 +2551,15 @@ impl Chart {
             content = content.push(label_text(label, false));
         }
 
-        // `min-w-32` within a 1px border and `px-2.5`.
+        // `min-w-32` (or the width) within a 1px border and `px-2.5`.
         content = content.push(Element::new(Rows {
             lines,
             spacing: 6.0,
-            min_width: 128.0 - 2.0 * 11.0,
+            min_width: self.tooltip_width.unwrap_or(128.0) - 2.0 * 11.0,
         }));
 
         container(content)
+            .width(self.tooltip_width.map_or(Length::Shrink, Length::Fixed))
             .padding([7, 11])
             .style(|theme| {
                 let t = tokens(theme);
