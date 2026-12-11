@@ -171,6 +171,10 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
 struct State {
     focused: bool,
     since: Instant,
+    /// The slot the caret blinks in since `since`: input-otp mounts the
+    /// caret anew in the slot that becomes active, so that its blink
+    /// starts over, visible.
+    blink_slot: Option<usize>,
     /// The selection of the text input once [`select_slot`] went over it.
     selection: Option<(usize, usize)>,
 }
@@ -253,6 +257,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         tree::State::new(State {
             focused: false,
             since: Instant::now(),
+            blink_slot: None,
             selection: None,
         })
     }
@@ -400,6 +405,15 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
 
         if state.focused != query.0 {
             state.focused = query.0;
+            state.since = Instant::now();
+            shell.request_redraw();
+        }
+
+        let active = self.active_slot(tree, query.0 && !self.disabled);
+        let state = tree.state.downcast_mut::<State>();
+
+        if state.blink_slot != active {
+            state.blink_slot = active;
             state.since = Instant::now();
             shell.request_redraw();
         }

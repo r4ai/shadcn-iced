@@ -1,6 +1,7 @@
 //! A `shadcn_iced::input_otp` disabled while it has the focus, and edited
 //! with the arrows like input-otp: a slot moved to is selected, and the
-//! next character replaces it.
+//! next character replaces it. Its caret blinks anew, visible, in each
+//! slot it moves to.
 use iced::keyboard::{self, Key, key::Named};
 use iced::{Element, Event, Size, mouse, window};
 use iced_test::core::clipboard;
@@ -172,4 +173,117 @@ fn the_arrows_select_a_slot_that_the_next_character_replaces() {
     app.press(Named::ArrowLeft);
     app.key(Key::Character("7".into()), Some("7"));
     assert_eq!(app.code, "79", "the first slot is replaced");
+}
+
+/// Draws a bare `Otp` recording whether the caret was drawn.
+fn caret_drawn(code: &str, keys: &[Named], wait: std::time::Duration) -> bool {
+    use iced_test::core::renderer::Style;
+    use shadcn_iced::core::primitive::otp::{Otp, Status};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    let mut app = App::new();
+    app.code = code.to_owned();
+    let caret = Rc::new(Cell::new(false));
+
+    let view = |code: &str, caret: Rc<Cell<bool>>| -> Element<'static, Message> {
+        Otp::new(6, code, Message::Code)
+            .draw(move |_, _, _, status: Status| caret.set(status.caret))
+            .into()
+    };
+    let update = |app: &mut App, event: Event| {
+        let mut interface = UserInterface::build(
+            view(&app.code, caret.clone()),
+            SIZE,
+            app.cache.take().unwrap(),
+            &mut app.renderer,
+        );
+        let mut messages = Vec::new();
+        for event in [
+            event,
+            Event::Window(window::Event::RedrawRequested(iced::time::Instant::now())),
+        ] {
+            let _ = interface.update(
+                &[event],
+                mouse::Cursor::Unavailable,
+                &mut app.renderer,
+                &mut clipboard::Null,
+                &mut messages,
+            );
+        }
+        app.cache = Some(interface.into_cache());
+        for message in messages {
+            if let Message::Code(code) = message {
+                app.code = code;
+            }
+        }
+    };
+
+    let mut interface = UserInterface::build(
+        view(&app.code, caret.clone()),
+        SIZE,
+        app.cache.take().unwrap(),
+        &mut app.renderer,
+    );
+    let mut operation: Box<dyn Operation> = Box::new(operation::focusable::focus_next::<()>());
+    loop {
+        interface.operate(&app.renderer, operation.as_mut());
+        match operation.finish() {
+            operation::Outcome::Chain(next) => operation = next,
+            _ => break,
+        }
+    }
+    app.cache = Some(interface.into_cache());
+    update(
+        &mut app,
+        Event::Window(window::Event::RedrawRequested(iced::time::Instant::now())),
+    );
+
+    std::thread::sleep(wait);
+
+    for key in keys {
+        let key = Key::Named(*key);
+        update(
+            &mut app,
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: key.clone(),
+                modified_key: key,
+                physical_key: keyboard::key::Physical::Unidentified(
+                    keyboard::key::NativeCode::Unidentified,
+                ),
+                location: keyboard::Location::Standard,
+                modifiers: keyboard::Modifiers::default(),
+                text: None,
+                repeat: false,
+            }),
+        );
+    }
+
+    let mut interface = UserInterface::build(
+        view(&app.code, caret.clone()),
+        SIZE,
+        app.cache.take().unwrap(),
+        &mut app.renderer,
+    );
+    interface.draw(
+        &mut app.renderer,
+        &iced::Theme::Light,
+        &Style::default(),
+        mouse::Cursor::Unavailable,
+    );
+    caret.get()
+}
+
+#[test]
+fn the_caret_blinks_anew_in_the_slot_it_moves_to() {
+    let half_a_blink = std::time::Duration::from_millis(750);
+
+    // Off by now, half a blink after the focus, where it stays...
+    assert!(!caret_drawn("12", &[], half_a_blink));
+    // ...but on again once it moves to another slot.
+    assert!(caret_drawn(
+        "12",
+        &[Named::ArrowLeft, Named::End],
+        half_a_blink
+    ));
 }
