@@ -1730,8 +1730,8 @@ mod tests {
 
         assert_eq!(typeahead.push("b", now), "b");
         assert_eq!(typeahead.push("l", now + Duration::from_millis(500)), "bl");
-        assert!(typeahead.is_typing(now + Duration::from_millis(1200)));
-        assert!(!typeahead.is_typing(now + Duration::from_millis(1300)));
+        assert!(typeahead.is_typing(now + Duration::from_millis(1249)));
+        assert!(!typeahead.is_typing(now + Duration::from_millis(1250)));
         assert_eq!(typeahead.push("c", now + Duration::from_millis(1300)), "c");
 
         let mut slow = Typeahead::with_timeout(Duration::from_secs(1));
@@ -1747,6 +1747,8 @@ mod tests {
 
         assert_eq!(typeahead.find("b", now, fruits, Some(0)), Some(1));
         assert_eq!(typeahead.find("b", now, fruits, Some(1)), Some(2));
+        // "bb" searches for "b", which matches: the search goes on.
+        assert!(typeahead.is_typing(now));
         // "bbg" matches nothing: the search ends, and `g` starts a new one.
         assert_eq!(typeahead.find("g", now, fruits, Some(2)), None);
         assert!(!typeahead.is_typing(now));
@@ -1758,5 +1760,12 @@ mod tests {
         assert!(typeahead.is_typing(now));
         assert_eq!(typeahead.find("r", now, fruits, Some(3)), None);
         assert_eq!(typeahead.push("", now), "gr");
+
+        // Repeating the character of the current item, the only one
+        // starting with it, goes on too.
+        let mut typeahead = Typeahead::default();
+        assert_eq!(typeahead.find("g", now, fruits, Some(3)), None);
+        assert_eq!(typeahead.find("g", now, fruits, Some(3)), None);
+        assert!(typeahead.is_typing(now));
     }
 }
