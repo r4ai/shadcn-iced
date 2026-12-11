@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use shadcn_iced::calendar::{Date, Month, days_in_month};
+use shadcn_iced::combobox::contains;
 use shadcn_iced::command::command_score;
 use shadcn_iced::date_picker::{long_date, numeric_date, short_date};
 use shadcn_iced::pagination::pages;
@@ -14,6 +15,43 @@ fn arb_date() -> impl Strategy<Value = Date> {
 }
 
 proptest! {
+    // -------------------------------------------------------------------------
+    // combobox
+    // -------------------------------------------------------------------------
+
+    #[test]
+    fn combobox_contains_finds_slices_in_any_case_and_accent(
+        label in "[a-zA-Zéèñç .,-]{0,16}",
+        start in 0usize..16,
+        len in 1usize..6,
+    ) {
+        let chars: Vec<char> = label.chars().collect();
+        prop_assert!(contains(&label, ""));
+
+        if start < chars.len() {
+            let end = (start + len).min(chars.len());
+            let slice: String = chars[start..end].iter().collect();
+
+            prop_assert!(contains(&label, &slice), "{:?} in {:?}", slice, label);
+            prop_assert!(contains(&label, &slice.to_uppercase()));
+
+            let unaccented: String = slice
+                .chars()
+                .map(|c| match c {
+                    'é' | 'è' => 'e',
+                    'ñ' => 'n',
+                    'ç' => 'c',
+                    c => c,
+                })
+                .collect();
+            prop_assert!(contains(&label, &unaccented));
+        }
+
+        // A query longer than the label never matches.
+        let longer = format!("{label}x");
+        prop_assert!(!contains(&label, &longer));
+    }
+
     // -------------------------------------------------------------------------
     // command
     // -------------------------------------------------------------------------
