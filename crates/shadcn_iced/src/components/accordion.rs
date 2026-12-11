@@ -158,14 +158,12 @@ fn trigger<'a, Message: Clone + 'a>(
     // `py-2.5`
     let row = container(row).padding([10, 0]).width(Length::Fill);
 
-    let row: Element<'a, Message> = if disabled {
-        row.into()
-    } else {
-        Element::new(HoverUnderline {
-            content: row.into(),
-            underlined: std::cell::Cell::new(false),
-        })
-    };
+    // `aria-disabled:pointer-events-none` never applies either, so a
+    // disabled trigger is underlined under the cursor too.
+    let row: Element<'a, Message> = Element::new(HoverUnderline {
+        content: row.into(),
+        underlined: std::cell::Cell::new(false),
+    });
 
     // The trigger takes the keyboard focus; the disclosure toggles on
     // Enter and Space. `rounded-lg border border-transparent`,
