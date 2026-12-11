@@ -32,4 +32,5 @@ export default {
   empty: basic,
   keyboard: basic,
   collation: basic,
+  escape: basic,
 } satisfies Fixtures

@@ -526,6 +526,9 @@ fn a_combobox_takes_japanese() {
     ui.ime(input_method::Event::Closed);
     assert_eq!(ui.state.selected, None);
 
+    // Like Base UI without `autoHighlight`, typing highlights nothing: the
+    // arrow highlights the match, which Enter then selects.
+    ui.key(Key::Named(Named::ArrowDown), None);
     ui.key(Key::Named(Named::Enter), Some("\r"));
     assert_eq!(ui.state.selected, Some(2));
 }

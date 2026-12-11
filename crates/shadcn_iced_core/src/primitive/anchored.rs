@@ -153,6 +153,7 @@ pub struct Anchored<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     close_on_select: bool,
     modal: bool,
     on_open_change: Option<Box<dyn Fn(bool) -> Message + 'a>>,
+    on_close: Option<Message>,
     open_highlight: Option<Box<dyn Fn(&Theme) -> (Background, Border) + 'a>>,
     focus_ring: Option<Box<dyn Fn(&Theme) -> focus::Style + 'a>>,
     animate: bool,
@@ -212,6 +213,7 @@ where
             close_on_select: false,
             modal: false,
             on_open_change: None,
+            on_close: None,
             open_highlight: None,
             focus_ring: None,
             animate: true,
@@ -446,6 +448,15 @@ where
     /// [`Anchored`] opens or closes.
     pub fn on_open_change(mut self, f: impl Fn(bool) -> Message + 'a) -> Self {
         self.on_open_change = Some(Box::new(f));
+        self
+    }
+
+    /// Sets the message produced whenever a self-managed [`Anchored`]
+    /// closes, however it closes (<kbd>Escape</kbd>, a press outside, an
+    /// item selected, its toggle), after the
+    /// [`on_open_change`](Self::on_open_change) message.
+    pub fn on_close(mut self, message: Message) -> Self {
+        self.on_close = Some(message);
         self
     }
 }
@@ -1549,6 +1560,12 @@ where
                     if let Some(f) = &self.on_open_change {
                         shell.publish(f(state.open));
                     }
+
+                    if !state.open
+                        && let Some(message) = &self.on_close
+                    {
+                        shell.publish(message.clone());
+                    }
                 }
             }
         }
@@ -1753,6 +1770,7 @@ where
                 close_on_select: self.close_on_select,
                 modal: self.modal,
                 on_open_change: self.on_open_change.as_deref(),
+                on_close: self.on_close.as_ref(),
                 closing: !open,
                 resolved_side: self.side,
                 group: group.filter(|_| open),
@@ -1816,6 +1834,7 @@ struct Floating<'a, 'b, Message, Theme, Renderer> {
     close_on_select: bool,
     modal: bool,
     on_open_change: Option<&'b (dyn Fn(bool) -> Message + 'a)>,
+    on_close: Option<&'b Message>,
     closing: bool,
     resolved_side: Side,
     group: Option<GroupLink<'b>>,
@@ -1853,6 +1872,10 @@ where
 
                     if let Some(f) = self.on_open_change {
                         shell.publish(f(false));
+                    }
+
+                    if let Some(message) = self.on_close {
+                        shell.publish(message.clone());
                     }
                 }
             }

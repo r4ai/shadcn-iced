@@ -8,9 +8,12 @@
 //! <kbd>Tab</kbd>: <kbd>↓</kbd> or <kbd>Alt</kbd>+<kbd>↓</kbd> open the
 //! list from it, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>,
 //! <kbd>End</kbd>, <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move the
-//! highlight, and <kbd>Space</kbd> types into the input rather than
-//! selecting. A finger selects an option with a tap, and scrolls the list
-//! with a drag.
+//! highlight (typing clears it), and <kbd>Space</kbd> types into the input
+//! rather than selecting. <kbd>Escape</kbd> closes the list, then empties
+//! the input on the closed list ([`Combobox::on_clear`]). Once the list
+//! closes, however it closes, the query is dropped and the input shows the
+//! selection again. A finger selects an option with a tap, and scrolls the
+//! list with a drag.
 //!
 //! ```no_run
 //! # use shadcn_iced::combobox::combobox;
@@ -30,10 +33,12 @@ use super::menu::{self, menu_tokens};
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::anchored::toggle;
 use shadcn_iced_core::primitive::focus::{self, FocusWithin};
+use shadcn_iced_core::primitive::keys::keys;
 use shadcn_iced_core::primitive::{Align, Anchored, Pressable, Side, listbox};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::keyboard::{self, key};
 use iced::widget::{Row, container, scrollable, text};
 use iced::{Alignment, Length, Padding, Theme};
 
@@ -106,10 +111,10 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> Combobox<'a, T, Message
     }
 
     /// Sets the message produced when the input is emptied while an option
-    /// is selected, in place of an empty query: it should clear both the
-    /// selection and the query. Like the Base UI combobox, emptying the
-    /// input then clears the selection; without it, the input shows the
-    /// selected label again.
+    /// is selected, in place of an empty query, and by <kbd>Escape</kbd> on
+    /// the closed list: it should clear both the selection and the query.
+    /// Like the Base UI combobox, emptying the input then clears the
+    /// selection; without it, the input shows the selected label again.
     pub fn on_clear(mut self, message: Message) -> Self {
         self.on_clear = Some(message);
         self
@@ -163,8 +168,16 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                 left: 10.0,
             });
 
+        let on_query: std::rc::Rc<dyn Fn(String) -> Message + 'a> = combobox.on_query.into();
+        // Escape on the closed list, like Base UI, empties the input and
+        // clears the selection: `on_clear`, or else the query.
+        let on_escape = combobox
+            .on_clear
+            .clone()
+            .unwrap_or_else(|| on_query(String::new()));
+
         if !disabled {
-            let on_query = combobox.on_query;
+            let on_query = on_query.clone();
 
             input = match combobox.on_clear.filter(|_| selected_label.is_some()) {
                 Some(on_clear) => input.on_input(move |query| {
@@ -174,7 +187,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                         on_query(query)
                     }
                 }),
-                None => input.on_input(on_query),
+                None => input.on_input(move |query| on_query(query)),
             };
         }
 
@@ -215,7 +228,6 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             style
         });
 
-        // `InputGroup`: `h-8 rounded-lg border border-input dark:bg-input/30`.
         // `InputGroup`: `h-8 rounded-lg border border-input dark:bg-input/30`,
         // with `border-ring ring-3 ring-ring/50` while the input is focused.
         let field = FocusWithin::new(
@@ -237,10 +249,9 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
         let on_select = &combobox.on_select;
         let selected = combobox.selected.clone();
 
-        // The first match is highlighted again whenever the filter changes.
-        let mut list = listbox::Listbox::new(menu::highlight)
-            .highlight_first(filter.is_some())
-            .key(&filter);
+        // Typing clears the highlight, like a Base UI combobox without
+        // `autoHighlight`: the arrows then start from the first match.
+        let mut list = listbox::Listbox::new(menu::highlight).key(&filter);
         let mut count = 0;
 
         for (value, label) in combobox.options {
@@ -315,15 +326,35 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             return field.into();
         }
 
+        // The open list takes the `Escape` that closes it; on the closed
+        // list, `Escape` empties the input and keeps its focus (an iced
+        // input would lose it).
+        let field = keys(field, move |key, modifiers| {
+            (*key == keyboard::Key::Named(key::Named::Escape) && modifiers.is_empty())
+                .then(|| on_escape.clone())
+        });
+
         // `side="bottom" align="start" sideOffset={6}`; the chevron, typing
         // or `ArrowDown` open the list, not a click on the input.
-        Anchored::new(field, popup)
+        let anchored = Anchored::new(field, popup)
             .combobox()
             .side(Side::Bottom)
             .align(Align::Start)
             .offset(6.0)
-            .close_on_select(true)
-            .into()
+            // `ring-1` around the panel, which is aligned with the input,
+            // inside the 1px border of the group.
+            .outset(1.0)
+            .align_offset(1.0)
+            .close_on_select(true);
+
+        // Once the list closes, the input shows the selection again (or
+        // nothing), like Base UI: the query typed is dropped, an item
+        // selected or not.
+        if combobox.query.is_empty() {
+            anchored.into()
+        } else {
+            anchored.on_close(on_query(String::new())).into()
+        }
     }
 }
 

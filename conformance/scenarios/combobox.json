@@ -89,6 +89,31 @@
         },
         { "snapshot": "matched" }
       ]
+    },
+    {
+      "id": "escape",
+      "description": "Escape closes the list of a typed combobox; Escape again on the closed input; then a selection by Enter and Escape on it.",
+      "viewport": [360, 300],
+      "steps": [
+        { "click": { "at": [80, 32] } },
+        { "type": "ne" },
+        { "wait": 200 },
+        { "press": "Escape" },
+        { "wait": 200 },
+        { "snapshot": "closed-by-escape" },
+        { "press": "Escape" },
+        { "wait": 200 },
+        { "snapshot": "escape-on-closed" },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "snapshot": "reopened" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "selected" },
+        { "press": "Escape" },
+        { "wait": 200 },
+        { "snapshot": "escape-on-selected" }
+      ]
     }
   ]
 }
