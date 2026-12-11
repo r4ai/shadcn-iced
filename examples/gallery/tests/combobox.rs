@@ -1,4 +1,5 @@
-//! Emptying the input of `shadcn_iced::combobox`, and `Escape` on it.
+//! Emptying the input of `shadcn_iced::combobox`, `Escape` on it, the item
+//! the list opens on, and `Tab` on the open list.
 use iced::keyboard::key::Named;
 use iced::widget::container;
 use iced_test::simulator::Simulator;
@@ -95,4 +96,47 @@ fn closing_the_list_drops_the_query() {
 
     let messages: Vec<_> = ui.into_messages().collect();
     assert_eq!(messages, [Message::Query(String::new())]);
+}
+
+fn frameworks(selected: Option<&'static str>) -> Combobox<'static, &'static str, Message> {
+    combobox(selected, Message::Select, "", Message::Query)
+        .option("next", "Next.js")
+        .option("remix", "Remix")
+        .option("astro", "Astro")
+}
+
+#[test]
+fn the_list_opens_on_the_selected_item() {
+    let mut ui = simulator(frameworks(Some("remix")));
+
+    let _ = ui.click("Remix").expect("the input");
+    let _ = ui.tap_key(Named::ArrowDown);
+    let _ = ui.tap_key(Named::Enter);
+
+    let messages: Vec<_> = ui.into_messages().collect();
+    assert_eq!(messages, [Message::Select("remix")]);
+}
+
+#[test]
+fn the_arrow_opening_a_list_without_selection_highlights_the_first_item() {
+    let mut ui = simulator(frameworks(None));
+
+    let _ = ui.click(iced::Point::new(60.0, 36.0)).expect("the input");
+    let _ = ui.tap_key(Named::ArrowDown);
+    let _ = ui.tap_key(Named::Enter);
+
+    let messages: Vec<_> = ui.into_messages().collect();
+    assert_eq!(messages, [Message::Select("next")]);
+}
+
+#[test]
+fn tab_closes_the_list() {
+    let mut ui = simulator(frameworks(Some("remix")));
+
+    let _ = ui.click("Remix").expect("the input");
+    let _ = ui.tap_key(Named::ArrowDown);
+    assert!(ui.find("Astro").is_ok());
+
+    let _ = ui.tap_key(Named::Tab);
+    assert!(ui.find("Astro").is_err());
 }

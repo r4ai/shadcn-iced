@@ -33,4 +33,5 @@ export default {
   keyboard: basic,
   collation: basic,
   escape: basic,
+  reselect: basic,
 } satisfies Fixtures

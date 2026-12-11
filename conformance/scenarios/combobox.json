@@ -114,6 +114,33 @@
         { "wait": 200 },
         { "snapshot": "escape-on-selected" }
       ]
+    },
+    {
+      "id": "reselect",
+      "description": "A selection by the keys; ArrowDown opens the list again on the selected item; Tab closes it (and, in shadcn, focuses the chevron, out of the Tab order here like in Base UI); the chevron opens it on the selected item too.",
+      "viewport": [360, 300],
+      "steps": [
+        { "click": { "at": [80, 32] } },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "press": "ArrowDown" },
+        { "press": "ArrowDown" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "selected" },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "snapshot": "reopened" },
+        { "press": "ArrowDown" },
+        { "snapshot": "moved" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "expect": { "hidden": ["Astro"] } },
+        { "click": { "at": [256, 32] } },
+        { "wait": 200 },
+        { "snapshot": "clicked-open" }
+      ]
     }
+
   ]
 }

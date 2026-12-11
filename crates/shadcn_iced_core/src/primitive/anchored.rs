@@ -151,6 +151,9 @@ pub struct Anchored<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     fallback_offset: Option<f32>,
     aligned_item: Option<ItemSpan>,
     close_on_select: bool,
+    /// Whether the arrow key opening the list of a combobox moves its
+    /// highlight too.
+    replay_opening_arrow: bool,
     modal: bool,
     on_open_change: Option<Box<dyn Fn(bool) -> Message + 'a>>,
     on_close: Option<Message>,
@@ -211,6 +214,7 @@ where
             aligned_item: None,
             match_anchor_width: false,
             close_on_select: false,
+            replay_opening_arrow: true,
             modal: false,
             on_open_change: None,
             on_close: None,
@@ -411,6 +415,16 @@ where
     /// Closes the content once one of its buttons has been pressed.
     pub fn close_on_select(mut self, close: bool) -> Self {
         self.close_on_select = close;
+        self
+    }
+
+    /// Sets whether the arrow key that opens the list of a
+    /// [`combobox`](Self::combobox) also moves its highlight, from none to
+    /// the first or last item (the default). Without it, the list opens
+    /// with the highlight it starts with, e.g. on its selected item, like a
+    /// Base UI combobox with a value.
+    pub fn replay_opening_arrow(mut self, replay: bool) -> Self {
+        self.replay_opening_arrow = replay;
         self
     }
 
@@ -1516,7 +1530,10 @@ where
                         };
 
                         if opens && arrow {
-                            state.replay = Some(event.clone());
+                            if self.replay_opening_arrow {
+                                state.replay = Some(event.clone());
+                            }
+
                             shell.capture_event();
                         }
 
@@ -2479,7 +2496,11 @@ where
                 // Like Radix, `Tab` closes a menu, and the focus moves on
                 // from its trigger.
                 self.dismiss(shell);
-            } else if !matches!(self.trigger, Trigger::Input) {
+            } else if matches!(self.trigger, Trigger::Input) {
+                // Like Base UI, `Tab` closes the list of a combobox, and the
+                // focus moves on from its input.
+                self.dismiss(shell);
+            } else {
                 let content = self.content.as_widget_mut();
                 let tree = &mut *self.tree;
                 let mut operate = |operation: &mut dyn Operation| {

@@ -9,7 +9,9 @@
 //! list from it, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>,
 //! <kbd>End</kbd>, <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move the
 //! highlight (typing clears it), and <kbd>Space</kbd> types into the input
-//! rather than selecting. <kbd>Escape</kbd> closes the list, then empties
+//! rather than selecting. The whole list opens on the selected item.
+//! <kbd>Tab</kbd> closes the list and moves on from the input, and
+//! <kbd>Escape</kbd> closes the list, then empties
 //! the input on the closed list ([`Combobox::on_clear`]). Once the list
 //! closes, however it closes, the query is dropped and the input shows the
 //! selection again. A finger selects an option with a tap, and scrolls the
@@ -250,8 +252,18 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
         let selected = combobox.selected.clone();
 
         // Typing clears the highlight, like a Base UI combobox without
-        // `autoHighlight`: the arrows then start from the first match.
-        let mut list = listbox::Listbox::new(menu::highlight).key(&filter);
+        // `autoHighlight`: the arrows then start from the first match. The
+        // whole list opens on the selected item, if any.
+        let highlighted = filter.is_none().then(|| {
+            combobox
+                .options
+                .iter()
+                .position(|(value, _)| Some(value) == selected.as_ref())
+        });
+        let highlighted = highlighted.flatten();
+        let mut list = listbox::Listbox::new(menu::highlight)
+            .key(&filter)
+            .highlighted(highlighted);
         let mut count = 0;
 
         for (value, label) in combobox.options {
@@ -345,7 +357,10 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             // inside the 1px border of the group.
             .outset(1.0)
             .align_offset(1.0)
-            .close_on_select(true);
+            .close_on_select(true)
+            // `ArrowDown` opens the list on its selected item, and moves the
+            // highlight from none to the first item otherwise.
+            .replay_opening_arrow(highlighted.is_none());
 
         // Once the list closes, the input shows the selection again (or
         // nothing), like Base UI: the query typed is dropped, an item
