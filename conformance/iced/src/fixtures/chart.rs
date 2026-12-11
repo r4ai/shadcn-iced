@@ -219,7 +219,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .tooltip_label(false)
                 .into()
         }),
-        "bar-default" => Fixture::new(|_| {
+        "bar-default" | "bar-keyboard" => Fixture::new(|_| {
             bars()
                 .series(desktop())
                 .radius(8.0)

@@ -805,8 +805,8 @@ impl Chart {
     /// The chart is a Tab stop: its focus shows the tooltip of the first
     /// category (or of the [default one](Self::default_index)),
     /// <kbd>ArrowLeft</kbd> and <kbd>ArrowRight</kbd> move it to the
-    /// previous and the next one, <kbd>Home</kbd> and <kbd>End</kbd> to the
-    /// first and the last one, and leaving the chart hides it. Like
+    /// previous and the next one, <kbd>Enter</kbd> hides or shows it, and
+    /// leaving the chart hides it. Like
     /// shadcn/ui (`[&_.recharts-surface]:outline-hidden`), no focus ring is
     /// drawn: the tooltip and the active point show where the focus is.
     pub fn accessibility_layer(mut self, accessibility_layer: bool) -> Self {
@@ -2651,6 +2651,10 @@ pub struct State {
     /// The focus the tooltip was last shown or hidden for: the focus moves
     /// in operations, which cannot ask for a layout.
     shown_focus: bool,
+    /// Whether Enter hid the tooltip of the focused chart (Recharts'
+    /// `keyboardInteraction.active`), until the keyboard or the pointer
+    /// moves it.
+    hidden: bool,
 }
 
 impl Focusable for State {
@@ -2692,6 +2696,10 @@ struct ChartWidget<'a, Message> {
 impl<'a, Message: 'a> ChartWidget<'a, Message> {
     /// What the tooltip shows: the hovered target, or the default one.
     fn shown_target(&self, state: &State) -> Option<usize> {
+        if state.hidden {
+            return None;
+        }
+
         let target = if state.cursor.is_some() {
             state.hovered
         } else {
@@ -2742,9 +2750,10 @@ impl<'a, Message: 'a> ChartWidget<'a, Message> {
 
         // A new category shows another tooltip, which needs a layout; the
         // pointer alone only moves it, which `draw` does.
-        if hovered != state.hovered {
+        if hovered != state.hovered || state.hidden {
             state.hovered = hovered;
             state.cursor = position;
+            state.hidden = false;
 
             shell.invalidate_layout();
             shell.request_redraw();
@@ -2758,9 +2767,10 @@ impl<'a, Message: 'a> ChartWidget<'a, Message> {
     /// Shows the tooltip of a target, chosen with the keyboard: without a
     /// pointer, it is placed like the one of `defaultIndex`.
     fn activate(&self, state: &mut State, target: Option<usize>, shell: &mut Shell<'_, Message>) {
-        if target != state.hovered || state.cursor.is_some() {
+        if target != state.hovered || state.cursor.is_some() || state.hidden {
             state.hovered = target;
             state.cursor = None;
+            state.hidden = false;
 
             shell.invalidate_layout();
             shell.request_redraw();
@@ -3042,11 +3052,21 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
                     .unwrap_or(0)
                     .min(last);
 
+                // Like Recharts' `keyboardEventsMiddleware`: the arrows, and
+                // Enter, which hides or shows the tooltip where it is.
                 let target = match key {
                     Named::ArrowLeft => current.saturating_sub(1),
                     Named::ArrowRight => (current + 1).min(last),
-                    Named::Home => 0,
-                    Named::End => last,
+                    Named::Enter => {
+                        state.hidden = !state.hidden;
+                        state.hovered = Some(current);
+                        state.cursor = None;
+
+                        shell.invalidate_layout();
+                        shell.request_redraw();
+                        shell.capture_event();
+                        return;
+                    }
                     _ => return,
                 };
 

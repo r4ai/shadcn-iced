@@ -1435,6 +1435,36 @@
           "snapshot": "idle"
         }
       ]
+    },
+    {
+      "id": "bar-keyboard",
+      "description": "The accessibilityLayer of Recharts: Tab focuses the chart and shows the tooltip of the first bar, the arrows move it (End does nothing), Enter hides it, an arrow shows it again, and Tab away hides it.",
+      "viewport": [416, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "third" },
+        { "press": "End" },
+        { "wait": 200 },
+        { "snapshot": "last" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "past-last" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "entered" },
+        { "press": "ArrowLeft" },
+        { "wait": 200 },
+        { "snapshot": "arrow-after-enter" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
     }
   ]
 }

@@ -118,6 +118,7 @@ export default {
   "area-step": () => <ChartAreaStep />,
   "bar-active": () => <ChartBarActive />,
   "bar-default": () => <ChartBarDefault />,
+  "bar-keyboard": () => <ChartBarDefault />,
   "bar-horizontal": () => <ChartBarHorizontal />,
   "bar-label": () => <ChartBarLabel />,
   "bar-label-custom": () => <ChartBarLabelCustom />,

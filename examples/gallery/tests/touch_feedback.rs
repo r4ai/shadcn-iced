@@ -276,19 +276,27 @@ fn arrows_move_the_tooltip_of_a_focused_chart() {
     let _ = ui.tap_key(Named::ArrowRight);
     assert!(tooltip(&mut ui, "February"));
 
+    // Like Recharts, End does nothing.
     let _ = ui.tap_key(Named::End);
-    assert!(tooltip(&mut ui, "March"));
+    assert!(tooltip(&mut ui, "February"));
 
+    let _ = ui.tap_key(Named::ArrowRight);
     let _ = ui.tap_key(Named::ArrowRight);
     assert!(tooltip(&mut ui, "March"), "the last one stays");
 
-    let _ = ui.tap_key(Named::Home);
-    assert!(tooltip(&mut ui, "January"));
+    // Enter hides it where it is; an arrow moves it on and shows it.
+    let _ = ui.tap_key(Named::Enter);
+    assert!(!tooltip(&mut ui, "March"));
+    let _ = ui.tap_key(Named::Enter);
+    assert!(tooltip(&mut ui, "March"));
+    let _ = ui.tap_key(Named::Enter);
+    let _ = ui.tap_key(Named::ArrowLeft);
+    assert!(tooltip(&mut ui, "February"));
 
     // Leaving the chart hides it.
     let _ = ui.simulate([finger(0, pressed, Point::new(150.0, 500.0))]);
     let _ = ui.simulate([redraw(Instant::now())]);
-    assert!(!tooltip(&mut ui, "January"));
+    assert!(!tooltip(&mut ui, "February"));
 }
 
 fn invoices() -> Simulator<'static, Message> {
