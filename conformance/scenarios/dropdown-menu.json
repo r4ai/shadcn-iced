@@ -203,6 +203,20 @@
         { "wait": 300 },
         { "snapshot": "past-disabled" }
       ]
+    },
+    {
+      "id": "tab",
+      "description": "Tab closes an open menu.",
+      "viewport": [480, 420],
+      "steps": [
+        { "click": "Open" },
+        { "wait": 300 },
+        { "expect": { "visible": ["GitHub"] } },
+        { "press": "Tab" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["GitHub"] } }
+      ]
     }
+
   ]
 }

@@ -70,6 +70,7 @@ const fixtures = {
   keyboard: basic,
   typeahead: basic,
   "keyboard-reopen": basic,
+  tab: basic,
   "below-trigger": () => (
     <Select items={items}>
       <SelectTrigger className="w-full max-w-48">

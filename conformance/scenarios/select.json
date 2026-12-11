@@ -194,6 +194,20 @@
         { "wait": 300 },
         { "snapshot": "typed-p" }
       ]
+    },
+    {
+      "id": "tab",
+      "description": "Tab closes the open list of a select.",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "wait": 300 },
+        { "expect": { "visible": ["Apple"] } },
+        { "press": "Tab" },
+        { "wait": 300 },
+        { "expect": { "hidden": ["Apple"] } }
+      ]
     }
+
   ]
 }

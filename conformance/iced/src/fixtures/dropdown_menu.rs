@@ -11,7 +11,7 @@ use iced::Element;
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "basic" | "submenu" | "keyboard" | "keyboard-open" | "keyboard-submenu" | "typeahead"
-        | "disabled-keys" => Fixture::new(basic),
+        | "disabled-keys" | "tab" => Fixture::new(basic),
         "checkboxes" => Fixture::new(checkboxes).init(|s| {
             s.set("status_bar", true);
         }),
