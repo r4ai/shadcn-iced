@@ -135,6 +135,8 @@ export default {
   keyboard: basic,
   "keyboard-open": basic,
   "keyboard-submenu": basic,
+  typeahead: basic,
+  "disabled-keys": basic,
   checkboxes: () => <Checkboxes />,
   "radio-group": () => <RadioGroup />,
   destructive: () => (

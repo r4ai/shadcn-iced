@@ -55,6 +55,9 @@ struct Child<'a, Message, Theme, Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
     on_select: Option<Message>,
     selectable: bool,
+    /// A disabled item, which the keys can highlight with
+    /// [`Listbox::highlight_disabled`].
+    disabled: bool,
     style: Option<Box<dyn Fn(&Theme) -> Style + 'a>>,
     text: Option<String>,
 }
@@ -71,6 +74,8 @@ pub struct Listbox<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> 
     initial: Option<usize>,
     clear_on_leave: bool,
     typeahead: bool,
+    highlight_disabled: bool,
+    type_to_disabled: bool,
     vim_bindings: bool,
     key: u64,
     style: Box<dyn Fn(&Theme) -> Style + 'a>,
@@ -93,6 +98,8 @@ where
             initial: None,
             clear_on_leave: true,
             typeahead: false,
+            highlight_disabled: false,
+            type_to_disabled: false,
             vim_bindings: false,
             key: 0,
             style: Box::new(style),
@@ -109,6 +116,7 @@ where
 
         self.children.push(Child {
             content: content.into(),
+            disabled: !selectable,
             on_select,
             selectable,
             style: None,
@@ -129,6 +137,7 @@ where
 
         self.children.push(Child {
             content: content.into(),
+            disabled: !selectable,
             on_select,
             selectable,
             style: Some(Box::new(style)),
@@ -144,6 +153,7 @@ where
             content: content.into(),
             on_select: None,
             selectable: true,
+            disabled: false,
             style: None,
             text: None,
         });
@@ -156,6 +166,7 @@ where
             content: content.into(),
             on_select: None,
             selectable: false,
+            disabled: false,
             style: None,
             text: None,
         });
@@ -243,6 +254,24 @@ where
         self
     }
 
+    /// Lets the keys highlight the disabled items too, without selecting
+    /// them, like the menus and the select of Base UI: the arrows,
+    /// <kbd>Home</kbd> and <kbd>End</kbd> stop on them, and <kbd>Enter</kbd>
+    /// there does nothing. The pointer still passes over them. Defaults to
+    /// `false`.
+    pub fn highlight_disabled(mut self, highlight: bool) -> Self {
+        self.highlight_disabled = highlight;
+        self
+    }
+
+    /// With [`highlight_disabled`](Self::highlight_disabled), lets the
+    /// search typed ahead lead to the disabled items too, like a Base UI
+    /// menu (its select skips them). Defaults to `false`.
+    pub fn type_to_disabled(mut self, type_to: bool) -> Self {
+        self.type_to_disabled = type_to;
+        self
+    }
+
     /// Also moves the highlight with <kbd>Ctrl</kbd>+<kbd>N</kbd> or
     /// <kbd>Ctrl</kbd>+<kbd>J</kbd> (next) and <kbd>Ctrl</kbd>+<kbd>P</kbd>
     /// or <kbd>Ctrl</kbd>+<kbd>K</kbd> (previous), like the `vimBindings`
@@ -312,17 +341,22 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
         hasher.write_usize(self.children.len());
 
         for child in &self.children {
-            hasher.write_u8(u8::from(child.selectable));
+            hasher.write_u8(u8::from(self.navigable(child)));
         }
 
         hasher.finish()
+    }
+
+    /// Whether the keys can highlight the `child`.
+    fn navigable(&self, child: &Child<'_, Message, Theme, Renderer>) -> bool {
+        child.selectable || (self.highlight_disabled && child.disabled)
     }
 
     fn active(&self, state: &State) -> Option<usize> {
         let active = state.active.filter(|index| {
             self.children
                 .get(*index)
-                .is_some_and(|child| child.selectable)
+                .is_some_and(|child| self.navigable(child))
         });
 
         if active.is_none() && !state.touched {
@@ -358,7 +392,7 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
                 (Some(i), false) => (i + count - 1) % count,
             };
 
-            if self.children[next].selectable {
+            if self.navigable(&self.children[next]) {
                 return Some(next);
             }
 
@@ -385,7 +419,7 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
                 _ => break,
             };
 
-            if self.children[next].selectable {
+            if self.navigable(&self.children[next]) {
                 index = next;
                 moved += 1;
             }
@@ -407,7 +441,9 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
             .children
             .iter()
             .enumerate()
-            .filter(|(_, child)| child.selectable)
+            .filter(|(_, child)| {
+                child.selectable || (self.type_to_disabled && self.navigable(child))
+            })
             .filter_map(|(index, child)| Some((index, child.text.as_deref()?)))
             .collect();
 
@@ -422,6 +458,9 @@ impl<Message: Clone, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
             shell.publish(message);
             shell.capture_event();
             super::anchored::report_selected();
+        } else if active.is_some_and(|index| self.children[index].disabled) {
+            // Nothing else acts on the key of a disabled item either.
+            shell.capture_event();
         }
     }
 }
@@ -977,13 +1016,29 @@ where
             };
 
             if is_active {
+                // A disabled item fades, its highlight included
+                // (`data-disabled:opacity-50`).
+                let fade = |color: Color| {
+                    if child.disabled {
+                        color.scale_alpha(0.5)
+                    } else {
+                        color
+                    }
+                };
+
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: layout.bounds(),
-                        border: highlight.border,
+                        border: Border {
+                            color: fade(highlight.border.color),
+                            ..highlight.border
+                        },
                         ..renderer::Quad::default()
                     },
-                    highlight.background,
+                    match highlight.background {
+                        Background::Color(color) => Background::Color(fade(color)),
+                        background => background,
+                    },
                 );
             }
 
@@ -994,7 +1049,7 @@ where
                 renderer,
                 theme,
                 &renderer::Style {
-                    text_color: if is_active {
+                    text_color: if is_active && !child.disabled {
                         highlight.text_color
                     } else {
                         style.text_color

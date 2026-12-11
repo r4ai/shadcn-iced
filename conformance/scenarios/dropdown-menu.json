@@ -159,6 +159,50 @@
         { "hover": "Delete" },
         { "snapshot": "destructive-hover" }
       ]
+    },
+    {
+      "id": "typeahead",
+      "description": "Typing in an open menu: a letter highlights the next item starting with it (the submenu trigger included, the disabled API skipped), and letters typed together spell a search.",
+      "viewport": [480, 420],
+      "steps": [
+        { "click": "Open" },
+        { "wait": 300 },
+        { "press": "s" },
+        { "wait": 900 },
+        { "snapshot": "typed-s" },
+        { "press": "s" },
+        { "wait": 900 },
+        { "snapshot": "typed-s-again" },
+        { "press": "i" },
+        { "wait": 900 },
+        { "snapshot": "typed-i" },
+        { "press": "n" },
+        { "press": "e" },
+        { "wait": 900 },
+        { "snapshot": "typed-ne" },
+        { "press": "a" },
+        { "wait": 900 },
+        { "snapshot": "typed-a" }
+      ]
+    },
+    {
+      "id": "disabled-keys",
+      "description": "The arrow keys onto the disabled API item, then Enter on it.",
+      "viewport": [480, 420],
+      "steps": [
+        { "click": "Open" },
+        { "wait": 300 },
+        { "press": "End" },
+        { "press": "ArrowUp" },
+        { "wait": 300 },
+        { "snapshot": "arrow-onto-disabled" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "snapshot": "enter-on-disabled" },
+        { "press": "ArrowUp" },
+        { "wait": 300 },
+        { "snapshot": "past-disabled" }
+      ]
     }
   ]
 }

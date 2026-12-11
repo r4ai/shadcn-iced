@@ -175,6 +175,25 @@
         { "wait": 300 },
         { "snapshot": "closed-typed" }
       ]
+    },
+    {
+      "id": "disabled-keys",
+      "description": "The arrow keys onto the disabled Pineapple, then Enter on it, then typing its letter.",
+      "viewport": [320, 300],
+      "steps": [
+        { "click": "Select a fruit" },
+        { "wait": 300 },
+        { "press": "End" },
+        { "wait": 300 },
+        { "snapshot": "end" },
+        { "press": "Enter" },
+        { "wait": 300 },
+        { "snapshot": "enter-on-disabled" },
+        { "press": "Home" },
+        { "press": "p" },
+        { "wait": 300 },
+        { "snapshot": "typed-p" }
+      ]
     }
   ]
 }

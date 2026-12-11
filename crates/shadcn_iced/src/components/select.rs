@@ -310,11 +310,13 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
             matches!(entry, Entry::Option(value, ..) if select.selected.as_ref() == Some(value))
         });
 
-        // Like the content of a Radix select, the list owns the keyboard:
-        // `Space` selects, and typing highlights the matching option.
+        // Like the content of a Base UI select, the list owns the keyboard:
+        // `Space` selects, typing highlights the matching option, and the
+        // keys highlight the disabled options too, which typing skips.
         let mut list = listbox::Listbox::new(menu::highlight)
             .highlighted(selected_index)
-            .typeahead(true);
+            .typeahead(true)
+            .highlight_disabled(true);
 
         // The enabled options, for typing ahead on the closed trigger.
         let mut options = Vec::new();

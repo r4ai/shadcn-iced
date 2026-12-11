@@ -570,20 +570,20 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
         let kind = menu.kind;
         let min_width = menu.min_width.unwrap_or_else(|| menu.default_min_width());
         let width = menu.width;
-        // Radix menus select with `Space` and highlight the item whose label
-        // is typed (`typeahead`), skipping the disabled ones.
-        let mut list = listbox::Listbox::new(highlight).typeahead(true);
+        // Base UI menus select with `Space` and highlight the item whose
+        // label is typed (`typeahead`); the keys and the typing highlight the
+        // disabled items too, which do nothing.
+        let mut list = listbox::Listbox::new(highlight)
+            .typeahead(true)
+            .highlight_disabled(true)
+            .type_to_disabled(true);
 
         for entry in menu.entries {
             let typed = match &entry {
-                Entry::Item(item) => item.on_select.as_ref().map(|_| item.label.clone()),
-                Entry::Check {
-                    label, on_toggle, ..
-                } => on_toggle.as_ref().map(|_| label.clone()),
-                Entry::Radio {
-                    label, on_select, ..
-                } => on_select.as_ref().map(|_| label.clone()),
-                Entry::Sub { label, .. } => Some(label.clone()),
+                Entry::Item(item) => Some(item.label.clone()),
+                Entry::Check { label, .. }
+                | Entry::Radio { label, .. }
+                | Entry::Sub { label, .. } => Some(label.clone()),
                 Entry::Label(..) | Entry::Separator | Entry::Custom(_) => None,
             };
 

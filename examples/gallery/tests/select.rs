@@ -1,4 +1,5 @@
-//! The highlight of the list of `shadcn_iced::select` when it opens again.
+//! The highlight of the list of `shadcn_iced::select`: when it opens again,
+//! and on a disabled option.
 use iced::keyboard::{self, Key, key::Named};
 use iced::{Element, Event, Point, Rectangle, Size, Theme, mouse, window};
 use iced_test::core::clipboard;
@@ -50,7 +51,8 @@ impl App {
             select(Some(selected), Message::Select)
                 .option("Apple", "Apple")
                 .option("Banana", "Banana")
-                .option("Cherry", "Cherry"),
+                .option("Cherry", "Cherry")
+                .disabled_option("Durian", "Durian"),
         )
         .padding(40)
         .into()
@@ -192,5 +194,25 @@ fn a_list_opened_after_a_change_highlights_the_new_selection() {
     app.press(Named::Enter);
     app.press(Named::Enter);
 
+    assert_eq!(app.picked, ["Cherry"]);
+}
+
+#[test]
+fn the_keys_highlight_a_disabled_option_without_selecting_it() {
+    let mut app = App::new("Apple");
+
+    let trigger = app.center("Apple");
+    app.click(trigger);
+    app.move_to(Point::new(390.0, 490.0));
+
+    // Like Base UI, `End` stops on the disabled option, where `Enter` does
+    // nothing: the list stays open.
+    app.press(Named::End);
+    app.press(Named::Enter);
+    assert!(app.picked.is_empty());
+    assert!(app.visible("Banana").is_some());
+
+    app.press(Named::ArrowUp);
+    app.press(Named::Enter);
     assert_eq!(app.picked, ["Cherry"]);
 }

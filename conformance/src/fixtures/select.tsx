@@ -64,7 +64,7 @@ const long = (top: number, defaultValue: string) => () => (
   </div>
 )
 
-export default {
+const fixtures = {
   basic,
   reopen: basic,
   keyboard: basic,
@@ -133,4 +133,9 @@ export default {
       </Select>
     </div>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  "disabled-keys": fixtures["below-trigger"],
 } satisfies Fixtures
