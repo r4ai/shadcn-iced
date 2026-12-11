@@ -432,9 +432,13 @@ pub fn get(id: &str) -> Option<Fixture> {
             Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS).category_labels(true)))
         }
         "pie-legend" => Fixture::new(|_| {
-            iced::widget::container(chart::pie(BROWSERS, VISITORS).tooltip(false))
-                .width(250)
-                .into()
+            iced::widget::container(
+                chart::pie(BROWSERS, VISITORS)
+                    .tooltip(false)
+                    .legend_offset(-8.0),
+            )
+            .width(250)
+            .into()
         }),
         "pie-separator-none" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
         "pie-simple" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),

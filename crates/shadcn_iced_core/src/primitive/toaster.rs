@@ -1205,7 +1205,15 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 };
 
                 let mut count = Count::default();
-                self.operate_on(&mut state.stop, children, layout, renderer, &ids, true, &mut count);
+                self.operate_on(
+                    &mut state.stop,
+                    children,
+                    layout,
+                    renderer,
+                    &ids,
+                    true,
+                    &mut count,
+                );
 
                 let Some(focused) = count.focused else {
                     return;
@@ -1931,7 +1939,10 @@ where
                     );
                 }
 
-                let border = ring.border.filter(|_| focused).unwrap_or(surface.border.color);
+                let border = ring
+                    .border
+                    .filter(|_| focused)
+                    .unwrap_or(surface.border.color);
 
                 renderer.fill_quad(
                     renderer::Quad {
@@ -2200,11 +2211,20 @@ mod tests {
         );
         send(&mut toaster, &mut tree, alt_t.clone());
         send(&mut toaster, &mut tree, tab(false));
-        assert_eq!(tree.state.downcast_ref::<State>().stop, Some(Stop::Toast(2)));
+        assert_eq!(
+            tree.state.downcast_ref::<State>().stop,
+            Some(Stop::Toast(2))
+        );
         send(&mut toaster, &mut tree, tab(false));
-        assert_eq!(tree.state.downcast_ref::<State>().stop, Some(Stop::Toast(1)));
+        assert_eq!(
+            tree.state.downcast_ref::<State>().stop,
+            Some(Stop::Toast(1))
+        );
         send(&mut toaster, &mut tree, tab(true));
-        assert_eq!(tree.state.downcast_ref::<State>().stop, Some(Stop::Toast(2)));
+        assert_eq!(
+            tree.state.downcast_ref::<State>().stop,
+            Some(Stop::Toast(2))
+        );
         // Before the first toast, the focus leaves them: the list is out of
         // the order of Tab.
         send(&mut toaster, &mut tree, tab(true));

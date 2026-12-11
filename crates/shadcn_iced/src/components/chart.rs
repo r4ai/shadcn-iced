@@ -285,6 +285,7 @@ pub struct Chart {
     legend: bool,
     legend_position: LegendPosition,
     legend_gap: f32,
+    legend_offset: f32,
     tooltip: bool,
     cursor: bool,
     indicator: Indicator,
@@ -348,6 +349,7 @@ fn chart(kind: Kind, categories: impl IntoIterator<Item = impl Into<String>>) ->
         legend: true,
         legend_position: LegendPosition::Bottom,
         legend_gap: 0.0,
+        legend_offset: 0.0,
         tooltip: true,
         cursor: true,
         indicator: Indicator::Dot,
@@ -715,6 +717,13 @@ impl Chart {
     /// e.g. 32 for `<ChartLegendContent className="mt-8" />`.
     pub fn legend_gap(mut self, gap: f32) -> Self {
         self.legend_gap = gap;
+        self
+    }
+
+    /// Moves the legend down by `offset` (up when negative) without moving
+    /// the plot, e.g. -8 for `<ChartLegendContent className="-translate-y-2" />`.
+    pub fn legend_offset(mut self, offset: f32) -> Self {
+        self.legend_offset = offset;
         self
     }
 
@@ -2812,7 +2821,7 @@ impl<'a, Message: 'a> Widget<Message, Theme, iced::Renderer> for ChartWidget<'a,
             let y = match self.chart.legend_position {
                 LegendPosition::Top => margin.top,
                 LegendPosition::Bottom => size.height - margin.bottom - legend_size.height,
-            };
+            } + self.chart.legend_offset;
 
             nodes.push(node.move_to(Point::new(
                 margin.left + (available - legend_size.width) / 2.0,

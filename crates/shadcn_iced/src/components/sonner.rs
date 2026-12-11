@@ -20,8 +20,8 @@ use super::button::{Size, Variant};
 
 use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::primitive::focus::Ring;
-use shadcn_iced_core::primitive::{Layer, Pressable};
 use shadcn_iced_core::primitive::toaster::{self as stack, Action, Direction, Edge, Hotkey};
+use shadcn_iced_core::primitive::{Layer, Pressable};
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::keyboard::{Key, Modifiers};

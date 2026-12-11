@@ -181,7 +181,10 @@ fn the_hotkey_takes_the_focus_from_the_page() {
     app.press(Key::Named(Named::Tab), keyboard::Modifiers::default());
     let button = app.focused();
     assert_eq!(button.len(), 1, "the button is focused: {button:?}");
-    assert!(toast[0].contains(button[0].center()), "{button:?} in {toast:?}");
+    assert!(
+        toast[0].contains(button[0].center()),
+        "{button:?} in {toast:?}"
+    );
 
     app.press(Key::Named(Named::Enter), keyboard::Modifiers::default());
     assert_eq!(app.messages.first(), Some(&Message::Undo));
