@@ -238,6 +238,11 @@ impl<'a, Message: Clone + 'a> From<InputGroup<'a, Message>> for Element<'a, Mess
 }
 
 /// The style of an input group.
+///
+/// shadcn/ui leaves the fields of a popup opened from an addon out of the
+/// group's focus, invalid and disabled hooks (`[&:not(:has([popover]_...))]`).
+/// Here, popups are overlays, which [`FocusWithin`] never looks into, and
+/// `invalid` and `disabled` are set on the group itself, so they already are.
 pub fn style(theme: &Theme, status: focus::Status, invalid: bool, disabled: bool) -> focus::Style {
     let t = tokens(theme);
     let p = &t.palette;
