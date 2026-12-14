@@ -1,4 +1,5 @@
 //! Dragging with fingers: dividers, scrollbars, carousels and scroll areas.
+use iced::advanced::Widget as _;
 use iced::time::Instant;
 use iced::widget::{Column, container, text};
 use iced::{Element, Event, Point, touch, window};
@@ -124,15 +125,15 @@ fn the_divider_lets_go_when_the_finger_is_lost() {
 }
 
 fn area() -> Element<'static, Message> {
-    let lines = (0..60).map(|i| text(format!("Line {i}")).into());
+    let lines = (0..60).map(|i| text(format!("Line {i}"))._boxed());
 
-    container(
-        scroll_area(Column::with_children(lines))
+    container(iced::Element::from(
+        scroll_area(Column::<Element<'static, Message>>::with_children(lines))
             .on_scroll(|viewport| Message::Scrolled(viewport.absolute_offset().y))
             .width(300)
             .height(200),
-    )
-    .into()
+    ))
+    ._boxed()
 }
 
 fn scrolled(ui: Simulator<'_, Message>) -> f32 {
@@ -224,7 +225,7 @@ fn slid(ui: Simulator<'_, Message>) -> Vec<usize> {
 
 #[test]
 fn a_swipe_along_the_carousel_slides() {
-    let mut ui = simulator(container(slides(false)).padding(20).into());
+    let mut ui = simulator(container(slides(false)).padding(20)._boxed());
 
     send(&mut ui, press(0, 300.0, 40.0), (300.0, 40.0));
     send(&mut ui, moved(0, 200.0, 42.0), (200.0, 42.0));
@@ -236,7 +237,7 @@ fn a_swipe_along_the_carousel_slides() {
 
 #[test]
 fn a_vertical_swipe_does_not_move_a_horizontal_carousel() {
-    let mut ui = simulator(container(slides(false)).padding(20).into());
+    let mut ui = simulator(container(slides(false)).padding(20)._boxed());
 
     send(&mut ui, press(0, 200.0, 20.0), (200.0, 20.0));
     send(&mut ui, moved(0, 190.0, 80.0), (190.0, 80.0));
@@ -248,7 +249,7 @@ fn a_vertical_swipe_does_not_move_a_horizontal_carousel() {
 
 #[test]
 fn the_carousel_ignores_a_second_finger() {
-    let mut ui = simulator(container(slides(false)).padding(20).into());
+    let mut ui = simulator(container(slides(false)).padding(20)._boxed());
 
     send(&mut ui, press(0, 300.0, 40.0), (300.0, 40.0));
     send(&mut ui, press(1, 100.0, 40.0), (100.0, 40.0));
@@ -264,14 +265,14 @@ fn the_carousel_ignores_a_second_finger() {
 /// scrolling to the top.
 #[test]
 fn a_press_on_a_track_without_room_keeps_the_scroll() {
-    let lines = (0..60).map(|i| text(format!("Line {i}")).into());
-    let area = container(
-        scroll_area(Column::with_children(lines))
+    let lines = (0..60).map(|i| text(format!("Line {i}"))._boxed());
+    let area = container(iced::Element::from(
+        scroll_area(Column::<Element<'static, Message>>::with_children(lines))
             .on_scroll(|viewport| Message::Scrolled(viewport.absolute_offset().y))
             .width(300)
             .height(16),
-    )
-    .into();
+    ))
+    ._boxed();
     let mut ui = simulator(area);
 
     ui.point_at((100.0, 8.0));

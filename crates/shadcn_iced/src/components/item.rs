@@ -19,6 +19,8 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
@@ -101,7 +103,7 @@ pub fn item<'a, Message: Clone + 'a>(title: impl text::IntoFragment<'a>) -> Item
                 .size(style::text::SM)
                 .font(font::medium())
                 .line_height(1.375)
-                .into(),
+                ._boxed(),
         ),
         description: None,
         actions: Vec::new(),
@@ -121,15 +123,21 @@ impl<'a, Message: Clone + 'a> Item<'a, Message> {
     }
 
     /// Shows custom media, e.g. an avatar (`ItemMedia`).
-    pub fn media(mut self, media: impl Into<Element<'a, Message>>) -> Self {
-        self.media = Some(Media::Default(media.into()));
+    pub fn media(
+        mut self,
+        media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.media = Some(Media::Default(media._boxed()));
         self
     }
 
     /// Shows an image, cropped to a rounded square
     /// (`ItemMedia variant="image"`).
-    pub fn image(mut self, image: impl Into<Element<'a, Message>>) -> Self {
-        self.media = Some(Media::Image(image.into()));
+    pub fn image(
+        mut self,
+        image: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.media = Some(Media::Image(image._boxed()));
         self
     }
 
@@ -140,20 +148,29 @@ impl<'a, Message: Clone + 'a> Item<'a, Message> {
     }
 
     /// Appends an action, displayed on the right (`ItemActions`).
-    pub fn action(mut self, action: impl Into<Element<'a, Message>>) -> Self {
-        self.actions.push(action.into());
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.actions.push(action._boxed());
         self
     }
 
     /// Sets a full-width header above the item's content (`ItemHeader`).
-    pub fn header(mut self, header: impl Into<Element<'a, Message>>) -> Self {
-        self.header = Some(header.into());
+    pub fn header(
+        mut self,
+        header: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.header = Some(header._boxed());
         self
     }
 
     /// Sets a full-width footer below the item's content (`ItemFooter`).
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -182,10 +199,13 @@ impl<'a, Message: Clone + 'a> From<Item<'a, Message>> for Element<'a, Message> {
         let has_description = item.description.is_some();
 
         // `gap-1 group-data-[size=xs]/item:gap-0`
-        let content = Column::new()
-            .push(item.title)
-            .push(item.description.map(|description| {
-                // `text-muted-foreground text-sm leading-normal`
+        let mut content_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(title) = item.title {
+            content_children.push(title);
+        }
+        if let Some(description) = item.description {
+            // `text-muted-foreground text-sm leading-normal`
+            content_children.push(
                 text(description)
                     .size(if size == Size::Xs {
                         style::text::XS
@@ -195,15 +215,19 @@ impl<'a, Message: Clone + 'a> From<Item<'a, Message>> for Element<'a, Message> {
                     .line_height(1.5)
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.muted_foreground),
+                        selection: None,
                     })
-            }))
+                    ._boxed(),
+            );
+        }
+        let content = Column::with_children(content_children)
             .spacing(if size == Size::Xs { 0 } else { 4 })
             .width(Length::Fill);
 
         let media = item.media.map(|media| -> Element<'a, Message> {
             let media: Element<'a, Message> = match media {
                 Media::Default(element) => element,
-                Media::Icon(icon) => icon.sized(16).into(),
+                Media::Icon(icon) => icon.sized(16)._boxed(),
                 // `size-10 overflow-hidden rounded-sm`
                 Media::Image(image) => container(image)
                     .width(size.image_size())
@@ -213,13 +237,13 @@ impl<'a, Message: Clone + 'a> From<Item<'a, Message>> for Element<'a, Message> {
                         border: style::rounded(tokens(theme).radius_sm()),
                         ..container::Style::default()
                     })
-                    .into(),
+                    ._boxed(),
             };
 
             // `group-has-data-[slot=item-description]/item:translate-y-0.5
             // self-start`
             if has_description {
-                container(media).padding(Padding::ZERO.top(2)).into()
+                container(media).padding(Padding::ZERO.top(2))._boxed()
             } else {
                 media
             }
@@ -227,19 +251,25 @@ impl<'a, Message: Clone + 'a> From<Item<'a, Message>> for Element<'a, Message> {
 
         // The content and actions stay centered (`items-center`), while the
         // media sticks to the top when there is a description.
-        let main = Row::new()
-            .push(content)
-            .push((!item.actions.is_empty()).then(|| {
+        let mut main_children: Vec<Element<'a, Message>> = vec![content._boxed()];
+        if !item.actions.is_empty() {
+            main_children.push(
                 Row::with_children(item.actions)
                     .spacing(8)
                     .align_y(Alignment::Center)
-            }))
+                    ._boxed(),
+            );
+        }
+        let main = Row::with_children(main_children)
             .spacing(size.gap())
             .align_y(Alignment::Center);
 
-        let row = Row::new()
-            .push(media)
-            .push(main)
+        let mut row_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(media) = media {
+            row_children.push(media);
+        }
+        row_children.push(main._boxed());
+        let row = Row::with_children(row_children)
             .spacing(size.gap())
             .align_y(if has_description {
                 Alignment::Start
@@ -248,14 +278,19 @@ impl<'a, Message: Clone + 'a> From<Item<'a, Message>> for Element<'a, Message> {
             });
 
         let body: Element<'a, Message> = if item.header.is_some() || item.footer.is_some() {
-            Column::new()
-                .push(item.header)
-                .push(row)
-                .push(item.footer)
+            let mut body_children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(header) = item.header {
+                body_children.push(header);
+            }
+            body_children.push(row._boxed());
+            if let Some(footer) = item.footer {
+                body_children.push(footer);
+            }
+            Column::with_children(body_children)
                 .spacing(size.gap())
-                .into()
+                ._boxed()
         } else {
-            row.into()
+            row._boxed()
         };
 
         let variant = item.variant;
@@ -284,9 +319,9 @@ impl<'a, Message: Clone + 'a> From<Item<'a, Message>> for Element<'a, Message> {
         // An item with an action is a link (`asChild` with an `<a>`):
         // focusable, with `focus-visible:ring-[3px] focus-visible:ring-ring/50`.
         if clickable {
-            super::button::focus_ring(pressable, |t| t.radius_lg()).into()
+            super::button::focus_ring(pressable, |t| t.radius_lg())._boxed()
         } else {
-            pressable.into()
+            pressable._boxed()
         }
     }
 }
@@ -309,7 +344,7 @@ pub fn item_group<'a, Message: Clone + 'a>(
     Column::with_children(items.into_iter().map(Element::from))
         .spacing(spacing)
         .width(Length::Fill)
-        .into()
+        ._boxed()
 }
 
 /// The style of an item (`rounded-lg border`, `[a]:hover:bg-muted`).

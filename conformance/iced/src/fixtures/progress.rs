@@ -1,4 +1,5 @@
 use super::Fixture;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::progress::{progress, progress_with_label};
 
@@ -14,18 +15,18 @@ pub fn get(id: &str) -> Option<Fixture> {
                 space().width(FillPortion(2)),
             ]
             .width(Length::Fill)
-            .into()
+            ._boxed()
         }),
         "label" => Fixture::new(|_| {
             container(progress_with_label("Upload progress", 56.0))
-                .max_width(384)
-                .into()
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
         }),
         "values" => Fixture::new(|_| {
             column![progress(0.0), progress(25.0), progress(100.0)]
                 .spacing(16)
-                .max_width(384)
-                .into()
+                .width(iced::Length::Fit.max(384))
+                ._boxed()
         }),
         _ => return None,
     })

@@ -8,7 +8,7 @@
 //! # use shadcn_iced::sheet::sheet;
 //! # #[derive(Clone)] enum Message { Open, Close }
 //! # fn view<'a>(open: bool) -> iced::Element<'a, Message> {
-//! sheet(button("Open").variant(Variant::Outline).on_press(Message::Open), open)
+//! sheet(iced::Element::from(button("Open").variant(Variant::Outline).on_press(Message::Open)), open)
 //!     .title("Edit profile")
 //!     .on_close(Message::Close)
 //!     .into()
@@ -18,6 +18,8 @@ use shadcn_iced_core::primitive::layer::{Animation, Edge};
 use shadcn_iced_core::primitive::{Layer, box_shadow};
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, space};
 use iced::{Background, Length, Theme};
 
@@ -51,11 +53,11 @@ pub struct Sheet<'a, Message> {
 
 /// Creates a [`Sheet`] shown over the whole window when `open`.
 pub fn sheet<'a, Message: Clone + 'a>(
-    base: impl Into<Element<'a, Message>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     open: bool,
 ) -> Sheet<'a, Message> {
     Sheet {
-        base: base.into(),
+        base: base._boxed(),
         open,
         side: Side::Right,
         title: None,
@@ -88,14 +90,20 @@ impl<'a, Message: Clone + 'a> Sheet<'a, Message> {
     }
 
     /// Appends content, padded with `px-4`.
-    pub fn content(mut self, content: impl Into<Element<'a, Message>>) -> Self {
-        self.content.push(content.into());
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer (`mt-auto p-4`), pushed to the bottom.
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -124,13 +132,17 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
 
         // `gap-0.5 p-4`
         let header = (sheet.title.is_some() || sheet.description.is_some()).then(|| {
-            Column::new()
-                .push(sheet.title.map(super::dialog::title_text))
-                .push(
-                    sheet
-                        .description
-                        .map(|description| super::dialog::description_text(description, false)),
-                )
+            let mut header_children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(title) = sheet.title.map(super::dialog::title_text) {
+                header_children.push(title._boxed());
+            }
+            if let Some(description) = sheet
+                .description
+                .map(|description| super::dialog::description_text(description, false))
+            {
+                header_children.push(description._boxed());
+            }
+            Column::with_children(header_children)
                 .spacing(2)
                 .padding(16)
                 .width(Length::Fill)
@@ -138,17 +150,19 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
 
         // Content that fills the height (e.g. a scrollable) takes the room
         // left above the footer.
+        // TODO(port): iced HEAD has no `size_hint()`; `size()` stands in
+        // for the hint.
         let fills = sheet
             .content
             .iter()
-            .any(|element| element.as_widget().size_hint().height.is_fill());
+            .any(|element| element.size().height.is_fill());
 
         let content = (!sheet.content.is_empty()).then(|| {
             Column::with_children(sheet.content.into_iter().map(|element| {
                 container(element)
                     .padding([0, 16])
                     .width(Length::Fill)
-                    .into()
+                    ._boxed()
             }))
             .spacing(16)
         });
@@ -158,11 +172,20 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
             .map(|footer| container(footer).padding(16).width(Length::Fill));
 
         // `flex flex-col gap-4`
-        let body = Column::new()
-            .push(header)
-            .push(content)
-            .push((vertical && !fills).then(space::vertical))
-            .push(footer)
+        let mut body_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(header) = header {
+            body_children.push(header._boxed());
+        }
+        if let Some(content) = content {
+            body_children.push(content._boxed());
+        }
+        if vertical && !fills {
+            body_children.push(space::vertical()._boxed());
+        }
+        if let Some(footer) = footer {
+            body_children.push(footer._boxed());
+        }
+        let body = Column::with_children(body_children)
             .spacing(16)
             .width(Length::Fill)
             .height(if vertical {
@@ -171,16 +194,18 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
                 Length::Shrink
             });
 
-        let mut layers = Stack::new().push(body);
+        let mut layer_children: Vec<Element<'a, Message>> = vec![body._boxed()];
 
         if sheet.close_button {
             // `absolute top-3 right-3`
-            layers = layers.push(
+            layer_children.push(
                 container(super::dialog::close_button(sheet.on_close.clone()))
                     .padding(12)
-                    .align_right(Length::Fill),
+                    .align_right(Length::Fill)
+                    ._boxed(),
             );
         }
+        let layers = Stack::with_children(layer_children);
 
         let side = sheet.side;
 
@@ -206,10 +231,10 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
         };
 
         let framed: Element<'a, Message> = match side {
-            Side::Right => Row::new().push(edge()).push(layers).into(),
-            Side::Left => Row::new().push(layers).push(edge()).into(),
-            Side::Bottom => Column::new().push(edge()).push(layers).into(),
-            Side::Top => Column::new().push(layers).push(edge()).into(),
+            Side::Right => Row::with_children(vec![edge()._boxed(), layers._boxed()])._boxed(),
+            Side::Left => Row::with_children(vec![layers._boxed(), edge()._boxed()])._boxed(),
+            Side::Bottom => Column::with_children(vec![edge()._boxed(), layers._boxed()])._boxed(),
+            Side::Top => Column::with_children(vec![layers._boxed(), edge()._boxed()])._boxed(),
         };
 
         let panel = container(framed)
@@ -268,6 +293,6 @@ impl<'a, Message: Clone + 'a> From<Sheet<'a, Message>> for Element<'a, Message> 
             .align_y(align_y)
             .backdrop_with(super::dialog::backdrop)
             .on_dismiss_maybe(sheet.on_close)
-            .into()
+            ._boxed()
     }
 }

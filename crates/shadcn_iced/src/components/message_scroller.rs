@@ -24,12 +24,14 @@
 //! <kbd>PageUp</kbd>, <kbd>PageDown</kbd>, <kbd>Space</kbd>, <kbd>↑</kbd>
 //! and <kbd>↓</kbd>).
 use super::button::{self, icon_button};
+use super::scroll_area::unbounded;
 
 use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::scroll_keys;
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::scrollable::{self, Viewport};
 use iced::widget::{Column, Id, Scrollable, Stack, container};
 use iced::{Background, Border, Color, Length, Padding, Task, Theme};
@@ -101,14 +103,16 @@ impl<'a, Message: Clone + 'a> From<MessageScroller<'a, Message>> for Element<'a,
             ..scroller.padding
         };
 
-        let mut scrollable = Scrollable::new(
+        let mut scrollable = Scrollable::new(unbounded(
             container(
                 Column::with_children(scroller.items)
                     .spacing(24)
                     .width(Length::Fill),
             )
             .padding(padding),
-        )
+            true,
+            false,
+        ))
         // The anchor belongs to the scrollbar: set it after the direction.
         .direction(scrollable::Direction::Vertical(
             scrollable::Scrollbar::new()
@@ -126,13 +130,13 @@ impl<'a, Message: Clone + 'a> From<MessageScroller<'a, Message>> for Element<'a,
         }
 
         if let Some(on_scroll) = scroller.on_scroll {
-            scrollable = scrollable.on_scroll(on_scroll);
+            scrollable = scrollable.on_scroll(move |scroll| on_scroll(scroll.viewport));
         }
 
         // The scrollable stays the first child of the stack whether the
         // button shows or not, so it keeps its offset.
         let mut content = Stack::new()
-            .push(scrollable)
+            .push(scrollable._boxed())
             .width(Length::Fill)
             .height(Length::Fill);
 
@@ -141,15 +145,16 @@ impl<'a, Message: Clone + 'a> From<MessageScroller<'a, Message>> for Element<'a,
             // `border-border bg-background hover:bg-muted`, centered at
             // `bottom-4`.
             content = content.push(
-                container(
+                container(Element::from(
                     icon_button(lucide::ARROW_DOWN)
                         .variant(button::Variant::Outline)
                         .size(button::Size::IconSm)
                         .on_press(on_press),
-                )
+                ))
                 .center_x(Length::Fill)
                 .align_bottom(Length::Fill)
-                .padding(Padding::ZERO.bottom(16)),
+                .padding(Padding::ZERO.bottom(16))
+                ._boxed(),
             );
         }
 
@@ -162,7 +167,7 @@ impl<'a, Message: Clone + 'a> From<MessageScroller<'a, Message>> for Element<'a,
                 width: if status.focus_visible { 1.0 } else { 0.0 },
                 ..Border::default()
             })
-            .into()
+            ._boxed()
     }
 }
 
@@ -196,5 +201,8 @@ pub fn is_at_end(viewport: &Viewport) -> bool {
 
 /// Scrolls the scroller with the given id to the newest message.
 pub fn scroll_to_end<Message: Send + 'static>(id: impl Into<Id>) -> Task<Message> {
-    iced::widget::operation::snap_to_end(id)
+    iced::widget::operation::scrollable::snap_to_end(
+        id,
+        iced::widget::operation::Animation::Instant,
+    )
 }

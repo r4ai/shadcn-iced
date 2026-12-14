@@ -1,5 +1,6 @@
 use super::{DemoMessage, Page};
 use crate::{Gallery, Message, example};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Button, Size, Variant, button, icon_button};
 use shadcn_iced::prelude::{lucide, spinner};
@@ -26,9 +27,9 @@ fn loading<'a>(
     let label = text(label).size(14).font(shadcn_iced::font::medium());
 
     let content = if trailing {
-        row![label, spinner]
+        row![label, iced::Element::from(spinner)]
     } else {
-        row![spinner, label]
+        row![iced::Element::from(spinner), label]
     };
 
     Button::new(content.spacing(6).align_y(Center))
@@ -41,14 +42,18 @@ fn view(_gallery: &Gallery) -> Element<'_, Message> {
 
     let pair = |label, size, icon_size| {
         row![
-            button(label)
-                .size(size)
-                .variant(Variant::Outline)
-                .on_press(click.clone()),
-            icon_button(lucide::ARROW_UP_RIGHT)
-                .size(icon_size)
-                .variant(Variant::Outline)
-                .on_press(click.clone()),
+            iced::Element::from(
+                button(label)
+                    .size(size)
+                    .variant(Variant::Outline)
+                    .on_press(click.clone())
+            ),
+            iced::Element::from(
+                icon_button(lucide::ARROW_UP_RIGHT)
+                    .size(icon_size)
+                    .variant(Variant::Outline)
+                    .on_press(click.clone())
+            ),
         ]
         .spacing(8)
     };
@@ -57,15 +62,20 @@ fn view(_gallery: &Gallery) -> Element<'_, Message> {
         example(
             "Demo",
             row![
-                button("Button")
-                    .variant(Variant::Outline)
-                    .on_press(click.clone()),
-                icon_button(lucide::ARROW_UP)
-                    .variant(Variant::Outline)
-                    .on_press(click.clone()),
+                iced::Element::from(
+                    button("Button")
+                        .variant(Variant::Outline)
+                        .on_press(click.clone())
+                ),
+                iced::Element::from(
+                    icon_button(lucide::ARROW_UP)
+                        .variant(Variant::Outline)
+                        .on_press(click.clone())
+                ),
             ]
             .spacing(8)
             .align_y(Center)
+            ._boxed()
         ),
         example(
             "Size",
@@ -77,30 +87,42 @@ fn view(_gallery: &Gallery) -> Element<'_, Message> {
             ]
             .spacing(32)
             .wrap()
+            ._boxed()
         ),
         example(
             "Variants",
             row![
-                button("Button").on_press(click.clone()),
-                button("Outline")
-                    .variant(Variant::Outline)
-                    .on_press(click.clone()),
-                button("Secondary")
-                    .variant(Variant::Secondary)
-                    .on_press(click.clone()),
-                button("Ghost")
-                    .variant(Variant::Ghost)
-                    .on_press(click.clone()),
-                button("Destructive")
-                    .variant(Variant::Destructive)
-                    .on_press(click.clone()),
-                button("Link")
-                    .variant(Variant::Link)
-                    .on_press(click.clone()),
+                iced::Element::from(button("Button").on_press(click.clone())),
+                iced::Element::from(
+                    button("Outline")
+                        .variant(Variant::Outline)
+                        .on_press(click.clone())
+                ),
+                iced::Element::from(
+                    button("Secondary")
+                        .variant(Variant::Secondary)
+                        .on_press(click.clone())
+                ),
+                iced::Element::from(
+                    button("Ghost")
+                        .variant(Variant::Ghost)
+                        .on_press(click.clone())
+                ),
+                iced::Element::from(
+                    button("Destructive")
+                        .variant(Variant::Destructive)
+                        .on_press(click.clone())
+                ),
+                iced::Element::from(
+                    button("Link")
+                        .variant(Variant::Link)
+                        .on_press(click.clone())
+                ),
             ]
             .spacing(8)
             .align_y(Center)
             .wrap()
+            ._boxed()
         ),
         example(
             "Icon",
@@ -111,42 +133,51 @@ fn view(_gallery: &Gallery) -> Element<'_, Message> {
         example(
             "With Icon",
             row![
-                button("New Branch")
-                    .icon(lucide::GIT_BRANCH)
-                    .variant(Variant::Outline)
-                    .on_press(click.clone()),
-                button("Fork")
-                    .trailing_icon(lucide::GIT_FORK)
-                    .variant(Variant::Outline)
-                    .on_press(click.clone()),
+                iced::Element::from(
+                    button("New Branch")
+                        .icon(lucide::GIT_BRANCH)
+                        .variant(Variant::Outline)
+                        .on_press(click.clone())
+                ),
+                iced::Element::from(
+                    button("Fork")
+                        .trailing_icon(lucide::GIT_FORK)
+                        .variant(Variant::Outline)
+                        .on_press(click.clone())
+                ),
             ]
             .spacing(8)
+            ._boxed()
         ),
         example(
             "Rounded",
             row![
-                button("Get Started").rounded(true).on_press(click.clone()),
-                icon_button(lucide::ARROW_UP)
-                    .variant(Variant::Outline)
-                    .rounded(true)
-                    .on_press(click.clone()),
+                iced::Element::from(button("Get Started").rounded(true).on_press(click.clone())),
+                iced::Element::from(
+                    icon_button(lucide::ARROW_UP)
+                        .variant(Variant::Outline)
+                        .rounded(true)
+                        .on_press(click.clone())
+                ),
             ]
             .spacing(8)
+            ._boxed()
         ),
         example(
             "Spinner",
             row![
                 // `disabled:opacity-50`
-                loading("Generating", Variant::Outline, false, |theme| {
+                iced::Element::from(loading("Generating", Variant::Outline, false, |theme| {
                     alpha(shadcn_iced::tokens(theme).palette.foreground, 0.5)
-                }),
-                loading("Downloading", Variant::Secondary, true, |theme| {
+                })),
+                iced::Element::from(loading("Downloading", Variant::Secondary, true, |theme| {
                     alpha(shadcn_iced::tokens(theme).palette.secondary_foreground, 0.5)
-                }),
+                })),
             ]
             .spacing(8)
+            ._boxed()
         ),
     ]
     .spacing(24)
-    .into()
+    ._boxed()
 }

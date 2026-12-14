@@ -3,10 +3,11 @@
 //! Port of <https://ui.shadcn.com/docs/components/aspect-ratio>.
 use shadcn_iced_core::Element;
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
 use iced::{Event, Length, Rectangle, Size, Theme, Vector, mouse};
 
 /// Content kept at a fixed width-to-height ratio. See the
@@ -22,10 +23,10 @@ pub struct AspectRatio<'a, Message> {
 /// positive number (0, negative, infinite or `NaN`) makes it square.
 pub fn aspect_ratio<'a, Message: 'a>(
     ratio: f32,
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> AspectRatio<'a, Message> {
     AspectRatio {
-        content: content.into(),
+        content: content._boxed(),
         ratio: if ratio > 0.0 && ratio.is_finite() {
             ratio
         } else {
@@ -56,38 +57,28 @@ fn fit(width: f32, height: f32, ratio: f32) -> f32 {
     }
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
+impl<Message> Meta for AspectRatio<'_, Message> {}
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message> {
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(self.width, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
         let limits_width = limits.width(self.width);
-        let width = fit(
-            limits_width.max().width,
-            limits_width.max().height,
-            self.ratio,
-        );
+        let width = fit(limits_width.max.width, limits_width.max.height, self.ratio);
         let height = width / self.ratio;
         let size = limits.resolve(
             Length::Fixed(width),
             Length::Fixed(height),
             Size::new(width, height),
         );
-        let child = self.content.as_widget_mut().layout(
+
+        self.content.layout(
             &mut tree.children[0],
             renderer,
             &layout::Limits::new(Size::ZERO, size)
@@ -95,45 +86,38 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message
                 .height(size.height),
         );
 
-        layout::Node::with_children(size, vec![child])
+        tree.size = size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let (layout, tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout.children().next().unwrap(),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        let (layout, tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -142,59 +126,49 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for AspectRatio<'_, Message
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
-            renderer,
-            theme,
-            style,
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-        );
+        let (layout, tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let (layout, tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            viewport,
-            translation,
-        )
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        let (layout, tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
 impl<'a, Message: 'a> From<AspectRatio<'a, Message>> for Element<'a, Message> {
     fn from(aspect_ratio: AspectRatio<'a, Message>) -> Self {
-        Element::new(aspect_ratio)
+        aspect_ratio._boxed()
     }
 }
 

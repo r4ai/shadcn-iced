@@ -2,8 +2,6 @@
 //! rebuilds of the view.
 use iced::keyboard::{self, Key, key::Named};
 use iced::{Element, Event, Point, Rectangle, Size, Theme, mouse, window};
-use iced_test::core::clipboard;
-use iced_test::core::renderer::Headless;
 use iced_test::core::widget::operation::{self, Operation, Outcome};
 use iced_test::renderer::Renderer;
 use iced_test::runtime::user_interface::{Cache, UserInterface};
@@ -30,12 +28,11 @@ struct App {
 
 impl App {
     fn new(labels: &[&str]) -> Self {
-        let renderer = iced::futures::executor::block_on(Renderer::new(
-            shadcn_iced::font::sans(),
-            iced::Pixels(16.0),
-            Some("tiny-skia"),
-        ))
-        .expect("a headless renderer");
+        let renderer = Renderer::new(iced::advanced::renderer::Settings {
+            font: shadcn_iced::font::sans(),
+            text_size: iced::Pixels(16.0),
+            ..Default::default()
+        });
 
         Self {
             labels: labels.iter().map(ToString::to_string).collect(),
@@ -47,7 +44,7 @@ impl App {
         }
     }
 
-    fn view(labels: &[String], query: &str) -> Element<'static, Message> {
+    fn view<'a>(labels: &'a [String], query: &'a str) -> Element<'a, Message> {
         command(query, Message::Query)
             .items(
                 labels
@@ -57,30 +54,45 @@ impl App {
             .into()
     }
 
-    fn interface(&mut self) -> UserInterface<'static, Message, Theme, Renderer> {
+    fn interface<'a>(
+        renderer: &mut Renderer,
+        cache: &mut Option<Cache>,
+        labels: &'a [String],
+        query: &'a str,
+    ) -> UserInterface<'a, Message, Theme, Renderer> {
         UserInterface::build(
-            Self::view(&self.labels, &self.query),
+            Self::view(labels, query),
             SIZE,
-            self.cache.take().unwrap(),
-            &mut self.renderer,
+            cache.take().unwrap(),
+            renderer,
         )
     }
 
     fn dispatch(&mut self, event: Event) {
         let mut messages = Vec::new();
-        let mut interface = self.interface();
+        let mut interface = Self::interface(
+            &mut self.renderer,
+            &mut self.cache,
+            &self.labels,
+            &self.query,
+        );
 
         for event in [
             event,
             Event::Window(window::Event::RedrawRequested(iced::time::Instant::now())),
         ] {
+            let mut bus = iced::advanced::shell::Bus::new();
             let _ = interface.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &[event],
                 self.cursor,
                 &mut self.renderer,
-                &mut clipboard::Null,
-                &mut messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                messages.push(message);
+            }
         }
 
         self.cache = Some(interface.into_cache());
@@ -126,7 +138,12 @@ impl App {
     /// The visible bounds of the text `label`, if any.
     fn visible(&mut self, label: &str) -> Option<Rectangle> {
         let label = label.to_owned();
-        let mut interface = self.interface();
+        let mut interface = Self::interface(
+            &mut self.renderer,
+            &mut self.cache,
+            &self.labels,
+            &self.query,
+        );
 
         let mut operation = (move |candidate: Candidate<'_>| match &candidate {
             Candidate::Text { content, .. } if *content == label => candidate.visible_bounds(),

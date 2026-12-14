@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::marker::{Variant, marker};
 use shadcn_iced::prelude::lucide;
@@ -9,30 +10,37 @@ use iced::{Element, Fill};
 
 /// `w-full max-w-sm`
 fn sm(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    container(content).width(Fill).max_width(384).into()
+    container(content)
+        .width(Fill)
+        .width(iced::Length::Fit.max(384))
+        ._boxed()
 }
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "variants" => Fixture::new(|_| {
             sm(column![
-                marker("A default marker for inline notes."),
-                marker("A separator marker").variant(Variant::Separator),
-                marker("A border marker for row boundaries.").variant(Variant::Border),
+                iced::Element::from(marker("A default marker for inline notes.")),
+                iced::Element::from(marker("A separator marker").variant(Variant::Separator)),
+                iced::Element::from(
+                    marker("A border marker for row boundaries.").variant(Variant::Border)
+                ),
             ]
             .spacing(32)
-            .into())
+            ._boxed())
         }),
         "with-icon" => Fixture::new(|_| {
             sm(column![
-                marker("Switched to a new branch").icon(lucide::GIT_BRANCH),
-                marker("Thinking...").spinner(),
-                marker("Explored 4 files")
-                    .icon(lucide::SEARCH)
-                    .variant(Variant::Separator),
+                iced::Element::from(marker("Switched to a new branch").icon(lucide::GIT_BRANCH)),
+                iced::Element::from(marker("Thinking...").spinner()),
+                iced::Element::from(
+                    marker("Explored 4 files")
+                        .icon(lucide::SEARCH)
+                        .variant(Variant::Separator)
+                ),
             ]
             .spacing(32)
-            .into())
+            ._boxed())
         }),
         _ => return None,
     })

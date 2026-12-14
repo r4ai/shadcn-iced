@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::chart::{self, Chart, Curve, GridShape, Indicator, Paint, Series};
 use shadcn_iced::icon::lucide;
@@ -85,9 +86,9 @@ fn activities() -> Chart {
 
 /// A polar chart in a 250 square.
 fn square(chart: Chart) -> iced::Element<'static, Msg> {
-    iced::widget::container(chart.legend(false).cursor(false))
+    iced::widget::container(iced::Element::from(chart.legend(false).cursor(false)))
         .width(250)
-        .into()
+        ._boxed()
 }
 
 pub fn get(id: &str) -> Option<Fixture> {
@@ -432,9 +433,11 @@ pub fn get(id: &str) -> Option<Fixture> {
             Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS).category_labels(true)))
         }
         "pie-legend" => Fixture::new(|_| {
-            iced::widget::container(chart::pie(BROWSERS, VISITORS).tooltip(false))
-                .width(250)
-                .into()
+            iced::widget::container(iced::Element::from(
+                chart::pie(BROWSERS, VISITORS).tooltip(false),
+            ))
+            .width(250)
+            ._boxed()
         }),
         "pie-separator-none" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
         "pie-simple" => Fixture::new(|_| square(chart::pie(BROWSERS, VISITORS))),
@@ -546,26 +549,26 @@ pub fn get(id: &str) -> Option<Fixture> {
             )
         }),
         "radar-icons" => Fixture::new(|_| {
-            iced::widget::container(
+            iced::widget::container(iced::Element::from(
                 chart::radar(MONTHS)
                     .series(desktop().icon(lucide::ARROW_DOWN_FROM_LINE))
                     .series(mobile().icon(lucide::ARROW_UP_FROM_LINE).fill_opacity(1.0))
                     .cursor(false)
                     .tooltip_indicator(Indicator::Line),
-            )
+            ))
             .width(250)
-            .into()
+            ._boxed()
         }),
         "radar-legend" => Fixture::new(|_| {
-            iced::widget::container(
+            iced::widget::container(iced::Element::from(
                 chart::radar(MONTHS)
                     .series(desktop())
                     .series(mobile().fill_opacity(1.0))
                     .cursor(false)
                     .tooltip_indicator(Indicator::Line),
-            )
+            ))
             .width(250)
-            .into()
+            ._boxed()
         }),
         "radar-lines-only" => Fixture::new(|_| {
             square(

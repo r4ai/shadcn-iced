@@ -22,9 +22,10 @@ use shadcn_iced_core::primitive::{Pressable, Roving};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Tree, Widget, tree};
+use iced::advanced::widget::{Meta, Tree, Widget, tree};
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Background, Border, Color, Length, Theme, border};
@@ -99,8 +100,11 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> Tabs<'a, T, Message> {
 
     /// Sets the content of the selected tab, displayed below (or beside)
     /// the list.
-    pub fn content(mut self, content: impl Into<Element<'a, Message>>) -> Self {
-        self.content = Some(content.into());
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.content = Some(content._boxed());
         self
     }
 
@@ -174,9 +178,10 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
             // `justify-center`, or `justify-start` when vertical.
             let content: Element<'a, Message> = if vertical {
                 let hidden = labels.iter().map(|(icon, label)| {
-                    Element::new(Ghost {
+                    Ghost {
                         content: trigger_label(*icon, label.clone(), false),
-                    })
+                    }
+                    ._boxed()
                 });
 
                 // The labels overlap (`spacing(-20)`); the visible one
@@ -187,11 +192,11 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
                         .spacing(-20.0),
                 )
                 .center_y(Length::Fill)
-                .into()
+                ._boxed()
             } else {
                 let content = trigger_label(icon, label, true);
 
-                container(content).center(Length::Fill).into()
+                container(content).center(Length::Fill)._boxed()
             };
 
             let trigger = Pressable::new(content)
@@ -235,11 +240,12 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
                 });
 
             if variant == Variant::Line {
-                Element::new(ActiveLine {
-                    content: trigger.into(),
+                ActiveLine {
+                    content: trigger._boxed(),
                     active,
                     vertical,
-                })
+                }
+                ._boxed()
             } else {
                 Element::from(trigger)
             }
@@ -263,7 +269,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
             .padding(LIST_PADDING)
             .width(if fill { tabs.width } else { Length::Shrink })
             .style(move |theme| self::list(theme, variant))
-            .into()
+            ._boxed()
         } else {
             container(
                 Row::with_children(triggers)
@@ -281,7 +287,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
             .height(LIST_HEIGHT)
             .width(tabs.width)
             .style(move |theme| self::list(theme, variant))
-            .into()
+            ._boxed()
         };
 
         let list = Roving::new(list)
@@ -295,28 +301,28 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<Tabs<'a, T, Message
         let has_content = tabs.content.is_some();
 
         // `gap-2`
+        let mut children: Vec<Element<'a, Message>> = vec![list._boxed()];
+        if let Some(content) = tabs.content {
+            children.push(content);
+        }
         if vertical {
-            Row::new()
-                .push(list)
-                .push(tabs.content)
+            Row::with_children(children)
                 .spacing(8)
                 .width(if has_content {
                     Length::Fill
                 } else {
                     Length::Shrink
                 })
-                .into()
+                ._boxed()
         } else {
-            Column::new()
-                .push(list)
-                .push(tabs.content)
+            Column::with_children(children)
                 .spacing(8)
                 .width(if fill || has_content {
                     Length::Fill
                 } else {
                     Length::Shrink
                 })
-                .into()
+                ._boxed()
         }
     }
 }
@@ -329,26 +335,24 @@ fn trigger_label<'a, Message: 'a>(
 ) -> Element<'a, Message> {
     let hidden = move |_: &Theme| text::Style {
         color: Some(Color::TRANSPARENT),
+        selection: None,
     };
 
-    Row::new()
-        .push(icon.map(|icon| {
-            let icon = icon.sized(16);
-
-            if visible { icon } else { icon.style(hidden) }
-        }))
-        .push({
-            let label = text(label)
-                .size(style::text::SM)
-                .font(font::medium())
-                .line_height(iced::Pixels(20.0))
-                .wrapping(text::Wrapping::None);
-
-            if visible { label } else { label.style(hidden) }
-        })
+    let mut children: Vec<Element<'a, Message>> = Vec::new();
+    if let Some(icon) = icon {
+        let icon = icon.sized(16);
+        children.push(if visible { icon } else { icon.style(hidden) }._boxed());
+    }
+    let label = text(label)
+        .size(style::text::SM)
+        .font(font::medium())
+        .line_height(iced::Pixels(20.0))
+        .wrapping(text::Wrapping::None);
+    children.push(if visible { label } else { label.style(hidden) }._boxed());
+    Row::with_children(children)
         .spacing(6)
         .align_y(Alignment::Center)
-        .into()
+        ._boxed()
 }
 
 /// The style of the tab list.
@@ -442,34 +446,27 @@ struct Ghost<'a, Message> {
     content: Element<'a, Message>,
 }
 
+impl<Message> Meta for Ghost<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Ghost<'_, Message> {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> iced::Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits);
     }
 
     fn draw(
@@ -478,7 +475,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Ghost<'_, Message> {
         _renderer: &mut iced::Renderer,
         _theme: &Theme,
         _style: &renderer::Style,
-        _layout: Layout<'_>,
+        _layout: Layout,
         _cursor: iced::mouse::Cursor,
         _viewport: &iced::Rectangle,
     ) {
@@ -494,66 +491,53 @@ struct ActiveLine<'a, Message> {
     vertical: bool,
 }
 
+impl<Message> Meta for ActiveLine<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for ActiveLine<'_, Message> {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> iced::Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> iced::Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &iced::Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn iced::advanced::widget::Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &iced::Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: iced::mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn iced::advanced::Clipboard,
         shell: &mut iced::advanced::Shell<'_, Message>,
         viewport: &iced::Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -562,14 +546,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ActiveLine<'_, Message>
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: iced::mouse::Cursor,
         viewport: &iced::Rectangle,
     ) {
         use iced::advanced::Renderer as _;
 
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
 
         if !self.active {
@@ -604,13 +587,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ActiveLine<'_, Message>
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: iced::mouse::Cursor,
         viewport: &iced::Rectangle,
         renderer: &iced::Renderer,
     ) -> iced::mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 }

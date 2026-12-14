@@ -1,6 +1,7 @@
 //! Typing with an input method editor (IME), like the Japanese ones: the
 //! text inputs must ask the window for the IME where their caret is, show
 //! the text being composed and take the text committed.
+use iced::advanced::Widget as _;
 use iced::advanced::input_method::{self, InputMethod};
 use iced::advanced::widget;
 use iced::keyboard::{self, Key, key::Named};
@@ -8,8 +9,6 @@ use iced::widget::{column, container, text};
 use iced::{Element, Event, Point, Rectangle, Size, Theme, mouse, window};
 use iced_test::runtime::{UserInterface, user_interface};
 use iced_test::selector::Selector;
-
-use iced::advanced::renderer::Headless as _;
 
 /// A headless user interface that keeps the [`InputMethod`] its widgets
 /// ask for, rebuilt from `view` after every batch of events.
@@ -30,12 +29,11 @@ impl<S, Message: Clone + 'static> Ui<S, Message> {
     fn new(state: S, view: fn(&S) -> Element<'_, Message>, apply: fn(&mut S, Message)) -> Self {
         shadcn_iced::animation::set_enabled(false);
 
-        let renderer = iced::futures::executor::block_on(iced::Renderer::new(
-            iced::Font::with_name("Fira Sans"),
-            iced::Pixels(16.0),
-            None,
-        ))
-        .expect("a headless renderer");
+        let renderer = iced::Renderer::new(iced::advanced::renderer::Settings {
+            font: iced::Font::new("Fira Sans"),
+            text_size: iced::Pixels(16.0),
+            ..Default::default()
+        });
 
         let mut ui = Self {
             state,
@@ -75,13 +73,18 @@ impl<S, Message: Clone + 'static> Ui<S, Message> {
         let mut messages = Vec::new();
 
         let state = self.with(|ui, renderer| {
+            let mut bus = iced::advanced::shell::Bus::new();
             let (state, _) = ui.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 events,
                 cursor,
                 renderer,
-                &mut iced::advanced::clipboard::Null,
-                &mut messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                messages.push(message);
+            }
 
             state
         });
@@ -267,7 +270,7 @@ fn apply(form: &mut Form, message: Message) {
 fn page(content: Element<'_, Message>) -> Element<'_, Message> {
     container(column![text("Outside"), content].spacing(20))
         .padding(20)
-        .into()
+        ._boxed()
 }
 
 fn input(form: &Form) -> Element<'_, Message> {
@@ -382,13 +385,15 @@ fn a_textarea_takes_japanese() {
     fn view(notes: &Notes) -> Element<'_, shadcn_iced::textarea::Action> {
         container(column![
             text("Outside"),
-            shadcn_iced::textarea::textarea(&notes.content)
-                .placeholder("Notes")
-                .on_action(|action| action)
-                .width(300),
+            iced::Element::from(
+                shadcn_iced::textarea::textarea(&notes.content)
+                    .placeholder("Notes")
+                    .on_action(|action| action)
+                    .width(300)
+            ),
         ])
         .padding(20)
-        .into()
+        ._boxed()
     }
 
     fn apply(notes: &mut Notes, action: shadcn_iced::textarea::Action) {
@@ -421,13 +426,13 @@ fn a_textarea_takes_japanese() {
 #[test]
 fn an_input_in_a_dialog_takes_japanese() {
     fn view(form: &Form) -> Element<'_, Message> {
-        shadcn_iced::dialog::dialog(page(text("Base").into()), true)
+        shadcn_iced::dialog::dialog(page(text("Base")._boxed()), true)
             .title("Edit profile")
-            .content(
+            .content(iced::Element::from(
                 shadcn_iced::input::input("Name", &form.value)
                     .on_input(Message::Value)
                     .on_submit(Message::Submit),
-            )
+            ))
             .on_close(Message::Close)
             .into()
     }
@@ -459,16 +464,16 @@ fn an_input_in_a_dialog_takes_japanese() {
 fn a_command_takes_japanese() {
     fn view(form: &Form) -> Element<'_, Message> {
         page(
-            container(
+            container(iced::Element::from(
                 shadcn_iced::command::command(&form.value, Message::Value)
                     .placeholder("Search commands")
                     .items([
                         shadcn_iced::command::item("設定").on_select(Message::Select(1)),
                         shadcn_iced::command::item("日本語の設定").on_select(Message::Select(2)),
                     ]),
-            )
+            ))
             .width(300)
-            .into(),
+            ._boxed(),
         )
     }
 
@@ -536,10 +541,12 @@ fn a_one_time_password_takes_full_width_digits() {
         page(
             column![
                 text("Code"),
-                shadcn_iced::input_otp::input_otp(6, &form.value, Message::Value)
-                    .on_submit(Message::Submit),
+                iced::Element::from(
+                    shadcn_iced::input_otp::input_otp(6, &form.value, Message::Value)
+                        .on_submit(Message::Submit)
+                ),
             ]
-            .into(),
+            ._boxed(),
         )
     }
 
@@ -575,10 +582,12 @@ fn a_one_time_password_leaves_the_keys_of_the_ime() {
         page(
             column![
                 text("Code"),
-                shadcn_iced::input_otp::input_otp(6, &form.value, Message::Value)
-                    .on_submit(Message::Submit),
+                iced::Element::from(
+                    shadcn_iced::input_otp::input_otp(6, &form.value, Message::Value)
+                        .on_submit(Message::Submit)
+                ),
             ]
-            .into(),
+            ._boxed(),
         )
     }
 

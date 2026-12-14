@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::prelude::lucide;
 use shadcn_iced::toggle::{Size, Variant};
@@ -30,27 +31,30 @@ pub fn get(id: &str) -> Option<Fixture> {
             let current = selected.map(str::to_owned);
 
             column![
-                toggle_group(&on, move |value: &'static str| {
-                    if current.as_deref() == Some(value) {
-                        Msg::Set("align", Value::None)
-                    } else {
-                        Msg::Set("align", Value::from(value))
-                    }
-                })
-                .label("left", "Left")
-                .label("center", "Center")
-                .label("right", "Right")
-                .variant(Variant::Outline)
-                .spacing(0.0),
+                iced::Element::from(
+                    toggle_group(&on, move |value: &'static str| {
+                        if current.as_deref() == Some(value) {
+                            Msg::Set("align", Value::None)
+                        } else {
+                            Msg::Set("align", Value::from(value))
+                        }
+                    })
+                    .label("left", "Left")
+                    .label("center", "Center")
+                    .label("right", "Right")
+                    .variant(Variant::Outline)
+                    .spacing(0.0)
+                ),
                 text(format!("Selected: {}", selected.unwrap_or("none")))
                     .size(14)
                     .line_height(iced::Pixels(20.0))
                     .style(|theme: &Theme| text::Style {
+                        selection: None,
                         color: Some(tokens(theme).palette.muted_foreground),
                     }),
             ]
             .spacing(12)
-            .into()
+            ._boxed()
         }),
         "sizes" => Fixture::new(|store| {
             let outline = |size| {
@@ -60,10 +64,14 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .spacing(0.0)
             };
 
-            row![outline(Size::Sm), outline(Size::Default), outline(Size::Lg),]
-                .spacing(16)
-                .align_y(Center)
-                .into()
+            row![
+                iced::Element::from(outline(Size::Sm)),
+                iced::Element::from(outline(Size::Default)),
+                iced::Element::from(outline(Size::Lg)),
+            ]
+            .spacing(16)
+            .align_y(Center)
+            ._boxed()
         }),
         "spacing" => {
             Fixture::new(|store| formatting(store).variant(Variant::Outline).into()).init(|store| {

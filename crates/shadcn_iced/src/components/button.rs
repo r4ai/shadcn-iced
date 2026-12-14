@@ -19,6 +19,8 @@ use shadcn_iced_core::primitive::{Pressable, underline};
 use shadcn_iced_core::theme::{alpha, mix, tokens};
 use shadcn_iced_core::{Element, font, style};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Row, text};
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
@@ -174,6 +176,8 @@ pub struct Button<'a, Message> {
     expanded: bool,
 }
 
+impl<'a, Message> iced::advanced::widget::Meta for Button<'a, Message> {}
+
 /// Creates a [`Button`] with a text label.
 pub fn button<'a, Message: Clone + 'a>(label: impl Into<String>) -> Button<'a, Message> {
     Button::from_content(Content::Label(label.into()))
@@ -208,8 +212,10 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
     }
 
     /// Creates a [`Button`] with arbitrary content.
-    pub fn new(content: impl Into<Element<'a, Message>>) -> Self {
-        Self::from_content(Content::Custom(content.into()))
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        Self::from_content(Content::Custom(content._boxed()))
     }
 
     /// Sets the message produced when the button is pressed.
@@ -343,15 +349,21 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
                 .line_height(size.line_height())
                 .font(font::medium())
                 .wrapping(text::Wrapping::None)
-                .into(),
-            Content::Icon(icon) => icon.sized(icon_size).into(),
+                ._boxed(),
+            Content::Icon(icon) => icon.sized(icon_size)._boxed(),
             Content::Custom(element) => element,
         };
 
-        let content = Row::new()
-            .push(button.leading.map(|icon| icon.sized(icon_size)))
-            .push(label)
-            .push(button.trailing.map(|icon| icon.sized(icon_size)))
+        let mut children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(icon) = button.leading {
+            children.push(icon.sized(icon_size)._boxed());
+        }
+        children.push(label);
+        if let Some(icon) = button.trailing {
+            children.push(icon.sized(icon_size)._boxed());
+        }
+
+        let content = Row::with_children(children)
             .spacing(size.gap())
             .align_y(Alignment::Center)
             .height(Length::Fill);
@@ -383,9 +395,9 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
             iced::widget::container(content)
                 .center_x(Length::Fill)
                 .height(Length::Fill)
-                .into()
+                ._boxed()
         } else {
-            content.into()
+            content._boxed()
         };
 
         // `hover:underline underline-offset-4`
@@ -397,7 +409,7 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
                     right: padding.right,
                     ..Padding::ZERO
                 })
-                .into()
+                ._boxed()
         } else {
             content
         };
@@ -496,7 +508,7 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
                     ring
                 })
             })
-            .into()
+            ._boxed()
     }
 }
 

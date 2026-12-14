@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::code_block::{Line, Size, Variant, code_block};
 use shadcn_iced::prelude::lucide;
@@ -27,7 +28,10 @@ const ERROR: &str = "TypeError: Cannot read properties of undefined (reading 'ma
 
 /// `w-full max-w-md`
 fn md(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    container(content).width(Fill).max_width(448).into()
+    container(content)
+        .width(Fill)
+        .width(iced::Length::Fit.max(448))
+        ._boxed()
 }
 
 pub fn get(id: &str) -> Option<Fixture> {

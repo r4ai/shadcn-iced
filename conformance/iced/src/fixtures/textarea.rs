@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, edit};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::textarea::textarea;
 use shadcn_iced::tokens;
@@ -31,11 +32,12 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .size(14)
                     .line_height(shadcn_iced::style::text::leading(14.0))
                     .style(|theme: &Theme| text::Style {
+                        selection: None,
                         color: Some(tokens(theme).palette.muted_foreground),
                     }),
                 ]
                 .spacing(12)
-                .into(),
+                ._boxed(),
             )
         })
         .init(|store| {
@@ -45,12 +47,14 @@ pub fn get(id: &str) -> Option<Fixture> {
             narrow(
                 column![
                     editable(store, "value", false),
-                    textarea::<Msg>(store.editor("disabled")).placeholder(PLACEHOLDER),
+                    iced::Element::from(
+                        textarea::<Msg>(store.editor("disabled")).placeholder(PLACEHOLDER)
+                    ),
                     editable(store, "invalid", true),
                     editable(store, "lines", false),
                 ]
                 .spacing(12)
-                .into(),
+                ._boxed(),
             )
         })
         .init(|store| {
@@ -74,5 +78,5 @@ fn editable<'a>(store: &'a Store, key: &'static str, invalid: bool) -> Element<'
 
 /// The page of the fixture is 768px wide (the `md` breakpoint), in a `w-80`.
 fn narrow(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    iced::widget::container(content).width(320).into()
+    iced::widget::container(content).width(320)._boxed()
 }

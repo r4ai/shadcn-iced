@@ -25,4 +25,5 @@ pub use theme::{Mode, Palette, Tokens, tokens};
 
 /// A convenient alias for an [`iced::Element`] using the default theme and
 /// renderer.
-pub type Element<'a, Message> = iced::Element<'a, Message>;
+pub type Element<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> =
+    iced::Element<'a, Message, Theme, Renderer>;

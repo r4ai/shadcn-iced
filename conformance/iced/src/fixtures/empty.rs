@@ -19,15 +19,15 @@ pub fn get(id: &str) -> Option<Fixture> {
                 )
                 .content(
                     row![
-                        button("Create Project").on_press(Msg::Noop),
-                        button("Import Project")
+                        iced::Element::from(button("Create Project").on_press(Msg::Noop)),
+                        iced::Element::from(button("Import Project")
                             .variant(Variant::Outline)
-                            .on_press(Msg::Noop),
+                            .on_press(Msg::Noop)),
                     ]
                     .spacing(8),
                 )
                 .extra(
-                    Button::new(
+                    iced::Element::from(Button::new(
                         row![
                             text("Learn More")
                                 .size(12.8)
@@ -40,7 +40,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     )
                     .variant(Variant::Link)
                     .size(Size::Sm)
-                    .on_press(Msg::Noop),
+                    .on_press(Msg::Noop)),
                 )
                 .into()
         }),
@@ -48,12 +48,12 @@ pub fn get(id: &str) -> Option<Fixture> {
             empty::<Msg>("Cloud Storage Empty")
                 .icon(lucide::CLOUD)
                 .description("Upload files to your cloud storage to access them anywhere.")
-                .content(
+                .content(iced::Element::from(
                     button("Upload Files")
                         .variant(Variant::Outline)
                         .size(Size::Sm)
                         .on_press(Msg::Noop),
-                )
+                ))
                 .bordered(true)
                 .into()
         }),
@@ -61,22 +61,22 @@ pub fn get(id: &str) -> Option<Fixture> {
             empty::<Msg>("No Notifications")
                 .icon(lucide::BELL)
                 .description("You're all caught up. New notifications will appear here.")
-                .content(
+                .content(iced::Element::from(
                     button("Refresh")
                         .icon(lucide::REFRESH_CCW)
                         .variant(Variant::Outline)
                         .on_press(Msg::Noop),
-                )
+                ))
                 .muted(true)
                 .into()
         }),
         "avatar" => Fixture::new(|_| {
             empty::<Msg>("User Offline")
-                .media(avatar("LR").diameter(48.0))
+                .media(iced::Element::from(avatar("LR").diameter(48.0)))
                 .description(
                     "This user is currently offline. You can leave a message to notify them or try again later.",
                 )
-                .content(button("Leave Message").size(Size::Sm).on_press(Msg::Noop))
+                .content(iced::Element::from(button("Leave Message").size(Size::Sm).on_press(Msg::Noop)))
                 .into()
         }),
         _ => return None,
@@ -86,6 +86,7 @@ pub fn get(id: &str) -> Option<Fixture> {
 /// `text-muted-foreground`
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
+        selection: None,
         color: Some(shadcn_iced::tokens(theme).palette.muted_foreground),
     }
 }

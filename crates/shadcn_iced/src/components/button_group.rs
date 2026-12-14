@@ -22,6 +22,7 @@ use super::button::Button;
 
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, space, text};
 use iced::{Background, Length, Theme};
 
@@ -111,7 +112,7 @@ impl<'a, Message: Clone + 'a> From<ButtonGroup<'a, Message>> for Element<'a, Mes
         // before the next one.
         let mut items = items.into_iter().rev();
         let Some((last, mut gap)) = items.next() else {
-            return Row::new().into();
+            return Row::<Element<'a, Message>>::new()._boxed();
         };
 
         items.fold(last, |next, (item, spacing)| {
@@ -119,11 +120,11 @@ impl<'a, Message: Clone + 'a> From<ButtonGroup<'a, Message>> for Element<'a, Mes
                 Orientation::Horizontal => Row::with_children([item, next])
                     .spacing(gap)
                     .height(Length::Shrink)
-                    .into(),
+                    ._boxed(),
                 Orientation::Vertical => Column::with_children([item, next])
                     .spacing(gap)
                     .width(Length::Shrink)
-                    .into(),
+                    ._boxed(),
             };
 
             gap = spacing;
@@ -164,7 +165,7 @@ fn segment<'a, Message: 'a>(
                 ..container::Style::default()
             }
         })
-        .into()
+        ._boxed()
 }
 
 /// `ButtonGroupSeparator`: a `bg-input` line, inset by `my-px`.
@@ -197,5 +198,5 @@ fn separator<'a, Message: 'a>(vertical: bool) -> Element<'a, Message> {
         } else {
             Length::Fill
         })
-        .into()
+        ._boxed()
 }

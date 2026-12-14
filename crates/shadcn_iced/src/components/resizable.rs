@@ -6,19 +6,21 @@
 //! <kbd>End</kbd>.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced::resizable::resizable;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! resizable(iced::widget::text("One"), iced::widget::text("Two")).grip(true).into()
+//! resizable(iced::widget::text("One"), iced::widget::text("Two")).grip(true)._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::Split;
 use shadcn_iced_core::primitive::split::Style;
 use shadcn_iced_core::{Element, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Shell, overlay};
 use iced::{Background, Event, Length, Rectangle, Size, Theme, Vector, border, mouse};
 
 pub use shadcn_iced_core::primitive::split::Axis;
@@ -33,8 +35,8 @@ pub struct Resizable<'a, Message> {
 /// Creates two resizable panels separated by a draggable handle
 /// (`ResizableHandle`: a `w-px bg-border` line).
 pub fn resizable<'a, Message: 'a>(
-    first: impl Into<Element<'a, Message>>,
-    second: impl Into<Element<'a, Message>>,
+    first: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    second: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Resizable<'a, Message> {
     Resizable {
         split: Split::new(first, second, style),
@@ -109,6 +111,8 @@ pub fn style(theme: &Theme) -> Style {
     }
 }
 
+impl<Message> Meta for Resizable<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> {
     fn tag(&self) -> tree::Tag {
         Widget::<Message, Theme, iced::Renderer>::tag(&self.split)
@@ -118,31 +122,23 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
         Widget::<Message, Theme, iced::Renderer>::state(&self.split)
     }
 
-    fn children(&self) -> Vec<Tree> {
-        Widget::<Message, Theme, iced::Renderer>::children(&self.split)
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        Widget::<Message, Theme, iced::Renderer>::diff(&self.split, tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        Widget::<Message, Theme, iced::Renderer>::diff(&mut self.split, tree);
     }
 
     fn size(&self) -> Size<Length> {
         Widget::<Message, Theme, iced::Renderer>::size(&self.split)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
         Widget::<Message, Theme, iced::Renderer>::layout(&mut self.split, tree, renderer, limits)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
@@ -150,6 +146,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
             &mut self.split,
             tree,
             layout,
+            viewport,
             renderer,
             operation,
         );
@@ -159,10 +156,9 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -173,7 +169,6 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -185,7 +180,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -207,7 +202,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
         }
 
         // The handle sits at the end of the first panel.
-        let Some(first) = layout.children().next() else {
+        let Some((first, _)) = layout.iter(&tree.children).next() else {
             return;
         };
 
@@ -245,7 +240,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
@@ -263,11 +258,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
         Widget::<Message, Theme, iced::Renderer>::overlay(
             &mut self.split,
             tree,
@@ -275,12 +271,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Resizable<'_, Message> 
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
 
 impl<'a, Message: 'a> From<Resizable<'a, Message>> for Element<'a, Message> {
     fn from(resizable: Resizable<'a, Message>) -> Self {
-        Element::new(resizable)
+        resizable._boxed()
     }
 }

@@ -15,6 +15,7 @@ use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::{Element, font, math, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Row, container, text};
 use iced::{Alignment, Length, Padding, Theme};
 
@@ -123,7 +124,7 @@ fn step<'a, Message: Clone + 'a>(
     });
 
     // A link styled as a button, focusable like one.
-    button::focus_ring(pressable, move |t| size.radius(t)).into()
+    button::focus_ring(pressable, move |t| size.radius(t))._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Message> {
@@ -167,10 +168,11 @@ impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Mess
                     None => container(lucide::ELLIPSIS.sized(16).style(|theme: &Theme| {
                         iced::widget::text::Style {
                             color: Some(tokens(theme).palette.foreground),
+                            selection: None,
                         }
                     }))
                     .center(32)
-                    .into(),
+                    ._boxed(),
                 });
             }
         }
@@ -185,7 +187,7 @@ impl<'a, Message: Clone + 'a> From<Pagination<'a, Message>> for Element<'a, Mess
         }
 
         // `mx-auto flex w-full justify-center`
-        container(row).center_x(Length::Fill).into()
+        container(row).center_x(Length::Fill)._boxed()
     }
 }
 

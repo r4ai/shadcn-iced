@@ -25,6 +25,7 @@ use shadcn_iced_core::primitive::Roving;
 use shadcn_iced_core::primitive::roving::Keys;
 
 use iced::Length;
+use iced::advanced::Widget as _;
 use iced::widget::Row;
 
 /// A toggle group. See the [module documentation](self).
@@ -221,7 +222,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
                     .width(group.width),
             )
             .keys(Keys::Vertical)
-            .into()
+            ._boxed()
         } else {
             Roving::new(
                 Row::with_children(items)
@@ -229,7 +230,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
                     .width(group.width),
             )
             .keys(Keys::Horizontal)
-            .into()
+            ._boxed()
         }
     }
 }

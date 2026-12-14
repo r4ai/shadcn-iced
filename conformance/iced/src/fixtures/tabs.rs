@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, set};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::prelude::lucide;
 use shadcn_iced::tabs::{Orientation, Variant, tabs};
@@ -90,14 +91,14 @@ fn account(s: &Store) -> Element<'_, Msg> {
         _ => "Make changes to your account here.",
     };
 
-    container(
+    container(iced::Element::from(
         tabs(s.str("tab"), set("tab"))
             .tab("account", "Account")
             .tab("password", "Password")
             .content(muted(content)),
-    )
+    ))
     .width(400)
-    .into()
+    ._boxed()
 }
 
 /// `text-sm text-muted-foreground`
@@ -106,6 +107,7 @@ fn muted(content: &str) -> iced::widget::Text<'_> {
         .size(14)
         .line_height(iced::Pixels(20.0))
         .style(|theme: &Theme| text::Style {
+            selection: None,
             color: Some(tokens(theme).palette.muted_foreground),
         })
 }

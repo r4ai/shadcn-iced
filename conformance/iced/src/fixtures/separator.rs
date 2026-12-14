@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::font;
 use shadcn_iced::separator::{separator, vertical_separator};
@@ -25,8 +26,8 @@ pub fn get(id: &str) -> Option<Fixture> {
                 ),
             ]
             .spacing(16)
-            .max_width(384)
-            .into()
+            .width(iced::Length::Fit.max(384))
+            ._boxed()
         }),
         "vertical" => Fixture::new(|_| {
             row![
@@ -39,7 +40,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(16)
             .height(20)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "list" => Fixture::new(|_| {
             column![
@@ -50,8 +51,8 @@ pub fn get(id: &str) -> Option<Fixture> {
                 entry("Item 3", "Value 3"),
             ]
             .spacing(8)
-            .max_width(384)
-            .into()
+            .width(iced::Length::Fit.max(384))
+            ._boxed()
         }),
         _ => return None,
     })
@@ -65,6 +66,7 @@ fn sm<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
 /// `text-muted-foreground`
 fn muted(theme: &Theme) -> text::Style {
     text::Style {
+        selection: None,
         color: Some(shadcn_iced::tokens(theme).palette.muted_foreground),
     }
 }
@@ -73,5 +75,5 @@ fn muted(theme: &Theme) -> text::Style {
 fn entry<'a>(key: &'a str, value: &'a str) -> Element<'a, Msg> {
     row![sm(key), space::horizontal(), sm(value).style(muted)]
         .align_y(Center)
-        .into()
+        ._boxed()
 }

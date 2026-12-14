@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::accordion::accordion;
 
@@ -12,7 +13,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             s.set("open", "0");
         }),
         "multiple" => Fixture::new(|_| {
-            container(
+            container(iced::Element::from(
                 accordion()
                     .open_item(
                         "Product Information",
@@ -22,34 +23,34 @@ pub fn get(id: &str) -> Option<Fixture> {
                         "Return Policy",
                         body("Returns are accepted within 30 days."),
                     ),
-            )
+            ))
             .width(Fill)
-            .max_width(512)
-            .into()
+            .width(iced::Length::Fit.max(512))
+            ._boxed()
         }),
         "disabled" => Fixture::new(|_| {
-            container(
+            container(iced::Element::from(
                 accordion()
                     .item("Account history", body("View your complete history."))
                     .disabled_item("Premium feature", body("Upgrade your plan to see this."))
                     .item("Update your email", body("Change it in your settings.")),
-            )
+            ))
             .width(Fill)
-            .max_width(512)
-            .into()
+            .width(iced::Length::Fit.max(512))
+            ._boxed()
         }),
         "borders" => Fixture::new(|s| {
-            container(
+            container(iced::Element::from(
                 accordion()
                     .single(open(s), set_open)
                     .bordered(true)
                     .item("How does billing work?", body("Monthly and annual plans."))
                     .item("Is my data secure?", body("Yes. Everything is encrypted."))
                     .item("Which integrations exist?", body("Over 500 popular tools.")),
-            )
+            ))
             .width(Fill)
-            .max_width(512)
-            .into()
+            .width(iced::Length::Fit.max(512))
+            ._boxed()
         })
         .init(|s| {
             s.set("open", "0");
@@ -60,7 +61,7 @@ pub fn get(id: &str) -> Option<Fixture> {
 
 /// `max-w-lg`, one item open at a time.
 fn product(s: &Store) -> Element<'_, Msg> {
-    container(
+    container(iced::Element::from(
         accordion()
             .single(open(s), set_open)
             .item(
@@ -72,10 +73,10 @@ fn product(s: &Store) -> Element<'_, Msg> {
                 body("Returns are accepted within 30 days."),
             )
             .item("Contact Us", body("Reach us by email or chat.")),
-    )
+    ))
     .width(Fill)
-    .max_width(512)
-    .into()
+    .width(iced::Length::Fit.max(512))
+    ._boxed()
 }
 
 /// The index of the open item.

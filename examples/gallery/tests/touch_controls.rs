@@ -1,6 +1,7 @@
 //! Controls used with touch and with the keyboard: taps press, drags and
 //! other fingers do not, a lifted finger hovers nothing, and Tab and the
 //! arrow keys reach every control.
+use iced::advanced::Widget as _;
 use std::cell::Cell;
 
 use iced::keyboard::{self, Key, Modifiers, key::Named};
@@ -299,13 +300,15 @@ fn tab_leaves_a_textarea() {
 
     let mut ui = page(
         column![
-            shadcn_iced::textarea::textarea(content)
-                .placeholder("Message")
-                .on_action(|_| Message::Edit),
-            shadcn_iced::button::button("Send").on_press(Message::Go),
+            iced::Element::from(
+                shadcn_iced::textarea::textarea(content)
+                    .placeholder("Message")
+                    .on_action(|_| Message::Edit)
+            ),
+            iced::Element::from(shadcn_iced::button::button("Send").on_press(Message::Go)),
         ]
         .spacing(20)
-        .into(),
+        ._boxed(),
     );
 
     // Clicks the textarea, above the button.
@@ -358,6 +361,9 @@ fn a_tap_presses_in_scrolled_content() {
     let _ = ui.simulate([Event::Mouse(mouse::Event::WheelScrolled {
         delta: mouse::ScrollDelta::Pixels { x: 0.0, y: -400.0 },
     })]);
+    // HEAD's simulator only refreshes a scrollable's translation on a
+    // redraw, which `simulate` does not do: draw, like a frame would.
+    ui.draw(&iced::Theme::Light);
 
     let at = Point::new(50.0, 200.0);
     ui.point_at(at);

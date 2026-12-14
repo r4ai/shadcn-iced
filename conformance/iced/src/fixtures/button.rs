@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Size, Variant, button, icon_button};
 use shadcn_iced::prelude::lucide;
@@ -24,14 +25,14 @@ pub fn get(id: &str) -> Option<Fixture> {
             };
 
             row![
-                outline("Extra Small", Size::Xs),
-                outline("Small", Size::Sm),
-                outline("Default", Size::Default),
-                outline("Large", Size::Lg),
+                iced::Element::from(outline("Extra Small", Size::Xs)),
+                iced::Element::from(outline("Small", Size::Sm)),
+                iced::Element::from(outline("Default", Size::Default)),
+                iced::Element::from(outline("Large", Size::Lg)),
             ]
             .spacing(8)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "icon-sizes" => Fixture::new(|_| {
             let outline = |size| {
@@ -42,51 +43,59 @@ pub fn get(id: &str) -> Option<Fixture> {
             };
 
             row![
-                outline(Size::IconXs),
-                outline(Size::IconSm),
-                outline(Size::Icon),
-                outline(Size::IconLg),
+                iced::Element::from(outline(Size::IconXs)),
+                iced::Element::from(outline(Size::IconSm)),
+                iced::Element::from(outline(Size::Icon)),
+                iced::Element::from(outline(Size::IconLg)),
             ]
             .spacing(8)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "with-icon" => Fixture::new(|_| {
             row![
-                button("New Branch")
-                    .variant(Variant::Outline)
-                    .icon(lucide::GIT_BRANCH)
-                    .on_press(Msg::Noop),
-                button("Send")
-                    .trailing_icon(lucide::SEND)
-                    .on_press(Msg::Noop),
+                iced::Element::from(
+                    button("New Branch")
+                        .variant(Variant::Outline)
+                        .icon(lucide::GIT_BRANCH)
+                        .on_press(Msg::Noop)
+                ),
+                iced::Element::from(
+                    button("Send")
+                        .trailing_icon(lucide::SEND)
+                        .on_press(Msg::Noop)
+                ),
             ]
             .spacing(8)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "disabled" => Fixture::new(|_| {
             row![
-                button("Disabled").disabled(true),
-                button("Outline").variant(Variant::Outline).disabled(true),
+                iced::Element::from(button("Disabled").disabled(true)),
+                iced::Element::from(button("Outline").variant(Variant::Outline).disabled(true)),
             ]
             .spacing(8)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "keyboard" => Fixture::new(|_| {
             row![
-                button("Button").on_press(Msg::Noop),
-                button("Outline")
-                    .variant(Variant::Outline)
-                    .on_press(Msg::Noop),
-                button("Destructive")
-                    .variant(Variant::Destructive)
-                    .on_press(Msg::Noop),
+                iced::Element::from(button("Button").on_press(Msg::Noop)),
+                iced::Element::from(
+                    button("Outline")
+                        .variant(Variant::Outline)
+                        .on_press(Msg::Noop)
+                ),
+                iced::Element::from(
+                    button("Destructive")
+                        .variant(Variant::Destructive)
+                        .on_press(Msg::Noop)
+                ),
             ]
             .spacing(8)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         _ => return None,
     })

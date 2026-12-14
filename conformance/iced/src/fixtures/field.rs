@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, set};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::field::{Orientation, field, field_group, field_separator, field_set};
 use shadcn_iced::input::input;
@@ -11,7 +12,9 @@ pub fn get(id: &str) -> Option<Fixture> {
             narrow({
                 field(
                     "Username",
-                    input("Max Leiter", store.str("username")).on_input(set("username")),
+                    iced::Element::from(
+                        input("Max Leiter", store.str("username")).on_input(set("username")),
+                    ),
                 )
                 .description("Choose a unique username for your account.")
                 .into()
@@ -21,9 +24,11 @@ pub fn get(id: &str) -> Option<Fixture> {
             narrow({
                 field(
                     "Username",
-                    input("Max Leiter", store.str("username"))
-                        .on_input(set("username"))
-                        .invalid(true),
+                    iced::Element::from(
+                        input("Max Leiter", store.str("username"))
+                            .on_input(set("username"))
+                            .invalid(true),
+                    ),
                 )
                 .error("Username is already taken.")
                 .into()
@@ -31,17 +36,20 @@ pub fn get(id: &str) -> Option<Fixture> {
         }),
         "disabled" => Fixture::new(|_| {
             narrow({
-                field("Username", input::<Msg>("Max Leiter", ""))
-                    .description("Choose a unique username for your account.")
-                    .disabled(true)
-                    .into()
+                field(
+                    "Username",
+                    iced::Element::from(input::<Msg>("Max Leiter", "")),
+                )
+                .description("Choose a unique username for your account.")
+                .disabled(true)
+                .into()
             })
         }),
         "horizontal" => Fixture::new(|store| {
             narrow({
                 field(
                     "Multi-factor authentication",
-                    switch(store.bool("mfa")).on_toggle(set("mfa")),
+                    iced::Element::from(switch(store.bool("mfa")).on_toggle(set("mfa"))),
                 )
                 .description("Enable multi-factor authentication.")
                 .orientation(Orientation::Responsive)
@@ -52,14 +60,18 @@ pub fn get(id: &str) -> Option<Fixture> {
             narrow({
                 field_set("Address Information")
                     .description("We need your address to deliver your order.")
-                    .push(field(
+                    .push(iced::Element::from(field(
                         "Street Address",
-                        input("123 Main St", store.str("street")).on_input(set("street")),
-                    ))
-                    .push(field(
+                        iced::Element::from(
+                            input("123 Main St", store.str("street")).on_input(set("street")),
+                        ),
+                    )))
+                    .push(iced::Element::from(field(
                         "City",
-                        input("New York", store.str("city")).on_input(set("city")),
-                    ))
+                        iced::Element::from(
+                            input("New York", store.str("city")).on_input(set("city")),
+                        ),
+                    )))
                     .into()
             })
         }),
@@ -68,17 +80,21 @@ pub fn get(id: &str) -> Option<Fixture> {
                 field_group([
                     field(
                         "Email",
-                        input("m@example.com", store.str("email")).on_input(set("email")),
+                        iced::Element::from(
+                            input("m@example.com", store.str("email")).on_input(set("email")),
+                        ),
                     )
                     .into(),
                     field_separator(Some("Or continue with")),
                     field(
                         "Phone",
-                        input("+1 555 0100", store.str("phone")).on_input(set("phone")),
+                        iced::Element::from(
+                            input("+1 555 0100", store.str("phone")).on_input(set("phone")),
+                        ),
                     )
                     .into(),
                 ])
-                .into()
+                ._boxed()
             })
         }),
         _ => return None,
@@ -87,5 +103,5 @@ pub fn get(id: &str) -> Option<Fixture> {
 
 /// The page of the fixture is 768px wide (the `md` breakpoint), in a `w-80`.
 fn narrow(content: iced::Element<'_, Msg>) -> iced::Element<'_, Msg> {
-    iced::widget::container(content).width(320).into()
+    iced::widget::container(content).width(320)._boxed()
 }
