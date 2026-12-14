@@ -41,6 +41,7 @@ pub struct Tooltip<'a, Message> {
     align: Align,
     offset: f32,
     delay: Duration,
+    hidden: bool,
 }
 
 /// Shows `content` above `trigger` while it is hovered.
@@ -69,6 +70,7 @@ pub fn custom<'a, Message: Clone + 'a>(
         align: Align::Center,
         offset: 4.0,
         delay: Duration::ZERO,
+        hidden: false,
     }
 }
 
@@ -97,6 +99,14 @@ impl<'a, Message: Clone + 'a> Tooltip<'a, Message> {
     /// Defaults to `0`, like shadcn/ui's `TooltipProvider`.
     pub fn delay(mut self, delay: Duration) -> Self {
         self.delay = delay;
+        self
+    }
+
+    /// Never shows the tooltip while `hidden` (`hidden` of `TooltipContent`),
+    /// e.g. the tooltip of a sidebar button that is expanded. Unlike
+    /// dropping the tooltip, the trigger keeps its state (its focus).
+    pub fn hidden(mut self, hidden: bool) -> Self {
+        self.hidden = hidden;
         self
     }
 }
@@ -252,8 +262,14 @@ impl<'a, Message: Clone + 'a> From<Tooltip<'a, Message>> for Element<'a, Message
                 .into(),
         };
 
-        Anchored::new(tooltip.trigger, content)
-            .hover(tooltip.delay, Duration::ZERO)
+        let anchored = Anchored::new(tooltip.trigger, content);
+        let anchored = if tooltip.hidden {
+            anchored.open(false)
+        } else {
+            anchored.hover(tooltip.delay, Duration::ZERO)
+        };
+
+        anchored
             .track_anchor(tracker)
             .side(side)
             .align(tooltip.align)

@@ -11,7 +11,7 @@ use crate::store::Msg;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "escape" | "stays-open" => Fixture::new(|_| card()),
+        "default" | "escape" | "keyboard" | "stays-open" => Fixture::new(|_| card()),
         _ => return None,
     })
 }

@@ -162,6 +162,55 @@
           "snapshot": "moved"
         }
       ]
+    },
+    {
+      "id": "range-keyboard",
+      "description": "The thumbs of a range slider from the keyboard: End on the first stops at the second, Home on the second stops at the first, then PageDown.",
+      "viewport": [320, 56],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "first-focused" },
+        { "press": "End" },
+        { "snapshot": "first-end" },
+        { "press": "Tab" },
+        { "snapshot": "second-focused" },
+        { "press": "Home" },
+        { "snapshot": "second-home" },
+        { "press": "PageUp" },
+        { "snapshot": "second-page-up" },
+        { "press": "Shift+Tab" },
+        { "press": "PageDown" },
+        { "snapshot": "first-page-down" }
+      ]
+    },
+    {
+      "id": "range-push",
+      "description": "Dragging a thumb of a range slider into the other pushes it (Base UI's default thumbCollisionBehavior), then dragging the stack back moves the last used thumb.",
+      "viewport": [320, 56],
+      "steps": [
+        { "drag": { "from": { "at": [88, 18] }, "to": { "at": [275, 18] } } },
+        { "snapshot": "pushed" },
+        { "drag": { "from": { "at": [275, 18] }, "to": { "at": [40, 18] } } },
+        { "snapshot": "back" }
+      ]
+    },
+    {
+      "id": "steps",
+      "description": "The keys of a slider by 3 from 50, off its steps: like Base UI, an arrow moves from the value snapped to the steps, Shift with an arrow by a large step of 10, End to the end of the range off the steps.",
+      "viewport": [320, 88],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowRight" },
+        { "expect": { "visible": ["Value: 54"] } },
+        { "press": "Shift+ArrowRight" },
+        { "expect": { "visible": ["Value: 64"] } },
+        { "snapshot": "large-step" },
+        { "press": "End" },
+        { "expect": { "visible": ["Value: 100"] } },
+        { "press": "ArrowLeft" },
+        { "expect": { "visible": ["Value: 96"] } },
+        { "snapshot": "back-from-the-end" }
+      ]
     }
   ]
 }

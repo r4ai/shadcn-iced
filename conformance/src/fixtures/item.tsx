@@ -26,7 +26,7 @@ const people = [
   { username: "evilrabbit", email: "evilrabbit@vercel.com" },
 ]
 
-export default {
+const fixtures = {
   demo: () => (
     <div className="flex w-full max-w-md flex-col gap-6">
       <Item variant="outline">
@@ -208,4 +208,9 @@ export default {
       </ItemGroup>
     </div>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["demo"],
 } satisfies Fixtures

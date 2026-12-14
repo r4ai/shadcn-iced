@@ -136,7 +136,8 @@ pub enum Event {
     Skip,
     /// Go to the next question, if the current one is answered.
     Next,
-    /// Submit the answers, if the last question is answered.
+    /// Submit the answers, if the last question is answered. Before the
+    /// last question, it goes to the next one, like [`Event::Next`].
     Submit,
 }
 

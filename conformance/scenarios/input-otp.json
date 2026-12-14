@@ -22,6 +22,99 @@
     },
     { "id": "value", "viewport": [200, 64] },
     { "id": "invalid", "viewport": [260, 64] },
-    { "id": "disabled", "viewport": [260, 64] }
+    { "id": "disabled", "viewport": [260, 64] },
+    {
+      "id": "keyboard",
+      "viewport": [
+        260,
+        64
+      ],
+      "steps": [
+        {
+          "click": {
+            "at": [
+              32,
+              32
+            ]
+          }
+        },
+        {
+          "type": "12"
+        },
+        {
+          "press": "ArrowLeft"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "left"
+        },
+        {
+          "type": "9"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "replace"
+        },
+        {
+          "press": "ArrowLeft"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "press": "ArrowLeft"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "left-twice"
+        },
+        {
+          "press": "Backspace"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "backspace"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "wait": 100
+        },
+        {
+          "snapshot": "end"
+        }
+      ]
+    },
+    {
+      "id": "editing",
+      "description": "More keys in the hidden input of input-otp: Home, Delete, Control+Backspace, letters.",
+      "viewport": [260, 64],
+      "steps": [
+        { "click": { "at": [32, 32] } },
+        { "type": "1234" },
+        { "press": "Home" },
+        { "wait": 100 },
+        { "snapshot": "home" },
+        { "press": "Delete" },
+        { "wait": 100 },
+        { "snapshot": "delete" },
+        { "press": "End" },
+        { "press": "Control+Backspace" },
+        { "wait": 100 },
+        { "snapshot": "word-deleted" },
+        { "type": "ab" },
+        { "wait": 100 },
+        { "snapshot": "letters" }
+      ]
+    }
   ]
 }

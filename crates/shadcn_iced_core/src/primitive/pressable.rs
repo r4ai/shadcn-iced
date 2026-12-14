@@ -21,7 +21,8 @@
 //! barely moved (see [`Press`]). It leaves the press of a finger to its
 //! parents, so that a scrollable around it scrolls when the finger drags.
 //!
-//! It reuses [`button::Style`] and [`button::Status`], so any iced button
+//! It reuses [`button::Style`](iced::widget::button::Style) and
+//! [`button::Status`](iced::widget::button::Status), so any iced button
 //! style function works with it.
 use super::focus::{Focus, Ring};
 use super::pointer::{self, Gesture, Press};
@@ -56,6 +57,7 @@ pub struct Pressable<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer
     ring: Option<Box<dyn Fn(&Theme, Status, bool) -> Option<Ring> + 'a>>,
     outline: Option<Box<dyn Fn(&Theme, Status, bool) -> Option<Ring> + 'a>>,
     focusable: bool,
+    focusable_when_disabled: bool,
     yield_focus: bool,
     tab_stop: bool,
     enter: bool,
@@ -104,6 +106,7 @@ where
             ring: None,
             outline: None,
             focusable: false,
+            focusable_when_disabled: false,
             yield_focus: false,
             tab_stop: true,
             enter: true,
@@ -112,7 +115,9 @@ where
     }
 
     /// Moves the whole pressable down by `offset` while it is pressed
-    /// (`active:translate-y-px`).
+    /// (`active:not-aria-[haspopup]:translate-y-px`): not in the anchor of
+    /// an [`Anchored`](super::Anchored) that
+    /// [expands](super::Anchored::expands), while open.
     pub fn press_offset(mut self, offset: f32) -> Self {
         self.press_offset = offset;
         self
@@ -217,6 +222,20 @@ where
     pub fn focusable(mut self, focusable: bool) -> Self {
         self.focusable = focusable;
         self
+    }
+
+    /// Keeps a [`focusable`](Self::focusable) [`Pressable`] focusable while
+    /// it is disabled, like Base UI's `focusableWhenDisabled` (a tab): the
+    /// arrow keys of a roving group still reach it, and it shows its
+    /// focus, but it is still never pressed. Defaults to `false`.
+    pub fn focusable_when_disabled(mut self, focusable: bool) -> Self {
+        self.focusable_when_disabled = focusable;
+        self
+    }
+
+    /// Whether the [`Pressable`] can take the focus now.
+    fn takes_focus(&self) -> bool {
+        self.focusable && (!self.disabled || self.focusable_when_disabled)
     }
 
     /// Leaves the focus to the controls of the content, if it has any: a
@@ -482,7 +501,7 @@ where
             tree.state.downcast_mut::<State>().yielded = yielded;
         }
 
-        if self.focusable && !self.disabled && !tree.state.downcast_ref::<State>().yielded {
+        if self.takes_focus() && !tree.state.downcast_ref::<State>().yielded {
             let state = tree.state.downcast_mut::<State>();
             let bounds = layout.bounds();
 
@@ -597,7 +616,7 @@ where
         }
 
         if self.focusable {
-            if self.disabled || state.yielded {
+            if !self.takes_focus() || state.yielded {
                 state.focus.blur();
             } else {
                 match event {
@@ -621,7 +640,10 @@ where
                             shell.request_redraw();
                         }
 
+                        // A disabled pressable keeping the focus presses
+                        // nothing.
                         if !shell.is_event_captured()
+                            && !self.disabled
                             && let Some(on_press) = &self.on_press
                         {
                             match key {
@@ -741,7 +763,7 @@ where
         let status = self.status(state, cursor, bounds);
         let now = Instant::now();
 
-        let focused = state.focus.is_visible();
+        let focused = (!self.disabled || self.focusable_when_disabled) && state.focus.is_visible();
 
         let style = match (state.origin, state.status) {
             (Some(origin), Some(current))
@@ -769,6 +791,8 @@ where
             .filter_map(|ring| ring(theme, status, focused))
             .collect::<Vec<_>>();
 
+        // The content is clipped to the bounds, not the rings around them.
+        let outer = *viewport;
         let viewport = if self.clip {
             bounds.intersection(viewport).unwrap_or(*viewport)
         } else {
@@ -845,21 +869,34 @@ where
                 );
             }
 
-            self.content.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                theme,
-                &renderer::Style {
-                    text_color: style.text_color,
-                },
-                layout.children().next().unwrap(),
-                cursor,
-                &viewport,
-            );
+            let content = |renderer: &mut Renderer| {
+                self.content.as_widget().draw(
+                    &tree.children[0],
+                    renderer,
+                    theme,
+                    &renderer::Style {
+                        text_color: style.text_color,
+                    },
+                    layout.children().next().unwrap(),
+                    cursor,
+                    &viewport,
+                );
+            };
+
+            if self.clip {
+                renderer.with_layer(viewport, content);
+            } else {
+                content(renderer);
+            }
         };
 
         let draw = |renderer: &mut Renderer| {
-            if status == Status::Pressed && self.press_offset != 0.0 {
+            // `not-aria-[haspopup]`: the trigger of an open menu or popover
+            // stays in place (it opens as the press goes down).
+            if status == Status::Pressed
+                && self.press_offset != 0.0
+                && !super::anchored::is_expanded()
+            {
                 renderer.with_translation(Vector::new(0.0, self.press_offset), draw);
             } else {
                 draw(renderer);
@@ -873,7 +910,7 @@ where
 
         match bounds
             .expand(spread + self.press_offset.abs())
-            .intersection(&viewport)
+            .intersection(&outer)
         {
             Some(clip) if !rings.is_empty() => renderer.with_layer(clip, draw),
             _ => draw(renderer),

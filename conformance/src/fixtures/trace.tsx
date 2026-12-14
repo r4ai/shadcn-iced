@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/trace"
 import type { Fixtures } from "@/fixtures"
 
-export default {
+const fixtures = {
   lines: () => (
     <div className="w-full max-w-sm">
       <Trace>
@@ -70,4 +70,9 @@ export default {
       </Trace>
     </div>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["collapsible"],
 } satisfies Fixtures

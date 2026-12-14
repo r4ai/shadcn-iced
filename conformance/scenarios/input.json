@@ -88,6 +88,31 @@
           "snapshot": "hover"
         }
       ]
+    },
+    {
+      "id": "editing",
+      "description": "Editing keys in the typing input: Home, End, Control+Backspace (the previous word), Shift+ArrowLeft and Control+A. The selection keeps the primary tint: the browser paints its own highlight (shadcn/ui does not style ::selection), with a text color iced cannot set.",
+      "viewport": [768, 96],
+      "steps": [
+        { "click": { "at": [100, 32] } },
+        { "type": "hello world" },
+        { "press": "Home" },
+        { "type": ">" },
+        { "expect": { "visible": ["You typed: >hello world"] } },
+        { "snapshot": "home" },
+        { "press": "End" },
+        { "press": "Control+Backspace" },
+        { "expect": { "visible": ["You typed: >hello "] } },
+        { "snapshot": "word-deleted" },
+        { "press": "Shift+ArrowLeft" },
+        { "press": "Shift+ArrowLeft" },
+        { "press": "Shift+ArrowLeft" },
+        { "snapshot": "selected" },
+        { "press": "Control+a" },
+        { "type": "x" },
+        { "expect": { "visible": ["You typed: x"] } },
+        { "snapshot": "replaced" }
+      ]
     }
   ]
 }

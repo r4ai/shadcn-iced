@@ -130,6 +130,18 @@
           "snapshot": "checked"
         }
       ]
+    },
+    {
+      "id": "enter",
+      "description": "Enter on a focused checkbox, then Space.",
+      "viewport": [288, 88],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "Enter" },
+        { "snapshot": "enter" },
+        { "press": "Space" },
+        { "snapshot": "space" }
+      ]
     }
   ]
 }

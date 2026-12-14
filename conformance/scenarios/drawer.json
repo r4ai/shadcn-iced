@@ -83,6 +83,54 @@
         { "press": "Escape" },
         { "expect": { "hidden": ["Are you absolutely sure?"] } }
       ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        640,
+        400
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "opened"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "wrap"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "snapshot": "closed"
+        }
+      ]
     }
   ]
 }

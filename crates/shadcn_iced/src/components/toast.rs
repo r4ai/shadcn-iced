@@ -3,7 +3,7 @@
 //! Port of <https://ui.shadcn.com/docs/components/toast> (Base UI toast).
 //! Toasts live in your state; the [`toaster`] stacks them in the bottom
 //! right corner of the window, expands the stack on hover (or on a tap), lets
-//! <kbd>F8</kbd> move the focus to it, and asks you to
+//! <kbd>F6</kbd> move the focus to it, and asks you to
 //! remove each toast once its timeout has elapsed, when it is closed or when
 //! it is swiped away. The behavior and the animations live in
 //! [`shadcn_iced_core::primitive::toaster`], shared with
@@ -141,19 +141,20 @@ pub fn toaster<'a, Message: Clone + 'a>(
         toasts: toasts.to_vec(),
         on_close: Box::new(on_close),
         limit: 3,
-        // The viewport of Radix Toast focuses its toasts on F8.
-        hotkey: Some(Hotkey::new(Named::F8, Modifiers::empty())),
+        // The viewport of Base UI's toasts focuses them on F6.
+        hotkey: Some(Hotkey::new(Named::F6, Modifiers::empty())),
     }
 }
 
 impl<'a, Message: Clone + 'a> Toaster<'a, Message> {
-    /// Sets how many toasts are shown at once (`limit`, 3 by default).
+    /// Sets how many toasts are shown at once (`limit`, 3 by default): the
+    /// older ones are hidden, and still time out.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit.max(1);
         self
     }
 
-    /// Sets the keyboard shortcut that focuses the toasts (<kbd>F8</kbd> by
+    /// Sets the keyboard shortcut that focuses the toasts (<kbd>F6</kbd> by
     /// default); `None` disables it.
     pub fn hotkey(mut self, hotkey: impl Into<Option<Hotkey>>) -> Self {
         self.hotkey = hotkey.into();
@@ -271,12 +272,11 @@ fn motion() -> Motion {
 impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message> {
     fn from(toaster: Toaster<'a, Message>) -> Self {
         let open = !toaster.toasts.is_empty();
-        let skip = toaster.toasts.len().saturating_sub(toaster.limit);
-
+        // The toasts past the limit are hidden (`data-limited`), not left
+        // out: they fade out, and still time out and close.
         let toasts = toaster
             .toasts
             .iter()
-            .skip(skip)
             .map(|toast| {
                 stack::Toast::new(toast.id, view(toast))
                     .duration((toast.kind != Kind::Loading).then_some(toast.timeout))
@@ -291,6 +291,17 @@ impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message
             .motion(motion())
             .hotkey(toaster.hotkey)
             .surface(self::style)
+            // `focus-visible:border-ring focus-visible:ring-[3px]
+            // focus-visible:ring-ring/50`
+            .ring(|theme| {
+                let palette = tokens(theme).palette;
+
+                stack::Ring {
+                    border: Some(palette.ring),
+                    color: shadcn_iced_core::theme::alpha(palette.ring, 0.5),
+                    width: 3.0,
+                }
+            })
             .shadows(style::SHADOW_LG);
 
         // `fixed bottom-4 right-4 max-w-sm w-full`

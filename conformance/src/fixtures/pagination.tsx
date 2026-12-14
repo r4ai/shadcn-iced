@@ -88,7 +88,12 @@ function Demo({
   )
 }
 
-export default {
+const fixtures = {
   default: () => <Demo initial={2} total={10} siblings={1} controls />,
   simple: () => <Demo initial={3} total={5} siblings={5} controls={false} />,
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["default"],
 } satisfies Fixtures

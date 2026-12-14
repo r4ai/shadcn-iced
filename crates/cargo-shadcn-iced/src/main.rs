@@ -32,6 +32,8 @@ COMMANDS:
     add --all             Copy every component
     diff <NAME>...        Show which local copies differ from the registry
                           (exits with status 1 if any differs or is missing)
+    diff                  The same for the components found in the directory
+    diff --all            The same for every component
     view <NAME>           Print the source of a component
 
 OPTIONS:
@@ -79,9 +81,27 @@ fn utf8_args(args: impl Iterator<Item = OsString>) -> Result<Vec<String>, String
     .collect()
 }
 
+/// `println!`, which ends the program quietly once stdout is closed (e.g.
+/// piped into `head`) rather than panicking.
+macro_rules! outln {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+
+        if let Err(error) = writeln!(std::io::stdout(), $($arg)*) {
+            if error.kind() == std::io::ErrorKind::BrokenPipe {
+                std::process::exit(0);
+            }
+
+            panic!("failed printing to stdout: {error}");
+        }
+    }};
+}
+
 #[derive(Debug)]
 struct Options {
     dir: PathBuf,
+    /// Whether `--dir` was given.
+    dir_given: bool,
     overwrite: bool,
     all: bool,
     help: bool,
@@ -104,6 +124,7 @@ fn normalize(name: &str) -> String {
 fn parse(args: &[String]) -> Result<Options, String> {
     let mut options = Options {
         dir: PathBuf::from(DEFAULT_DIR),
+        dir_given: false,
         overwrite: false,
         all: false,
         help: false,
@@ -119,12 +140,16 @@ fn parse(args: &[String]) -> Result<Options, String> {
                     .names
                     .extend(args.by_ref().map(|name| normalize(name)));
             }
-            "--dir" => options.dir = dir_value(args.next().map(String::as_str))?,
+            "--dir" => {
+                options.dir = dir_value(args.next().map(String::as_str))?;
+                options.dir_given = true;
+            }
             "--overwrite" => options.overwrite = true,
             "--all" => options.all = true,
             "-h" | "--help" => options.help = true,
             flag if flag.starts_with("--dir=") => {
                 options.dir = dir_value(flag.strip_prefix("--dir="))?;
+                options.dir_given = true;
             }
             flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`")),
             name => options.names.push(normalize(name)),
@@ -146,7 +171,7 @@ fn with_options(
     let options = parse(args)?;
 
     if options.help {
-        println!("{HELP}");
+        outln!("{HELP}");
         return Ok(true);
     }
 
@@ -157,13 +182,13 @@ fn with_options(
 /// but has something to report with a failing exit status (`diff`).
 fn run(args: Vec<String>) -> Result<bool, String> {
     let Some((command, rest)) = args.split_first() else {
-        println!("{HELP}");
+        outln!("{HELP}");
         return Ok(true);
     };
 
     match command.as_str() {
         "-h" | "--help" | "help" => {
-            println!("{HELP}");
+            outln!("{HELP}");
             Ok(true)
         }
         "list" => match rest {
@@ -172,18 +197,29 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 Ok(true)
             }
             [flag] if flag == "-h" || flag == "--help" => {
-                println!("{HELP}");
+                outln!("{HELP}");
                 Ok(true)
             }
             [other, ..] => Err(format!("`list` takes no arguments, got `{other}`")),
         },
         "add" => with_options(rest, |options| add(options).map(|()| true)),
-        "diff" => with_options(rest, diff),
+        "diff" => with_options(rest, |options| {
+            if options.overwrite {
+                return Err("`diff` does not write files: `--overwrite` is for `add`".to_owned());
+            }
+            diff(options)
+        }),
         "view" => with_options(rest, |options| {
+            if options.dir_given || options.overwrite || options.all {
+                return Err(
+                    "`view` takes a component name only, not `--dir`, `--overwrite` or `--all`"
+                        .to_owned(),
+                );
+            }
             let [name] = options.names.as_slice() else {
                 return Err("`view` takes exactly one component".to_owned());
             };
-            println!("{}", source(name)?);
+            outln!("{}", source(name)?);
             Ok(true)
         }),
         other => Err(format!(
@@ -364,7 +400,11 @@ fn string_end(chars: &[char], start: usize) -> Option<usize> {
 /// The number of `#` of the raw string that starts with the `r` at `chars[at]`
 /// (`r"` gives 0, `r#"` gives 1), or `None` if there is no raw string there.
 fn raw_string_hashes(chars: &[char], at: usize) -> Option<usize> {
-    if at > 0 && is_ident(chars[at - 1]) {
+    // The `b` of a raw byte string (`br"`) or the `c` of a raw C string
+    // (`cr"`), not the end of an identifier.
+    let prefixed =
+        at > 0 && matches!(chars[at - 1], 'b' | 'c') && (at < 2 || !is_ident(chars[at - 2]));
+    if at > 0 && is_ident(chars[at - 1]) && !prefixed {
         return None;
     }
     let hashes = chars[at + 1..].iter().take_while(|&&c| c == '#').count();
@@ -414,7 +454,7 @@ fn list() {
         .unwrap_or(0);
 
     for (name, source) in registry::COMPONENTS {
-        println!("{:width$}  {}", name.replace('_', "-"), summary(source));
+        outln!("{:width$}  {}", name.replace('_', "-"), summary(source));
     }
 }
 
@@ -498,14 +538,14 @@ fn add(options: Options) -> Result<(), String> {
     };
 
     for name in &written {
-        println!(
+        outln!(
             "  added  {}",
             options.dir.join(format!("{name}.rs")).display()
         );
     }
 
     for name in &skipped {
-        println!(
+        outln!(
             "  exists {} (use --overwrite to replace it)",
             options.dir.join(format!("{name}.rs")).display()
         );
@@ -518,7 +558,7 @@ fn add(options: Options) -> Result<(), String> {
     }
 
     if !has_dependency(&options.dir, "shadcn_iced_core") {
-        println!("\nThe components need `shadcn_iced_core`:\n    cargo add shadcn_iced_core");
+        outln!("\nThe components need `shadcn_iced_core`:\n    cargo add shadcn_iced_core");
     }
 
     Ok(())
@@ -611,26 +651,45 @@ fn declared_modules(content: &str) -> BTreeSet<String> {
     let mut top_level = BTreeSet::new();
     let mut everywhere = BTreeSet::new();
     let mut depth = 0_usize;
+    // Parentheses and brackets open: a declaration inside them is a macro's
+    // argument (`ignore!(x; mod a;);`), which declares nothing here.
+    let mut nesting = 0_usize;
     let mut balanced = true;
+    // Whether a declaration may start here: at the start of a line, or after
+    // a `;`, `{` or `}` (`mod a {} pub mod b;` declares `b` too).
+    let mut statement = true;
 
-    for line in code.lines() {
-        let mut rest = line;
-        while let Some((name, after)) = module_declaration(rest) {
-            if depth == 0 {
+    for (at, c) in code.char_indices() {
+        if statement
+            && !c.is_whitespace()
+            && let Some((name, _)) = module_declaration(&code[at..])
+        {
+            if depth == 0 && nesting == 0 {
                 top_level.insert(name.to_owned());
             }
             everywhere.insert(name.to_owned());
-            rest = after.strip_prefix(';').unwrap_or("");
         }
 
-        let (open, close) = (line.matches('{').count(), line.matches('}').count());
-        balanced &= depth + open >= close;
-        depth = (depth + open).saturating_sub(close);
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                balanced &= depth > 0;
+                depth = depth.saturating_sub(1);
+            }
+            '(' | '[' => nesting += 1,
+            ')' | ']' => {
+                balanced &= nesting > 0;
+                nesting = nesting.saturating_sub(1);
+            }
+            _ => {}
+        }
+
+        statement = matches!(c, '\n' | ';' | '{' | '}') || (statement && c.is_whitespace());
     }
 
     // In a file whose braces do not balance, nesting cannot be told: count every
     // declaration, so that what is added is never added twice.
-    if balanced && depth == 0 {
+    if balanced && depth == 0 && nesting == 0 {
         top_level
     } else {
         everywhere
@@ -703,8 +762,9 @@ fn manifest_has_dependency(manifest: &str, name: &str) -> bool {
                 in_dependencies = false;
                 continue;
             }
+            // Up to the first `]`: a comment after the header may have some.
             let table = header
-                .rsplit_once(']')
+                .split_once(']')
                 .map_or(header, |(table, _)| table)
                 .trim();
             if let Some((parent, last)) = table.rsplit_once('.')
@@ -798,11 +858,17 @@ fn same_text(local: &str, upstream: &str) -> bool {
 /// Reports each component as same, modified or missing. Gives `false` if any
 /// is not the same, like `git diff --exit-code`.
 fn diff(options: Options) -> Result<bool, String> {
+    // Without names, the components found in the directory, which has to
+    // exist: a mistyped `--dir` would otherwise pass.
+    if options.names.is_empty() && !options.all && !options.dir.is_dir() {
+        return Err(format!("{}: no such directory", options.dir.display()));
+    }
+
     let names: Vec<String> = if options.names.is_empty() {
         registry::COMPONENTS
             .iter()
             .map(|(name, _)| (*name).to_owned())
-            .filter(|name| options.dir.join(format!("{name}.rs")).exists())
+            .filter(|name| options.all || options.dir.join(format!("{name}.rs")).exists())
             .collect()
     } else {
         options.names.clone()
@@ -814,14 +880,14 @@ fn diff(options: Options) -> Result<bool, String> {
         let upstream = localize(source(&name)?);
 
         match fs::read_to_string(&path) {
-            Ok(local) if same_text(&local, &upstream) => println!("  same     {name}"),
+            Ok(local) if same_text(&local, &upstream) => outln!("  same     {name}"),
             Ok(local) => {
                 let changed = diff_lines(&local, &upstream);
-                println!("  modified {name} (~{changed} lines differ)");
+                outln!("  modified {name} (~{changed} lines differ)");
                 clean = false;
             }
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                println!("  missing  {name}");
+                outln!("  missing  {name}");
                 clean = false;
             }
             Err(error) => return Err(format!("{}: {error}", path.display())),
@@ -987,6 +1053,13 @@ mod tests {
         assert!(run(strings(&["add", "--all", "button"])).is_err());
         assert!(run(strings(&["diff", "--all", "button"])).is_err());
         assert!(run(strings(&["view", "Button"])).is_ok());
+
+        // Options a command has no use for are refused, not ignored.
+        assert!(run(strings(&["view", "--all"])).is_err());
+        assert!(run(strings(&["view", "button", "--overwrite"])).is_err());
+        assert!(run(strings(&["view", "button", "--dir", "src"])).is_err());
+        assert!(run(strings(&["view", "--dir=src", "button"])).is_err());
+        assert!(run(strings(&["diff", "button", "--overwrite"])).is_err());
     }
 
     #[test]
@@ -1249,6 +1322,7 @@ mod tests {
         fs::create_dir_all(dir.join("card.rs/inner")).unwrap();
         let options = Options {
             dir: dir.clone(),
+            dir_given: true,
             overwrite: true,
             all: true,
             help: false,
@@ -1295,6 +1369,8 @@ mod tests {
             "[target.x86_64-unknown-linux-gnu.dependencies.shadcn_iced_core]\nversion = \"1\"\n",
             "[dependencies.shadcn_iced_core]\nversion = \"1\"\n",
             "[dependencies.shadcn_iced_core] # comment\nversion = \"1\"\n",
+            "[dependencies] # see [docs]\nshadcn_iced_core = \"1\"\n",
+            "[dependencies.shadcn_iced_core] # [x]\nversion = \"1\"\n",
             "[package]\nname = \"x\"\n\n[dependencies]\niced = \"0.13\"\nshadcn_iced_core = \"1\"\n",
         ] {
             assert!(manifest_has_dependency(manifest, name), "{manifest}");
@@ -1503,6 +1579,20 @@ mod tests {
     fn only_top_level_declarations_count() {
         assert_eq!(mod_set("mod card {\n    mod button;\n}\n"), ["card"]);
         assert_eq!(mod_set("mod card { mod button; }\n"), ["card"]);
+        // Declarations after an inline module, on its line.
+        assert_eq!(mod_set("mod a {} pub mod b;\n"), ["a", "b"]);
+        // Not in the middle of something else, like the tokens of a macro.
+        assert_eq!(mod_set("m!(x mod b;);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("x mod b;\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore!(x; mod b;);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore![x; mod b;];\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore!(\n    mod b;\n);\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("ignore!({ mod b; });\nmod a;\n"), ["a"]);
+        assert_eq!(mod_set("#[cfg(unix)]\nmod b;\nmod a;\n"), ["a", "b"]);
+        // With parentheses that do not balance, every declaration counts.
+        assert_eq!(mod_set("m!(\nmod b;\n"), ["b"]);
+        assert_eq!(mod_set(")\nmod a;\nm!(\nmod b;\n);\n"), ["a", "b"]);
+        assert_eq!(mod_set("mod a { mod c; } mod b; mod d;\n"), ["a", "b", "d"]);
         assert_eq!(
             mod_set("mod a {\n mod b {\n  mod c;\n }\n mod d;\n}\nmod e;\n"),
             ["a", "e"]
@@ -1625,6 +1715,30 @@ mod tests {
     }
 
     #[test]
+    fn diff_without_names_needs_the_directory_and_all_reports_the_missing() {
+        let dir = temp_dir("diff-all");
+        let d = dir.to_string_lossy().into_owned();
+        let missing = dir.join("nope").to_string_lossy().into_owned();
+
+        // A mistyped `--dir` is an error, not a clean diff.
+        let error = run(strings(&["diff", "--dir", &missing])).unwrap_err();
+        assert!(error.contains("no such directory"), "{error}");
+        // Named components are reported missing from it.
+        assert_eq!(
+            run(strings(&["diff", "--dir", &missing, "button"])),
+            Ok(false)
+        );
+
+        // Without any component: nothing differs, but `--all` misses them all.
+        assert_eq!(run(strings(&["diff", "--dir", &d])), Ok(true));
+        assert_eq!(run(strings(&["diff", "--all", "--dir", &d])), Ok(false));
+
+        run(strings(&["add", "--all", "--dir", &d])).unwrap();
+        assert_eq!(run(strings(&["diff", "--all", "--dir", &d])), Ok(true));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn diff_ignores_crlf_and_reports_failure_for_differences() {
         let dir = temp_dir("diff-status");
         let d = dir.to_string_lossy().into_owned();
@@ -1712,6 +1826,21 @@ mod tests {
         assert!(dependencies("let c = '\\''; use super::card;\n").contains("card"));
         // An identifier ending in `r` is not a raw string.
         assert!(dependencies("let bar = 1; use super::card; let s = \"x\";\n").contains("card"));
+        // Raw byte and C strings, whose backslashes escape nothing.
+        assert!(
+            dependencies("let a = br\"\\\"; use super::card; let s = \"x\";\n").contains("card")
+        );
+        assert!(
+            dependencies("let a = cr#\"\\\"#; use super::card; let s = \"x\";\n").contains("card")
+        );
+        assert!(dependencies("let a = br\"use super::card;\";\n").is_empty());
+        // Not after an identifier ending in `b` or `c`.
+        assert!(dependencies("let abr = 1; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(dependencies("let s = xbr\"\\\" use super::card; \";\n").is_empty());
+        // At the start of the file.
+        assert!(dependencies("xbr\"\\\" use super::card; \";\n").is_empty());
+        assert!(dependencies("br\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
+        assert!(dependencies("r\"\\\"; use super::card; let s = \"x\";\n").contains("card"));
     }
 
     #[test]

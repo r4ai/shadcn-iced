@@ -16,6 +16,27 @@
         { "expect": { "visible": ["Picked"], "hidden": ["Nothing picked"] } },
         { "snapshot": "clicked" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        416,
+        160
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "snapshot": "enter"
+        }
+      ]
     }
   ]
 }

@@ -8,7 +8,7 @@ use iced::Element;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "navigate" => Fixture::new(view).init(|s| {
+        "default" | "navigate" | "keyboard" => Fixture::new(view).init(|s| {
             // The calendar opens on June 2025 (`defaultMonth`).
             s.set("month", (2025 * 12 + 5) as f32);
         }),
@@ -37,5 +37,7 @@ fn view(s: &Store) -> Element<'_, Msg> {
             )
         },
     )
+    // The fixed "today" of the browser clock.
+    .today(Date::new(2025, 6, 15))
     .into()
 }

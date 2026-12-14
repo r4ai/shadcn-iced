@@ -10,7 +10,13 @@
         { "hover": "Report" },
         { "snapshot": "hover-middle" },
         { "hover": "Snooze" },
-        { "snapshot": "hover-first" }
+        { "snapshot": "hover-first" },
+        { "hover": { "at": [410, 60] } },
+        { "press": "Tab" },
+        { "press": "Tab" },
+        { "snapshot": "second-focused" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "first-focused" }
       ]
     },
     { "id": "orientation", "viewport": [96, 96] },
@@ -25,6 +31,33 @@
       ]
     },
     { "id": "split", "viewport": [200, 64] },
-    { "id": "text", "viewport": [260, 64] }
+    { "id": "text", "viewport": [260, 64] },
+    {
+      "id": "keyboard",
+      "viewport": [
+        420,
+        64
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-3"
+        }
+      ]
+    }
   ]
 }

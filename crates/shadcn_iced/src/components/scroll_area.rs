@@ -4,8 +4,9 @@
 //! [`Scrollable`] with thin, rounded scrollbars drawn by
 //! [`Scrollbars`](shadcn_iced_core::primitive::Scrollbars), inset in their
 //! track like Base UI's.
+use shadcn_iced_core::primitive::focus::Ring;
 use shadcn_iced_core::primitive::{scroll_keys, scrollbars};
-use shadcn_iced_core::{Element, tokens};
+use shadcn_iced_core::{Element, Tokens, style as styles, tokens};
 
 use iced::widget::Scrollable;
 use iced::widget::scrollable::{
@@ -18,6 +19,7 @@ pub struct ScrollArea<'a, Message> {
     scrollable: Scrollable<'a, Message>,
     vertical: bool,
     horizontal: bool,
+    radius: fn(&Tokens) -> f32,
 }
 
 /// Creates a vertical scroll area.
@@ -56,7 +58,16 @@ impl<'a, Message: 'a> ScrollArea<'a, Message> {
             scrollable: Scrollable::new(content).direction(direction).style(style),
             vertical,
             horizontal,
+            radius: |_| 0.0,
         }
+    }
+
+    /// Sets the corner radius of the frame around the scroll area, which
+    /// the focus ring follows (`rounded-[inherit]`), e.g.
+    /// [`Tokens::radius_md`] in a `rounded-md border` frame. Defaults to `0`.
+    pub fn radius(mut self, radius: fn(&Tokens) -> f32) -> Self {
+        self.radius = radius;
+        self
     }
 
     /// Sets the width.
@@ -96,9 +107,28 @@ impl<'a, Message: 'a> From<ScrollArea<'a, Message>> for Element<'a, Message> {
 
         // A click or a tap makes it the target of the scrolling keys, like
         // a focusable scrollable `div`.
+        let radius = area.radius;
+
+        // The viewport is a stop of the Tab order while it overflows
+        // (`tabIndex`).
         scroll_keys(scrollbars)
             .vertical(area.vertical)
             .horizontal(area.horizontal)
+            .focusable_if_overflowing()
+            // `rounded-[inherit] focus-visible:ring-[3px]
+            // focus-visible:ring-ring/50 focus-visible:outline-1`, the
+            // outline `outline-ring/50`.
+            .rings(move |theme, status| {
+                if !status.focus_visible {
+                    return Vec::new();
+                }
+
+                let t = tokens(theme);
+                let ring = styles::ring(&t, radius(&t));
+                let outline = Ring { width: 1.0, ..ring };
+
+                vec![ring, outline]
+            })
             .into()
     }
 }

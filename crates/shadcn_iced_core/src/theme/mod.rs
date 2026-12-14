@@ -609,6 +609,9 @@ pub struct Config {
     /// The palette of [`Config::from_tokens`], which the color settings
     /// apply to instead of the palette of the base color.
     custom: Option<Palette>,
+    /// The menus of [`Config::from_tokens`], whose palette inverted menus
+    /// take when it is in the other mode.
+    custom_menu: Option<Menu>,
     /// The opacity of the colors iced's widgets take from the theme and
     /// the tokens do not have (`success`, `warning`), for [`faded`].
     opacity: f32,
@@ -658,11 +661,18 @@ impl Config {
             tokens: Tokens::new(base.palette(mode), Tokens::DEFAULT_RADIUS, mode),
             menu: None,
             custom: None,
+            custom_menu: None,
             opacity: 1.0,
         }
     }
 
     /// Creates a theme from arbitrary tokens.
+    ///
+    /// Its menus are those of the tokens. With [`Config::menu_color`],
+    /// inverted menus take the palette of the menus of the tokens if it is
+    /// in the other mode, else the palette of the `neutral` base color in
+    /// the other mode, as the other mode of an arbitrary palette is not
+    /// known.
     pub fn from_tokens(name: impl Into<String>, tokens: Tokens) -> Self {
         Self {
             name: Some(name.into()),
@@ -674,6 +684,7 @@ impl Config {
             tokens,
             menu: Some(tokens.menu),
             custom: Some(tokens.palette),
+            custom_menu: Some(tokens.menu),
             opacity: 1.0,
         }
     }
@@ -716,7 +727,8 @@ impl Config {
     ///
     /// Inverted menus take the palette of the base color in the other
     /// mode (with the accent and the other color settings): the changes
-    /// of [`Config::palette`] apply to the palette of the theme only.
+    /// of [`Config::palette`] apply to the palette of the theme only. See
+    /// [`Config::from_tokens`] for the menus of a theme made from tokens.
     pub fn menu_color(mut self, color: MenuColor) -> Self {
         self.menu_color = color;
         self.menu = None;
@@ -738,7 +750,10 @@ impl Config {
     fn compute(&self, mode: Mode) -> Palette {
         let mut palette = match self.custom {
             Some(custom) if mode == self.tokens.mode => custom,
-            _ => self.base.palette(mode),
+            _ => match self.custom_menu {
+                Some(menu) if menu.mode == mode => menu.palette,
+                _ => self.base.palette(mode),
+            },
         };
 
         if let Some(accent) = self.accent {
@@ -1178,6 +1193,28 @@ mod tests {
             .tokens();
         assert!(!inverted.menu.translucent);
         assert_eq!(inverted.menu.mode, Mode::Light);
+    }
+
+    #[test]
+    fn inverted_menus_of_from_tokens_keep_a_palette_of_the_other_mode() {
+        let mut brand = dark().tokens().palette;
+        brand.popover = Color::from_rgb(0.1, 0.2, 0.3);
+        let mut tokens = light().tokens();
+        tokens.menu = Menu::new(brand, Mode::Dark);
+
+        let inverted = Config::from_tokens("inverted brand menus", tokens)
+            .menu_color(MenuColor::InvertedTranslucent)
+            .tokens();
+        assert_eq!(inverted.menu.mode, Mode::Dark);
+        assert_eq!(inverted.menu.palette, brand);
+        assert!(inverted.menu.translucent);
+
+        // Without a palette of the other mode, that of the base color.
+        let plain = Config::from_tokens("inverted plain menus", light().tokens())
+            .menu_color(MenuColor::Inverted)
+            .tokens();
+        assert_eq!(plain.menu.mode, Mode::Dark);
+        assert_eq!(plain.menu.palette, BaseColor::Neutral.palette(Mode::Dark));
     }
 
     #[test]

@@ -49,6 +49,23 @@
         },
         {
           "snapshot": "hover"
+        },
+        {
+          "hover": {
+            "at": [760, 60]
+          }
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "input-focused"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "button-focused"
         }
       ]
     },
@@ -59,6 +76,42 @@
     {
       "id": "states",
       "viewport": [768, 136]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        768,
+        64
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "input"
+        },
+        {
+          "press": "a"
+        },
+        {
+          "press": "b"
+        },
+        {
+          "snapshot": "typed"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "button"
+        },
+        {
+          "press": "Shift+Tab"
+        },
+        {
+          "snapshot": "back"
+        }
+      ]
     }
   ]
 }

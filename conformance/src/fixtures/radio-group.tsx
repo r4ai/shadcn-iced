@@ -59,6 +59,40 @@ function Controlled() {
   )
 }
 
+function DisabledItem() {
+  const [value, setValue] = useState("default")
+
+  return (
+    <div className="flex flex-col gap-3">
+      <RadioGroup
+        value={value}
+        onValueChange={(next) => setValue(next as string)}
+        className="w-fit"
+      >
+        <Field orientation="horizontal">
+          <RadioGroupItem value="default" id="r1" />
+          <FieldLabel htmlFor="r1" className="font-normal">
+            Default
+          </FieldLabel>
+        </Field>
+        <Field orientation="horizontal" data-disabled>
+          <RadioGroupItem value="comfortable" id="r2" disabled />
+          <FieldLabel htmlFor="r2" className="font-normal">
+            Comfortable
+          </FieldLabel>
+        </Field>
+        <Field orientation="horizontal">
+          <RadioGroupItem value="compact" id="r3" />
+          <FieldLabel htmlFor="r3" className="font-normal">
+            Compact
+          </FieldLabel>
+        </Field>
+      </RadioGroup>
+      <p className="text-sm text-muted-foreground">Selected: {value}</p>
+    </div>
+  )
+}
+
 export default {
   default: () => <Density />,
   keyboard: () => <Controlled />,
@@ -88,6 +122,7 @@ export default {
     </RadioGroup>
   ),
   disabled: () => <Density disabled />,
+  "disabled-item": () => <DisabledItem />,
   invalid: () => (
     <RadioGroup defaultValue="comfortable" className="w-fit">
       <Field orientation="horizontal" data-invalid>

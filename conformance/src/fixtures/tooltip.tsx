@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/tooltip"
 import type { Fixtures } from "@/fixtures"
 
-export default {
+const fixtures = {
   default: () => (
     <TooltipProvider>
       <div className="pt-12">
@@ -45,4 +45,9 @@ export default {
       </div>
     </TooltipProvider>
   ),
+}
+
+export default {
+  ...fixtures,
+  press: fixtures.default,
 } satisfies Fixtures

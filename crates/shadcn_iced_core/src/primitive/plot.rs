@@ -529,12 +529,14 @@ fn begin(builder: &mut path::Builder, points: &[Point], move_first: bool) -> boo
         builder.line_to(*first);
     }
 
-    if points.len() == 2 {
-        builder.line_to(points[1]);
-        return false;
+    match points {
+        [_] => false,
+        [_, second] => {
+            builder.line_to(*second);
+            false
+        }
+        _ => true,
     }
-
-    points.len() > 2
 }
 
 /// Appends a d3 `curveNatural` to a path: a natural cubic spline through
@@ -563,20 +565,14 @@ pub fn natural(builder: &mut path::Builder, points: &[Point], move_first: bool) 
 /// computes them.
 fn control_points(x: &[f32]) -> (Vec<f32>, Vec<f32>) {
     let n = x.len() - 1;
-    let mut a = vec![0.0; n];
-    let mut b = vec![0.0; n];
-    let mut r = vec![0.0; n];
+    // The rows of the system: those between the ends, then the ends.
+    let mut a = vec![1.0; n];
+    let mut b = vec![4.0; n];
+    let mut r: Vec<f32> = (0..n).map(|i| 4.0 * x[i] + 2.0 * x[i + 1]).collect();
 
     a[0] = 0.0;
     b[0] = 2.0;
     r[0] = x[0] + 2.0 * x[1];
-
-    for i in 1..n - 1 {
-        a[i] = 1.0;
-        b[i] = 4.0;
-        r[i] = 4.0 * x[i] + 2.0 * x[i + 1];
-    }
-
     a[n - 1] = 2.0;
     b[n - 1] = 7.0;
     r[n - 1] = 8.0 * x[n - 1] + x[n];
@@ -610,7 +606,6 @@ fn monotone(builder: &mut path::Builder, points: &[Point], move_first: bool) {
     }
 
     let n = points.len();
-    let sign = |x: f32| if x < 0.0 { -1.0 } else { 1.0 };
 
     // The slope of a segment, 0 when it has no width.
     let slope = |a: Point, b: Point| {
@@ -627,12 +622,13 @@ fn monotone(builder: &mut path::Builder, points: &[Point], move_first: bool) {
             slope(points[i - 1], points[i]),
             slope(points[i], points[i + 1]),
         );
-        let p = if h0 + h1 == 0.0 {
+        let width = h0 + h1;
+        let p = if width == 0.0 {
             0.0
         } else {
-            (s0 * h1 + s1 * h0) / (h0 + h1)
+            (s0 * h1 + s1 * h0) / width
         };
-        let tangent = (sign(s0) + sign(s1)) * s0.abs().min(s1.abs()).min(0.5 * p.abs());
+        let tangent = (s0.signum() + s1.signum()) * s0.abs().min(s1.abs()).min(0.5 * p.abs());
 
         tangents[i] = if tangent.is_finite() { tangent } else { 0.0 };
     }
@@ -676,9 +672,9 @@ pub fn polar(center: Point, radius: f32, angle: f32) -> Point {
 /// The direction of `point` seen from `center`: an angle in degrees,
 /// counterclockwise from the right, from 0 to 360.
 pub fn angle(center: Point, point: Point) -> f32 {
-    let angle = (-(point.y - center.y))
-        .atan2(point.x - center.x)
-        .to_degrees();
+    // `center.y - point.y`, not `-(point.y - center.y)`, which is `-0.0`
+    // for a point level with the center: its angle would be `-0` degrees.
+    let angle = (center.y - point.y).atan2(point.x - center.x).to_degrees();
 
     if angle < 0.0 { angle + 360.0 } else { angle }
 }
@@ -1047,6 +1043,8 @@ mod tests {
 
         assert!((top.x - 50.0).abs() < 1e-4 && (top.y - 40.0).abs() < 1e-4);
         assert!((angle(center, Point::new(50.0, 60.0)) - 270.0).abs() < 1e-4);
+        // Right of the center is 0 degrees, not 360.
+        assert_eq!(angle(center, Point::new(60.0, 50.0)), 0.0);
     }
 
     #[test]

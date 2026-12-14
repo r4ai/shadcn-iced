@@ -103,6 +103,38 @@
         },
         { "snapshot": "second-open" }
       ]
+    },
+    {
+      "id": "arrows",
+      "description": "Base UI's accordion triggers from the keyboard: ArrowDown, ArrowUp wrapping to the last, End, Home, Space.",
+      "viewport": [560, 280],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowDown" },
+        { "snapshot": "down" },
+        { "press": "ArrowUp" },
+        { "press": "ArrowUp" },
+        { "snapshot": "wrapped" },
+        { "press": "Home" },
+        { "snapshot": "home" },
+        { "press": "End" },
+        { "press": "Space" },
+        { "wait": 400 },
+        { "snapshot": "end-open" }
+      ]
+    },
+    {
+      "id": "disabled-arrows",
+      "description": "The arrow keys go around a disabled trigger.",
+      "viewport": [560, 280],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "ArrowDown" },
+        { "snapshot": "down" },
+        { "press": "ArrowUp" },
+        { "snapshot": "up" }
+      ]
     }
+
   ]
 }

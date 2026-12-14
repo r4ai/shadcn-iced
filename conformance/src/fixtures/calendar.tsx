@@ -59,7 +59,7 @@ function Booked() {
   )
 }
 
-export default {
+const fixtures = {
   default: () => <Single />,
   range: () => <Range />,
   dropdowns: () => (
@@ -82,4 +82,9 @@ export default {
     />
   ),
   booked: () => <Booked />,
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["default"],
 } satisfies Fixtures

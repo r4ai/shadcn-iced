@@ -20,6 +20,27 @@
         { "hover": "Open Link" },
         { "snapshot": "hover" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "viewport": [
+        160,
+        56
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-1"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        }
+      ]
     }
   ]
 }

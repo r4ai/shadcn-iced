@@ -48,7 +48,7 @@ pub enum Variant {
     /// Detached, rounded and with a shadow.
     Floating,
     /// Like `Floating` but blending with the background; the main content
-    /// is drawn as an inset card by [`layout`].
+    /// is drawn as an inset card by [`layout`](fn@layout).
     Inset,
 }
 
@@ -292,7 +292,7 @@ impl<'a, Message: Clone + 'a> Sidebar<'a, Message> {
 
     /// Sets the message asking to collapse (`true`) or expand (`false`) the
     /// sidebar when <kbd>Ctrl</kbd>+<kbd>B</kbd> (or <kbd>⌘</kbd>+<kbd>B</kbd>)
-    /// is pressed anywhere in the [`layout`] around it, like the
+    /// is pressed anywhere in the [`layout`](fn@layout) around it, like the
     /// `SIDEBAR_KEYBOARD_SHORTCUT` of shadcn/ui's `SidebarProvider`.
     pub fn on_toggle(mut self, on_toggle: impl Fn(bool) -> Message + 'a) -> Self {
         self.on_toggle = Some(Box::new(on_toggle));
@@ -470,17 +470,22 @@ fn menu_button<'a, Message: Clone + 'a>(
         .style(move |theme, status| button_style(theme, status, active))
         .into();
 
-    let button = if collapsed {
-        super::tooltip::tooltip(button, label)
-            .side(Side::Right)
-            .offset(8.0)
-            .into()
-    } else {
-        button
-    };
+    // `hidden={state !== "collapsed"}`: always there, so that the button
+    // keeps its focus when the sidebar collapses or expands.
+    let button: Element<'a, Message> = super::tooltip::tooltip(button, label)
+        .side(Side::Right)
+        .offset(4.0)
+        .hidden(!collapsed)
+        .into();
 
-    if item.children.is_empty() || collapsed {
+    if item.children.is_empty() {
         return button;
+    }
+
+    // `group-data-[collapsible=icon]:hidden`: the nested items are hidden,
+    // the button stays first in its column, keeping its state (its focus).
+    if collapsed {
+        return Column::new().push(button).into();
     }
 
     // `SidebarMenuSub`: `mx-3.5 translate-x-px border-l px-2.5 py-0.5
@@ -515,7 +520,15 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
         let collapsed = sidebar.collapsed;
 
         let groups = sidebar.groups.into_iter().map(|group| {
-            let label = group.label.filter(|_| !collapsed).map(|label| {
+            // `group-data-[collapsible=icon]:-mt-8 opacity-0`: an empty
+            // label when collapsed, so that the items keep their place in
+            // the widget tree (and their focus). Not of a fixed zero height,
+            // which `Column::push` would drop.
+            let label = group.label.map(|label| -> Element<'a, Message> {
+                if collapsed {
+                    return space().into();
+                }
+
                 container(
                     text(label)
                         .size(style::text::XS)
@@ -526,6 +539,7 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                 )
                 .padding([0, 8])
                 .center_y(32)
+                .into()
             });
 
             Column::new()

@@ -22,7 +22,7 @@ use iced::advanced::widget::{Operation, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell};
 use iced::keyboard::{self, key::Named};
 use iced::{
-    Background, Border, Color, Event, Length, Rectangle, Size, Theme, border, mouse, touch,
+    Background, Border, Color, Event, Length, Rectangle, Size, Theme, Vector, border, mouse, touch,
 };
 
 use std::ops::RangeInclusive;
@@ -52,6 +52,7 @@ pub struct Slider<'a, Message> {
     range: RangeInclusive<f32>,
     values: Vec<f32>,
     step: f32,
+    large_step: f32,
     on_change: Option<Box<dyn Fn(usize, f32) -> Message + 'a>>,
     on_release: Option<Message>,
     orientation: Orientation,
@@ -104,6 +105,7 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
             range,
             values,
             step: 1.0,
+            large_step: 10.0,
             on_change: None,
             on_release: None,
             orientation: Orientation::Horizontal,
@@ -129,6 +131,14 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
     /// Sets the step. Defaults to `1.0`.
     pub fn step(mut self, step: f32) -> Self {
         self.step = step;
+        self
+    }
+
+    /// Sets how far <kbd>PageUp</kbd>, <kbd>PageDown</kbd> and
+    /// <kbd>Shift</kbd> with an arrow move a thumb, in values (Base UI's
+    /// `largeStep`). Defaults to `10.0`.
+    pub fn large_step(mut self, large_step: f32) -> Self {
+        self.large_step = large_step;
         self
     }
 
@@ -237,48 +247,77 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
         (low.min(high), high.max(low))
     }
 
-    /// The thumb that moves when the thumb at `index` is moved to `value`:
-    /// thumbs stacked on it (with the same value) part in the direction of
-    /// the move, the one on that side going.
-    fn moving(&self, mut index: usize, value: f32) -> usize {
-        let current = self.values[index];
+    /// The values of the thumbs when the thumb at `index` is dragged to
+    /// `value`, snapped to the steps: it pushes the thumbs in its way, like
+    /// Base UI's default `thumbCollisionBehavior` (`push`). Returns the
+    /// thumbs that changed, with their new values.
+    fn push_to(&self, index: usize, value: f32) -> Vec<(usize, f32)> {
+        let mut values = self.values.clone();
+        values[index] = self.snap(value);
 
-        if value < current {
-            while index > 0 && self.values[index - 1] == current {
-                index -= 1;
-            }
-        } else if value > current {
-            while self.values.get(index + 1) == Some(&current) {
-                index += 1;
-            }
+        for next in index + 1..values.len() {
+            values[next] = values[next].max(values[next - 1]);
         }
 
-        index
+        for previous in (0..index).rev() {
+            values[previous] = values[previous].min(values[previous + 1]);
+        }
+
+        values
+            .into_iter()
+            .enumerate()
+            .filter(|&(index, value)| (value - self.values[index]).abs() > f32::EPSILON)
+            .collect()
     }
 
-    /// Moves the thumb at `index` towards `value`, snapped to the steps and
-    /// kept between its neighbors. Returns the thumb that moved, and its new
-    /// value if it changed.
-    fn move_to(&self, index: usize, value: f32) -> (usize, Option<f32>) {
-        let index = self.moving(index, value);
+    /// Moves the thumb at `index` itself towards `value`, kept in the range
+    /// and between its neighbors, like the keys of a Base UI thumb: thumbs
+    /// stacked on it do not part, and the ends of the range are reached
+    /// even off the steps. Returns its new value if it changed.
+    fn step_to(&self, index: usize, value: f32) -> Option<f32> {
+        let (start, end) = (*self.range.start(), *self.range.end());
         let (low, high) = self.limits(index);
-        let value = math::clamp(self.snap(value), low, high);
+        let value = math::clamp(math::clamp(value, start, end), low, high);
 
-        (
-            index,
-            ((value - self.values[index]).abs() > f32::EPSILON).then_some(value),
-        )
+        ((value - self.values[index]).abs() > f32::EPSILON).then_some(value)
     }
 
-    fn hovered_thumb(&self, bounds: Rectangle, cursor: mouse::Cursor) -> Option<usize> {
-        self.thumb_at(bounds, cursor.position()?, HIT_SLOP)
+    /// The value of the thumb at `index` moved by `increment` with a key,
+    /// like Base UI's `getNewValue`: from its value snapped to the steps,
+    /// rounded to the decimals of the three so that steps do not drift.
+    fn stepped(&self, index: usize, increment: f32) -> f32 {
+        let base = self.snap(self.values[index]);
+        let decimals = decimals(base)
+            .max(decimals(increment))
+            .max(decimals(*self.range.start()));
+        let factor = 10f64.powi(decimals.min(9));
+        let value = f64::from(base) + f64::from(increment);
+
+        ((value * factor).round() / factor) as f32
     }
 
-    /// The thumb within `slop` of `position`, the last one on top.
-    fn thumb_at(&self, bounds: Rectangle, position: iced::Point, slop: f32) -> Option<usize> {
-        (0..self.values.len())
-            .rev()
-            .find(|&index| self.thumb(bounds, index).expand(slop).contains(position))
+    fn hovered_thumb(
+        &self,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+        top: Option<usize>,
+    ) -> Option<usize> {
+        self.thumb_at(bounds, cursor.position()?, HIT_SLOP, top)
+    }
+
+    /// The thumb within `slop` of `position`: the `top` one (the last used,
+    /// which Base UI raises with its `z-index`), or else the last one.
+    fn thumb_at(
+        &self,
+        bounds: Rectangle,
+        position: iced::Point,
+        slop: f32,
+        top: Option<usize>,
+    ) -> Option<usize> {
+        let contains = |index: usize| self.thumb(bounds, index).expand(slop).contains(position);
+
+        top.filter(|&index| index < self.values.len() && contains(index))
+            .or_else(|| (0..self.values.len()).rev().find(|&index| contains(index)))
     }
 }
 
@@ -300,6 +339,12 @@ struct State {
     hovered: Option<usize>,
     /// The keyboard focus of each thumb.
     focus: Vec<Focus>,
+    /// The thumb moved last, on top of the ones stacked on it.
+    last_used: Option<usize>,
+    /// Where the dragged thumb was grabbed, from its center: it keeps
+    /// this offset from the pointer instead of jumping to it, like Base
+    /// UI's `pressedThumbCenterOffset`.
+    grab: Vector,
 }
 
 impl State {
@@ -386,6 +431,19 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
     ) {
         pointer::observe(event);
 
+        // Disabled mid-drag or while focused, a thumb lets go of the drag
+        // and of the focus, like a disabled `<input>`.
+        if self.disabled || self.on_change.is_none() {
+            let state = tree.state.downcast_mut::<State>();
+
+            if state.dragging.is_some() || state.focus.iter().any(Focus::is_focused) {
+                state.dragging = None;
+                state.pointer = None;
+                state.focus.iter_mut().for_each(Focus::blur);
+                shell.request_redraw();
+            }
+        }
+
         if self.disabled || self.values.is_empty() {
             return;
         }
@@ -398,21 +456,16 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
         let bounds = layout.bounds();
         let count = self.values.len();
 
-        // Returns the thumb being dragged, which changes when it parts from
-        // thumbs stacked on it.
-        let change = |index: usize, position, shell: &mut Shell<'_, Message>| {
-            let (index, value) = self.move_to(index, self.value_at(bounds, position));
-
-            if let Some(value) = value {
+        // The dragged thumb pushes the ones in its way.
+        let change = |index: usize, position: iced::Point, grab, shell: &mut Shell<'_, Message>| {
+            for (index, value) in self.push_to(index, self.value_at(bounds, position - grab)) {
                 shell.publish(on_change(index, value));
             }
-
-            index
         };
 
         // The keyboard moves the focused thumb: the arrow keys by a step
-        // (`largeStep`, ten steps, with Shift or the page keys), Home and
-        // End to the ends of the range.
+        // (the `large_step` with Shift or the page keys), Home and End to
+        // the ends of the range.
         if let Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) = event
             && !shell.is_event_captured()
             && let Some(index) = state.focus(count).iter().position(Focus::is_focused)
@@ -426,36 +479,31 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             } else {
                 (end - start) / 100.0
             };
-            let large = step * 10.0;
-            let value = self.values[index];
+            let large = self.large_step;
+            let increment = if modifiers.shift() { large } else { step };
 
             let target = match key {
                 keyboard::Key::Named(Named::ArrowRight | Named::ArrowUp) => {
-                    Some(value + if modifiers.shift() { large } else { step })
+                    Some(self.stepped(index, increment))
                 }
                 keyboard::Key::Named(Named::ArrowLeft | Named::ArrowDown) => {
-                    Some(value - if modifiers.shift() { large } else { step })
+                    Some(self.stepped(index, -increment))
                 }
-                keyboard::Key::Named(Named::PageUp) => Some(value + large),
-                keyboard::Key::Named(Named::PageDown) => Some(value - large),
+                keyboard::Key::Named(Named::PageUp) => Some(self.stepped(index, large)),
+                keyboard::Key::Named(Named::PageDown) => Some(self.stepped(index, -large)),
                 keyboard::Key::Named(Named::Home) => Some(start),
                 keyboard::Key::Named(Named::End) => Some(end),
                 _ => None,
             };
 
             if let Some(target) = target {
-                let (moved, target) = self.move_to(index, target);
-
-                if let Some(target) = target {
-                    shell.publish(on_change(moved, target));
+                // Unlike a drag, the keys never part stacked thumbs: the
+                // focused one stops at its neighbors.
+                if let Some(target) = self.step_to(index, target) {
+                    shell.publish(on_change(index, target));
                 }
 
-                // The focus follows a thumb parting from the ones stacked
-                // on it.
-                if moved != index {
-                    state.focus[index].blur();
-                    state.focus[moved].focus_with_keyboard();
-                }
+                state.last_used = Some(index);
 
                 shell.capture_event();
             }
@@ -522,21 +570,44 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
                 return;
             }
 
-            // The hovered thumb, or the closest one.
-            let index = self.thumb_at(bounds, position, slop).unwrap_or_else(|| {
-                let value = self.value_at(bounds, position);
+            // The hovered thumb, or the closest one (the last of the
+            // closest, like Base UI).
+            let grabbed = self.thumb_at(bounds, position, slop, state.last_used);
+            let index = match grabbed {
+                // From thumbs stacked at the end, the first one, the only
+                // one that can move.
+                Some(mut index) => {
+                    let end = *self.range.end();
 
-                (0..self.values.len())
-                    .min_by(|&a, &b| {
-                        (self.values[a] - value)
-                            .abs()
-                            .total_cmp(&(self.values[b] - value).abs())
-                    })
-                    .unwrap_or(0)
+                    if self.values[index] == end {
+                        while index > 0 && self.values[index - 1] == end {
+                            index -= 1;
+                        }
+                    }
+
+                    index
+                }
+                None => {
+                    let value = self.value_at(bounds, position);
+
+                    (0..self.values.len())
+                        .rev()
+                        .min_by(|&a, &b| {
+                            (self.values[a] - value)
+                                .abs()
+                                .total_cmp(&(self.values[b] - value).abs())
+                        })
+                        .unwrap_or(0)
+                }
+            };
+
+            state.grab = grabbed.map_or(Vector::ZERO, |grabbed| {
+                position - self.thumb(bounds, grabbed).center()
             });
-
             state.focus(count)[index].focus_with_pointer();
-            state.dragging = Some(change(index, position, shell));
+            change(index, position, state.grab, shell);
+            state.dragging = Some(index);
+            state.last_used = Some(index);
             state.pointer = Some(by);
             shell.capture_event();
             shell.request_redraw();
@@ -548,7 +619,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             state.dragging.filter(|&index| index < self.values.len()),
             dragged,
         ) {
-            state.dragging = Some(change(index, position, shell));
+            change(index, position, state.grab, shell);
             shell.capture_event();
             shell.request_redraw();
         }
@@ -574,7 +645,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             | touch::Event::FingerLost { .. },
         ) = event
         {
-            let hovered = self.hovered_thumb(bounds, pointer::hover(cursor));
+            let hovered = self.hovered_thumb(bounds, pointer::hover(cursor), state.last_used);
 
             if hovered != state.hovered {
                 state.hovered = hovered;
@@ -668,7 +739,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
         }
 
         let hovered = (!self.disabled)
-            .then(|| self.hovered_thumb(bounds, pointer::hover(cursor)))
+            .then(|| self.hovered_thumb(bounds, pointer::hover(cursor), state.last_used))
             .flatten();
 
         for index in 0..self.values.len() {
@@ -677,7 +748,8 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for Slider<'_, Messa
             // `hover:ring-3 active:ring-3 ring-ring/50`. Its
             // `focus-visible:ring-3` never applies: the focus is on the
             // `<input>` inside the thumb.
-            if state.dragging == Some(index) || (state.dragging.is_none() && hovered == Some(index))
+            if (!self.disabled && state.dragging == Some(index))
+                || (state.dragging.is_none() && hovered == Some(index))
             {
                 renderer.fill_quad(
                     renderer::Quad {
@@ -755,7 +827,7 @@ mod tests {
     fn steps_do_not_drift() {
         let slider = Slider::<()>::new(0.0..=1.0, vec![0.3]).step(0.1);
 
-        assert_eq!(slider.move_to(0, 0.3 + 0.1), (0, Some(0.4)));
+        assert_eq!(slider.step_to(0, slider.stepped(0, 0.1)), Some(0.4));
         assert_eq!(slider.snap(0.1 + 0.2), 0.3);
         assert_eq!(slider.snap(0.66), 0.7);
         assert_eq!(slider.snap(1.2), 1.0);
@@ -771,21 +843,59 @@ mod tests {
     }
 
     #[test]
-    fn thumbs_do_not_cross() {
-        let slider = Slider::<()>::new(0.0..=100.0, vec![20.0, 50.0]);
+    fn the_keys_move_from_the_step_like_base_ui() {
+        let slider = Slider::<()>::new(0.0..=100.0, vec![4.0]).step(3.0);
 
-        assert_eq!(slider.move_to(0, 70.0), (0, Some(50.0)));
-        assert_eq!(slider.move_to(1, 10.0), (1, Some(20.0)));
-        assert_eq!(slider.move_to(1, 100.0), (1, Some(100.0)));
+        // From the value snapped to the steps, by a step or a large step
+        // of ten, which can leave the steps.
+        assert_eq!(slider.stepped(0, 3.0), 6.0);
+        assert_eq!(slider.stepped(0, 10.0), 13.0);
+
+        // The ends of the range are reached off the steps.
+        let slider = Slider::<()>::new(0.0..=10.0, vec![9.0]).step(3.0);
+        assert_eq!(slider.step_to(0, 10.0), Some(10.0));
+        assert_eq!(slider.step_to(0, 13.0), Some(10.0));
     }
 
     #[test]
-    fn stacked_thumbs_part_in_the_direction_of_the_move() {
-        let slider = Slider::<()>::new(0.0..=100.0, vec![50.0, 50.0]);
+    fn the_keys_do_not_cross_thumbs() {
+        let slider = Slider::<()>::new(0.0..=100.0, vec![20.0, 50.0]);
 
-        assert_eq!(slider.move_to(0, 70.0), (1, Some(70.0)));
-        assert_eq!(slider.move_to(1, 30.0), (0, Some(30.0)));
-        assert_eq!(slider.move_to(0, 50.0), (0, None));
+        assert_eq!(slider.step_to(0, 70.0), Some(50.0));
+        assert_eq!(slider.step_to(1, 10.0), Some(20.0));
+        assert_eq!(slider.step_to(1, 100.0), Some(100.0));
+    }
+
+    #[test]
+    fn a_dragged_thumb_pushes_the_ones_in_its_way() {
+        let slider = Slider::<()>::new(0.0..=100.0, vec![20.0, 50.0, 80.0]);
+
+        assert_eq!(slider.push_to(0, 60.0), vec![(0, 60.0), (1, 60.0)]);
+        assert_eq!(
+            slider.push_to(0, 150.0),
+            vec![(0, 100.0), (1, 100.0), (2, 100.0)]
+        );
+        assert_eq!(
+            slider.push_to(2, 10.0),
+            vec![(0, 10.0), (1, 10.0), (2, 10.0)]
+        );
+        assert_eq!(slider.push_to(1, 30.0), vec![(1, 30.0)]);
+        assert_eq!(slider.push_to(1, 50.0), vec![]);
+
+        // Stacked thumbs move together.
+        let slider = Slider::<()>::new(0.0..=100.0, vec![50.0, 50.0]);
+        assert_eq!(slider.push_to(1, 30.0), vec![(0, 30.0), (1, 30.0)]);
+        assert_eq!(slider.push_to(0, 70.0), vec![(0, 70.0), (1, 70.0)]);
+    }
+
+    #[test]
+    fn the_keys_move_a_stacked_thumb_only_away_from_its_neighbor() {
+        let slider = Slider::<()>::new(0.0..=100.0, vec![75.0, 75.0]);
+
+        assert_eq!(slider.step_to(1, 0.0), None);
+        assert_eq!(slider.step_to(0, 100.0), None);
+        assert_eq!(slider.step_to(1, 85.0), Some(85.0));
+        assert_eq!(slider.step_to(0, 65.0), Some(65.0));
     }
 
     #[test]
@@ -806,13 +916,14 @@ mod tests {
     fn nan_values_and_ranges_do_not_panic() {
         // A thumb between neighbors that are `NaN`.
         let slider = Slider::<()>::new(0.0..=10.0, vec![f32::NAN, 5.0, f32::NAN]);
-        let (index, value) = slider.move_to(1, 7.0);
-        assert_eq!(index, 1);
+        let value = slider.step_to(1, 7.0);
         assert!(value.is_none_or(|value| !value.is_nan()));
+        let _ = slider.push_to(1, 7.0);
 
         // A range of `NaN`.
         let slider = Slider::<()>::new(f32::NAN..=f32::NAN, vec![5.0]);
-        let _ = slider.move_to(0, 7.0);
+        let _ = slider.step_to(0, 7.0);
+        let _ = slider.push_to(0, 7.0);
         let _ = slider.snap(3.0);
 
         // A reversed range.
@@ -837,16 +948,53 @@ mod tests {
     fn a_thumb_moved_to_its_own_value_stays() {
         let slider = Slider::<()>::new(0.0..=100.0, vec![50.0, 50.0, 50.0]);
 
-        assert_eq!(slider.moving(1, 50.0), 1);
-        assert_eq!(slider.moving(1, 40.0), 0);
-        assert_eq!(slider.moving(1, 60.0), 2);
+        assert_eq!(slider.push_to(1, 50.0), vec![]);
+        assert_eq!(slider.step_to(1, 50.0), None);
 
         // A move within the rounding of the value is no change.
         let slider = Slider::<()>::new(0.0..=2.0, vec![1.0]).step(0.0);
-        assert_eq!(slider.move_to(0, 1.0 + f32::EPSILON), (0, None));
+        assert_eq!(slider.step_to(0, 1.0 + f32::EPSILON), None);
+        assert_eq!(slider.push_to(0, 1.0 + f32::EPSILON), vec![]);
         assert_eq!(
-            slider.move_to(0, 1.0 + 4.0 * f32::EPSILON),
-            (0, Some(1.0 + 4.0 * f32::EPSILON))
+            slider.step_to(0, 1.0 + 4.0 * f32::EPSILON),
+            Some(1.0 + 4.0 * f32::EPSILON)
         );
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn pushes_keep_the_thumbs_in_order_and_in_range(
+            mut values in proptest::collection::vec(0u8..=100, 1..5),
+            index in 0usize..5,
+            target in -50.0f32..150.0,
+        ) {
+            values.sort_unstable();
+            let index = index % values.len();
+            let values: Vec<f32> = values.into_iter().map(f32::from).collect();
+            let slider = Slider::<()>::new(0.0..=100.0, values.clone());
+
+            let mut pushed = values.clone();
+            for (thumb, value) in slider.push_to(index, target) {
+                pushed[thumb] = value;
+            }
+
+            // The dragged thumb follows the pointer, the others only move
+            // when they are in its way.
+            proptest::prop_assert_eq!(pushed[index], slider.snap(target));
+            proptest::prop_assert!(pushed.windows(2).all(|pair| pair[0] <= pair[1]));
+            proptest::prop_assert!(pushed.iter().all(|value| (0.0..=100.0).contains(value)));
+            for (thumb, (&before, &after)) in values.iter().zip(&pushed).enumerate() {
+                if thumb < index {
+                    proptest::prop_assert_eq!(after, before.min(pushed[index]));
+                } else if thumb > index {
+                    proptest::prop_assert_eq!(after, before.max(pushed[index]));
+                }
+            }
+
+            // The keys move the thumb alone, between its neighbors.
+            let stepped = slider.step_to(index, target).unwrap_or(values[index]);
+            let (low, high) = slider.limits(index);
+            proptest::prop_assert!(low <= stepped && stepped <= high);
+        }
     }
 }

@@ -23,6 +23,22 @@
     },
     { "id": "outline", "viewport": [480, 250] },
     { "id": "background", "viewport": [480, 260] },
-    { "id": "avatar", "viewport": [480, 270] }
+    { "id": "avatar", "viewport": [480, 270] },
+    {
+      "id": "demo-keyboard",
+      "description": "Tab goes through both buttons and the Learn More link.",
+      "viewport": [480, 330],
+      "steps": [
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "tab-3" }
+      ]
+    }
   ]
 }

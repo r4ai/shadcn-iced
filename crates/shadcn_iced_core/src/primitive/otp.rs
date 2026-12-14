@@ -31,6 +31,8 @@
 //!     .into()
 //! # }
 //! ```
+use std::rc::Rc;
+
 use iced::advanced::InputMethod;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -65,6 +67,8 @@ pub struct Status<'a> {
 /// documentation](self).
 pub struct Otp<'a, Message> {
     input: TextInput<'a, Message>,
+    on_input: Rc<dyn Fn(String) -> Message + 'a>,
+    disabled: bool,
     value: Vec<char>,
     length: usize,
     slots: Vec<Rectangle>,
@@ -81,10 +85,15 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
     pub fn new(length: usize, value: &str, on_input: impl Fn(String) -> Message + 'a) -> Self {
         // A value set by the application is kept like a typed one.
         let value = normalize(value, length);
+        let on_input: Rc<dyn Fn(String) -> Message + 'a> =
+            Rc::new(move |value| on_input(normalize(&value, length)));
 
         Self {
             input: TextInput::new("", &value)
-                .on_input(move |value| on_input(normalize(&value, length)))
+                .on_input({
+                    let on_input = on_input.clone();
+                    move |value| on_input(value)
+                })
                 .size(1)
                 .padding(0)
                 .style(|_, _| text_input::Style {
@@ -95,6 +104,8 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
                     value: Color::TRANSPARENT,
                     selection: Color::TRANSPARENT,
                 }),
+            on_input,
+            disabled: false,
             value: value.chars().collect(),
             length,
             slots: Vec::new(),
@@ -135,11 +146,16 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
         self
     }
 
-    /// Disables the input: it cannot be typed into anymore.
+    /// Disables the input: it cannot be focused, typed into or submitted
+    /// anymore, and loses the focus if it had it.
     pub fn disabled(mut self, disabled: bool) -> Self {
-        if disabled {
-            self.input = self.input.on_input_maybe(None::<fn(String) -> Message>);
-        }
+        self.disabled = disabled;
+        self.input = if disabled {
+            self.input.on_input_maybe(None::<fn(String) -> Message>)
+        } else {
+            let on_input = self.on_input.clone();
+            self.input.on_input(move |value| on_input(value))
+        };
 
         self
     }
@@ -155,7 +171,16 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
 struct State {
     focused: bool,
     since: Instant,
+    /// The slot the caret blinks in since `since`: input-otp mounts the
+    /// caret anew in the slot that becomes active, so that its blink
+    /// starts over, visible.
+    blink_slot: Option<usize>,
+    /// The selection of the text input once [`select_slot`] went over it.
+    selection: Option<(usize, usize)>,
 }
+
+/// The paragraph of the text input.
+type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 
 struct FocusQuery(bool);
 
@@ -174,6 +199,55 @@ impl Operation for FocusQuery {
     }
 }
 
+/// Takes the focus away from the text input.
+struct Unfocus;
+
+impl Operation for Unfocus {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        operate(self);
+    }
+
+    fn focusable(
+        &mut self,
+        _id: Option<&Id>,
+        _bounds: Rectangle,
+        state: &mut dyn operation::Focusable,
+    ) {
+        state.unfocus();
+    }
+}
+
+impl<Message> Otp<'_, Message> {
+    /// The selection of the text input as input-otp makes it, and whether
+    /// it differs from the one of the text input.
+    fn selection(&self, tree: &Tree) -> ((usize, usize), bool) {
+        let input = tree.children[0]
+            .state
+            .downcast_ref::<text_input::State<Paragraph>>();
+        let value: String = self.value.iter().collect();
+        let current = match input.cursor().state(&text_input::Value::new(&value)) {
+            text_input::cursor::State::Index(index) => (index, index),
+            text_input::cursor::State::Selection { start, end } => (start, end),
+        };
+        let previous = tree.state.downcast_ref::<State>().selection;
+
+        let selection = select_slot(current, self.value.len(), self.length, previous);
+
+        (selection, selection != current)
+    }
+
+    /// The slot the next character goes to, while focused.
+    fn active_slot(&self, tree: &Tree, focused: bool) -> Option<usize> {
+        if !focused || self.length == 0 {
+            return None;
+        }
+
+        let ((start, end), _) = self.selection(tree);
+
+        Some(start.min(end).min(self.length - 1))
+    }
+}
+
 impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -183,6 +257,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         tree::State::new(State {
             focused: false,
             since: Instant::now(),
+            blink_slot: None,
+            selection: None,
         })
     }
 
@@ -223,13 +299,16 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        Widget::<Message, Theme, Renderer>::operate(
-            &mut self.input,
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        // A disabled input is out of the focus order.
+        if !self.disabled {
+            Widget::<Message, Theme, Renderer>::operate(
+                &mut self.input,
+                &mut tree.children[0],
+                layout.children().next().unwrap(),
+                renderer,
+                operation,
+            );
+        }
 
         // The characters of the slots are texts of their own.
         let offset = layout.bounds().position() - Point::ORIGIN;
@@ -253,6 +332,53 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
     ) {
         let input_layout = layout.children().next().unwrap();
         let had_input_method = shell.input_method().is_enabled();
+
+        // Disabled while focused, the input lets go of the focus, like a
+        // disabled `<input>`: it neither shows it nor submits with Enter.
+        if self.disabled {
+            let mut query = FocusQuery(false);
+            Widget::<Message, Theme, Renderer>::operate(
+                &mut self.input,
+                &mut tree.children[0],
+                input_layout,
+                renderer,
+                &mut query,
+            );
+
+            if query.0 {
+                Widget::<Message, Theme, Renderer>::operate(
+                    &mut self.input,
+                    &mut tree.children[0],
+                    input_layout,
+                    renderer,
+                    &mut Unfocus,
+                );
+            }
+
+            let state = tree.state.downcast_mut::<State>();
+
+            if query.0 || state.focused {
+                state.focused = false;
+                shell.request_redraw();
+            }
+
+            return;
+        }
+
+        // The caret moved by the last event (with the value it changed, now
+        // shown) selects a slot, so that the next character replaces it.
+        if tree.state.downcast_ref::<State>().focused {
+            let (selection, changed) = self.selection(tree);
+            let input = tree.children[0]
+                .state
+                .downcast_mut::<text_input::State<Paragraph>>();
+
+            if changed {
+                input.select_range(selection.0, selection.1);
+            }
+
+            tree.state.downcast_mut::<State>().selection = Some(selection);
+        }
 
         Widget::<Message, Theme, Renderer>::update(
             &mut self.input,
@@ -283,6 +409,15 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
             shell.request_redraw();
         }
 
+        let active = self.active_slot(tree, query.0 && !self.disabled);
+        let state = tree.state.downcast_mut::<State>();
+
+        if state.blink_slot != active {
+            state.blink_slot = active;
+            state.since = Instant::now();
+            shell.request_redraw();
+        }
+
         if state.focused
             && let Event::Window(window::Event::RedrawRequested(now)) = event
         {
@@ -296,7 +431,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
                     cursor, preedit, ..
                 } = shell.input_method_mut()
             {
-                let active = active_slot(true, self.value.len(), self.length);
+                let active = self.active_slot(tree, true);
 
                 if let Some(slot) = active.and_then(|active| self.slots.get(active)) {
                     *cursor = *slot + (layout.bounds().position() - Point::ORIGIN);
@@ -324,7 +459,8 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         };
 
         let state = tree.state.downcast_ref::<State>();
-        let active = active_slot(state.focused, self.value.len(), self.length);
+        let focused = state.focused && !self.disabled;
+        let active = self.active_slot(tree, focused);
         let caret = active.is_some()
             && (state.since.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2);
 
@@ -334,7 +470,7 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
             layout.bounds(),
             Status {
                 value: &self.value,
-                focused: state.focused,
+                focused,
                 active,
                 caret,
             },
@@ -385,15 +521,44 @@ fn half_width(c: char) -> char {
     }
 }
 
-/// The slot the next character goes to (the last one when they are all
-/// filled), while focused; none without any slot.
-fn active_slot(focused: bool, filled: usize, length: usize) -> Option<usize> {
-    (focused && length > 0).then(|| filled.min(length - 1))
+/// The selection input-otp makes of the caret (`selectionchange`): a caret
+/// within the value selects a slot, the one after it, or the one before it
+/// when it moved back from a selected slot. A caret at the end of a value
+/// that is not full stays there, to insert.
+fn select_slot(
+    (start, end): (usize, usize),
+    filled: usize,
+    length: usize,
+    previous: Option<(usize, usize)>,
+) -> (usize, usize) {
+    let inserting = start == filled && filled < length;
+
+    if filled == 0 || start != end || inserting {
+        return (start, end);
+    }
+
+    let caret = start;
+
+    if caret == 0 {
+        (0, 1)
+    } else if caret >= length {
+        (length - 1, length)
+    } else if length > 1 && filled > 1 {
+        let offset = match previous {
+            // Moved back from a selected slot.
+            Some((from, to)) if caret < to && !(from == to && from < length) => 1,
+            _ => 0,
+        };
+
+        (caret - offset, caret - offset + 1)
+    } else {
+        (start, end)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{active_slot, half_width, normalize};
+    use super::{half_width, normalize, select_slot};
 
     #[test]
     fn values_are_normalized() {
@@ -412,15 +577,20 @@ mod tests {
     }
 
     #[test]
-    fn the_active_slot_follows_the_value() {
-        assert_eq!(active_slot(false, 2, 6), None);
-        assert_eq!(active_slot(true, 0, 6), Some(0));
-        assert_eq!(active_slot(true, 2, 6), Some(2));
-        assert_eq!(active_slot(true, 6, 6), Some(5));
-    }
-
-    #[test]
-    fn no_slot_is_active_without_slots() {
-        assert_eq!(active_slot(true, 0, 0), None);
+    fn a_caret_within_the_value_selects_a_slot() {
+        // At the end of a value that is not full: inserting.
+        assert_eq!(select_slot((2, 2), 2, 6, None), (2, 2));
+        // Moved back from inserting: the slot after the caret.
+        assert_eq!(select_slot((1, 1), 2, 6, Some((2, 2))), (1, 2));
+        // Moved back again from that selected slot: the one before.
+        assert_eq!(select_slot((1, 1), 2, 6, Some((1, 2))), (0, 1));
+        // Forward, after a replaced slot: the next one.
+        assert_eq!(select_slot((1, 1), 2, 6, Some((0, 1))), (1, 2));
+        assert_eq!(select_slot((0, 0), 3, 6, Some((1, 2))), (0, 1));
+        // Full: the last slot.
+        assert_eq!(select_slot((6, 6), 6, 6, None), (5, 6));
+        // Selections and empty values are kept.
+        assert_eq!(select_slot((1, 3), 4, 6, None), (1, 3));
+        assert_eq!(select_slot((0, 0), 0, 6, None), (0, 0));
     }
 }

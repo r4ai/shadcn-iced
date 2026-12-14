@@ -56,7 +56,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(32)
             .into())
         }),
-        "actions" => Fixture::new(|_| {
+        "actions" | "keyboard" => Fixture::new(|_| {
             sm(column![
                 message()
                     .bubble(
