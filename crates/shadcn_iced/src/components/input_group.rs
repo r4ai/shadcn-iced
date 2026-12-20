@@ -228,6 +228,11 @@ impl<'a, Message: Clone + 'a> From<InputGroup<'a, Message>> for Element<'a, Mess
             .align_y(Alignment::Center)
             .height(30);
 
+        // `[&:not(:has([popover]_...))]`: the focus, invalid and disabled
+        // hooks leave out fields of a popup opened from an addon. Here a
+        // popup is an overlay, which `FocusWithin` does not walk, and
+        // `invalid`/`disabled` are set on the group itself, so they already
+        // only follow the group's own input.
         FocusWithin::new(row, move |theme, status| {
             self::style(theme, status, invalid, disabled)
         })
