@@ -8,6 +8,7 @@ use shadcn_iced::prelude::*;
 use shadcn_iced::questionnaire::{Choice, Question};
 use shadcn_iced::trace::Status;
 
+use iced::advanced::Widget as _;
 use iced::widget::{column, container, row, text};
 use iced::{Element, Fill};
 
@@ -17,12 +18,18 @@ fn demo(message: DemoMessage) -> Message {
 
 /// `w-full max-w-md`
 fn md<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    container(content).width(Fill).max_width(448).into()
+    container(content.into())
+        .width(Fill)
+        .width(iced::Length::Fit.max(448))
+        ._boxed()
 }
 
 /// `w-full max-w-sm`
 fn sm<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    container(content).width(Fill).max_width(384).into()
+    container(content.into())
+        .width(Fill)
+        .width(iced::Length::Fit.max(384))
+        ._boxed()
 }
 
 const ROUTE: &str = r#"import { streamText } from "ai"
@@ -112,7 +119,7 @@ pub const CODE_BLOCK: Page = Page {
         column![
             example(
                 "Demo",
-                container(
+                container(iced::Element::from(
                     code_block(ROUTE)
                         .language("ts")
                         .title("app/api/chat/route.ts")
@@ -129,9 +136,10 @@ pub const CODE_BLOCK: Page = Page {
                             Line::Highlighted
                         } else {
                             Line::Default
-                        })
-                )
-                .max_width(512)
+                        }),
+                ))
+                .width(iced::Length::Fit.max(512))
+                ._boxed()
             ),
             example("Basic", md(code_block(BUILD).language("bash"))),
             example(
@@ -162,7 +170,7 @@ pub const CODE_BLOCK: Page = Page {
             ),
             example(
                 "Wrap",
-                md(column![code_block(LONG), code_block(LONG).wrap(true)].spacing(16))
+                md(column![iced::Element::from(code_block(LONG)), iced::Element::from(code_block(LONG).wrap(true))].spacing(16)._boxed())
             ),
             example(
                 "Highlighted Lines",
@@ -193,28 +201,28 @@ pub const CODE_BLOCK: Page = Page {
                     .title("Logs")
                     .max_height(if d.code_expanded { 4096.0 } else { 256.0 })
                     .footer(
-                        button(if d.code_expanded { "Show less" } else { "Show more" })
+                        iced::Element::from(button(if d.code_expanded { "Show less" } else { "Show more" })
                             .variant(shadcn_iced::button::Variant::Ghost)
                             .size(shadcn_iced::button::Size::Xs)
-                            .on_press(demo(DemoMessage::CodeExpanded(!d.code_expanded)))
+                            .on_press(demo(DemoMessage::CodeExpanded(!d.code_expanded))))
                     ))
             ),
             example(
                 "Size",
                 md(column![
-                    code_block(INSTALL)
+                    iced::Element::from(code_block(INSTALL)
                         .title("Terminal")
                         .title_icon(lucide::TERMINAL)
                         .copy_button(copy(INSTALL), copied(INSTALL))
-                        .wrap(true),
-                    code_block(INSTALL)
+                        .wrap(true)),
+                    iced::Element::from(code_block(INSTALL)
                         .title("Terminal")
                         .title_icon(lucide::TERMINAL)
                         .copy_button(copy(INSTALL), copied(INSTALL))
                         .wrap(true)
-                        .size(CodeSize::Sm),
+                        .size(CodeSize::Sm)),
                 ]
-                .spacing(16))
+                .spacing(16)._boxed())
             ),
             example(
                 "Destructive",
@@ -224,8 +232,7 @@ pub const CODE_BLOCK: Page = Page {
                     .wrap(true)
                     .variant(CodeVariant::Destructive))
             ),
-        ]
-        .into()
+        ]._boxed()
     },
 };
 
@@ -281,16 +288,16 @@ pub const QUESTIONNAIRE: Page = Page {
             ),
             example(
                 "Card",
-                md(card().content(
+                md(card().content(iced::Element::from(
                     questionnaire(&d.questions, &d.questionnaire, |event| {
                         demo(DemoMessage::Questionnaire(event))
                     })
                     .progress(false)
                     .submit_label("Save plan")
-                ))
+                )))
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -317,18 +324,19 @@ pub const TOAST: Page = Page {
             example(
                 "Types",
                 row![
-                    kind("Default", Kind::Default),
-                    kind("Success", Kind::Success),
-                    kind("Info", Kind::Info),
-                    kind("Warning", Kind::Warning),
-                    kind("Error", Kind::Error),
-                    kind("Loading", Kind::Loading),
+                    iced::Element::from(kind("Default", Kind::Default)),
+                    iced::Element::from(kind("Success", Kind::Success)),
+                    iced::Element::from(kind("Info", Kind::Info)),
+                    iced::Element::from(kind("Warning", Kind::Warning)),
+                    iced::Element::from(kind("Error", Kind::Error)),
+                    iced::Element::from(kind("Loading", Kind::Loading)),
                 ]
                 .spacing(8)
                 .wrap()
+                ._boxed()
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -388,13 +396,13 @@ pub const TRACE: Page = Page {
                                 .into(),
                         ]))
                         .into(),
-                ]))
+                ])._boxed())
             ),
             example(
                 "Trace Line",
                 sm(trace([trace_line("Created branch fix/frozen-lockfile")
                     .icon(lucide::GIT_BRANCH)
-                    .into()]))
+                    .into()])._boxed())
             ),
             example(
                 "Status",
@@ -414,7 +422,7 @@ pub const TRACE: Page = Page {
                         .icon(lucide::CIRCLE)
                         .status(Status::Pending)
                         .into(),
-                ]))
+                ])._boxed())
             ),
             example(
                 "Description",
@@ -432,7 +440,7 @@ pub const TRACE: Page = Page {
                         .icon(lucide::SEARCH)
                         .description("8 results")
                         .into(),
-                ]))
+                ])._boxed())
             ),
             example(
                 "Collapsible",
@@ -454,7 +462,7 @@ pub const TRACE: Page = Page {
                         .trailing_icon(lucide::ARROW_UP_RIGHT)
                         .on_press(Message::Noop)
                         .into(),
-                ]))
+                ])._boxed())
             ),
             example(
                 "Group",
@@ -468,7 +476,7 @@ pub const TRACE: Page = Page {
                     trace_line("Ran pnpm install")
                         .icon(lucide::TERMINAL)
                         .into(),
-                ]))
+                ])._boxed())
             ),
             example(
                 "Chain of Thought",
@@ -479,10 +487,10 @@ pub const TRACE: Page = Page {
                             .icon(lucide::SEARCH)
                             .collapsible(
                                 row![
-                                    badge("vercel.com")
-                                        .variant(shadcn_iced::badge::Variant::Secondary),
-                                    badge("github.com")
-                                        .variant(shadcn_iced::badge::Variant::Secondary),
+                                    iced::Element::from(badge("vercel.com")
+                                        .variant(shadcn_iced::badge::Variant::Secondary)),
+                                    iced::Element::from(badge("github.com")
+                                        .variant(shadcn_iced::badge::Variant::Secondary)),
                                 ]
                                 .spacing(6)
                             )
@@ -500,7 +508,6 @@ pub const TRACE: Page = Page {
                     ]))
                     .default_open(true))
             ),
-        ]
-        .into()
+        ]._boxed()
     },
 };

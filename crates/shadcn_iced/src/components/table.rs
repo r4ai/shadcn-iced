@@ -18,12 +18,10 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Quad};
-use iced::advanced::widget::{Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Renderer as _, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget, tree};
+use iced::advanced::{Renderer as _, Shell, overlay};
 use iced::widget::{Column, container, space, text};
-use iced::{
-    Background, Color, Event, Length, Point, Rectangle, Size, Theme, Vector, alignment, mouse,
-};
+use iced::{Background, Color, Event, Length, Rectangle, Size, Theme, Vector, alignment, mouse};
 
 /// A table. See the [module documentation](self).
 pub struct Table<'a, Message> {
@@ -52,7 +50,7 @@ pub fn table<'a, Message: Clone + 'a, T: Into<Cell<'a, Message>>>(
                 .line_height(style::text::leading(style::text::SM))
                 .font(font::medium())
                 .wrapping(text::Wrapping::None)
-                .into(),
+                ._boxed(),
             Cell::Element(element) => element,
         })
         .collect();
@@ -102,7 +100,7 @@ fn cell<'a, Message: 'a>(cell: Cell<'a, Message>) -> Element<'a, Message> {
             .size(style::text::SM)
             .line_height(style::text::leading(style::text::SM))
             .wrapping(text::Wrapping::None)
-            .into(),
+            ._boxed(),
         Cell::Element(element) => element,
     }
 }
@@ -146,7 +144,7 @@ impl<'a, Message: Clone + 'a> Table<'a, Message> {
                         .font(font::medium())
                         .line_height(style::text::leading(style::text::SM))
                         .wrapping(text::Wrapping::None)
-                        .into(),
+                        ._boxed(),
                     Cell::Element(element) => element,
                 })
                 .collect(),
@@ -289,6 +287,8 @@ impl<Message> Grid<'_, Message> {
     }
 }
 
+impl<Message> Meta for Grid<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -298,43 +298,32 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.cells.iter().map(Tree::new).collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&self.cells);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut self.cells);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
         let columns = self.columns.max(1);
 
         // The width of the content of every column (`whitespace-nowrap`).
         let unbounded = layout::Limits::new(Size::ZERO, Size::INFINITE);
         let mut content = vec![0.0_f32; columns];
 
-        for (index, (cell, tree)) in self.cells.iter_mut().zip(&mut tree.children).enumerate() {
-            let width = cell
-                .as_widget_mut()
-                .layout(tree, renderer, &unbounded)
-                .size()
-                .width;
+        for (index, (cell, child_tree)) in self.cells.iter_mut().zip(&mut tree.children).enumerate()
+        {
+            cell.layout(child_tree, renderer, &unbounded);
+            let width = child_tree.size.width;
 
             if width.is_finite() {
                 content[index % columns] = content[index % columns].max(width);
             }
         }
 
-        let available = limits.max().width;
+        let available = limits.max.width;
         let widths = self.column_widths(&content, available);
         let total: f32 = widths.iter().sum();
         let width = if available.is_finite() {
@@ -347,41 +336,44 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             .map(|row| self.has_border_after(row))
             .collect();
 
-        let mut nodes = Vec::with_capacity(self.cells.len());
         let mut rows = Vec::with_capacity(self.rows.len());
-        let mut cells = self.cells.iter_mut().zip(&mut tree.children);
         let mut y = 0.0;
+        let mut index = 0;
 
         for (row, kind) in self.rows.iter().enumerate() {
-            let row_nodes: Vec<layout::Node> = widths
-                .iter()
-                .zip(cells.by_ref())
-                .map(|(width, (cell, tree))| {
-                    let inner = (width - 2.0 * PADDING_X).max(0.0);
+            let row_first = index;
+            let mut content_height = 0.0_f32;
 
-                    cell.as_widget_mut().layout(
-                        tree,
-                        renderer,
-                        &layout::Limits::new(Size::ZERO, Size::new(inner, f32::INFINITY)),
-                    )
-                })
-                .collect();
+            for width in &widths {
+                let (Some(cell), Some(child_tree)) =
+                    (self.cells.get_mut(index), tree.children.get_mut(index))
+                else {
+                    break;
+                };
+                let inner = (width - 2.0 * PADDING_X).max(0.0);
 
-            let content = row_nodes
-                .iter()
-                .map(|node| node.size().height)
-                .fold(0.0, f32::max);
+                cell.layout(
+                    child_tree,
+                    renderer,
+                    &layout::Limits::new(Size::ZERO, Size::new(inner, f32::INFINITY)),
+                );
+                content_height = content_height.max(child_tree.size.height);
+                index += 1;
+            }
 
             let height = match kind {
-                Kind::Header => content.max(HEADER_HEIGHT),
-                Kind::Body { .. } | Kind::Footer => content + 2.0 * PADDING_Y,
+                Kind::Header => content_height.max(HEADER_HEIGHT),
+                Kind::Body { .. } | Kind::Footer => content_height + 2.0 * PADDING_Y,
             };
 
             let mut x = 0.0;
 
-            for (column, node) in row_nodes.into_iter().enumerate() {
-                let inner = (widths[column] - 2.0 * PADDING_X).max(0.0);
-                let size = node.size();
+            for (column, width) in widths.iter().enumerate() {
+                let Some(child_tree) = tree.children.get_mut(row_first + column) else {
+                    break;
+                };
+                let inner = (width - 2.0 * PADDING_X).max(0.0);
+                let size = child_tree.size;
                 let offset = match self
                     .align
                     .get(column)
@@ -394,10 +386,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
                 };
 
                 // `align-middle`
-                nodes.push(node.move_to(Point::new(
-                    x + PADDING_X + offset,
-                    y + (height - size.height) / 2.0,
-                )));
+                child_tree.translation =
+                    Vector::new(x + PADDING_X + offset, y + (height - size.height) / 2.0);
 
                 x += widths[column];
             }
@@ -412,26 +402,23 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
 
         tree.state.downcast_mut::<State>().rows = rows;
 
-        layout::Node::with_children(Size::new(width, y), nodes)
+        tree.size = Size::new(width, y);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
-            for ((cell, tree), layout) in self
-                .cells
-                .iter_mut()
-                .zip(&mut tree.children)
-                .zip(layout.children())
+            for (index, (child_layout, child_tree)) in
+                layout.iter_mut(&mut tree.children).enumerate()
             {
-                cell.as_widget_mut()
-                    .operate(tree, layout, renderer, operation);
+                self.cells[index].operate(child_tree, child_layout, viewport, renderer, operation);
             }
         });
     }
@@ -440,23 +427,23 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
         pointer::observe(event);
 
-        for ((cell, tree), layout) in self
-            .cells
-            .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
-        {
-            cell.as_widget_mut().update(
-                tree, event, layout, cursor, renderer, clipboard, shell, viewport,
+        for (index, (child_layout, child_tree)) in layout.iter_mut(&mut tree.children).enumerate() {
+            self.cells[index].update(
+                child_tree,
+                event,
+                child_layout,
+                cursor,
+                renderer,
+                shell,
+                viewport,
             );
         }
 
@@ -485,7 +472,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         _style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -531,27 +518,38 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             text_color: p.foreground,
         };
 
-        for ((cell, tree), layout) in self.cells.iter().zip(&tree.children).zip(layout.children()) {
-            cell.as_widget()
-                .draw(tree, renderer, theme, &style, layout, cursor, viewport);
+        for (index, (child_layout, child_tree)) in layout.iter(&tree.children).enumerate() {
+            self.cells[index].draw(
+                child_tree,
+                renderer,
+                theme,
+                &style,
+                child_layout,
+                cursor,
+                viewport,
+            );
         }
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.cells
-            .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
-            .map(|((cell, tree), layout)| {
-                cell.as_widget()
-                    .mouse_interaction(tree, layout, cursor, viewport, renderer)
+        layout
+            .iter(&tree.children)
+            .enumerate()
+            .map(|(index, (child_layout, child_tree))| {
+                self.cells[index].mouse_interaction(
+                    child_tree,
+                    child_layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                )
             })
             .max()
             .unwrap_or_default()
@@ -560,11 +558,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
         overlay::from_children(
             &mut self.cells,
             tree,
@@ -572,6 +571,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Grid<'_, Message> {
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -585,7 +585,7 @@ impl<'a, Message: Clone + 'a> From<Table<'a, Message>> for Element<'a, Message> 
         let mut push = |row: Vec<Element<'a, Message>>, kind: Kind| {
             let count = row.len();
             cells.extend(row.into_iter().take(columns));
-            cells.extend((count..columns).map(|_| space().into()));
+            cells.extend((count..columns).map(|_| space()._boxed()));
             rows.push(kind);
         };
 
@@ -615,17 +615,20 @@ impl<'a, Message: Clone + 'a> From<Table<'a, Message>> for Element<'a, Message> 
                     .line_height(style::text::leading(style::text::SM))
                     .style(|theme: &Theme| text::Style {
                         color: Some(tokens(theme).palette.muted_foreground),
+                        selection: None,
                     }),
             )
             .padding(iced::Padding::ZERO.top(16))
             .center_x(Length::Fill)
         });
 
-        Column::new()
-            .push(Element::new(grid))
-            .push(caption)
+        let mut root_children: Vec<Element<'a, Message>> = vec![grid._boxed()];
+        if let Some(caption) = caption {
+            root_children.push(caption._boxed());
+        }
+        Column::with_children(root_children)
             .width(Length::Fill)
-            .into()
+            ._boxed()
     }
 }
 

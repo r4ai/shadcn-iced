@@ -17,9 +17,11 @@ fn profile(store: &Store) -> Element<'_, Msg> {
     let close = || Msg::Set("open", false.into());
 
     dialog(
-        button("Open Dialog")
-            .variant(Variant::Outline)
-            .on_press(Msg::Set("open", true.into())),
+        iced::Element::from(
+            button("Open Dialog")
+                .variant(Variant::Outline)
+                .on_press(Msg::Set("open", true.into())),
+        ),
         store.bool("open"),
     )
     .title("Edit profile")

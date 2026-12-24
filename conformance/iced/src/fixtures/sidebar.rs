@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::prelude::lucide;
 use shadcn_iced::separator::vertical_separator;
@@ -100,7 +101,7 @@ fn view(s: &Store) -> Element<'_, Msg> {
     ]
     .width(Fill)
     .height(528)
-    .into()
+    ._boxed()
 }
 
 /// Two lines of text in a large sidebar item
@@ -115,7 +116,7 @@ fn two_lines(title: &'static str, subtitle: &'static str, trailing: Icon) -> Ele
         trailing.sized(16),
     ]
     .align_y(Center)
-    .into()
+    ._boxed()
 }
 
 /// The square logo of the team switcher (`size-8 rounded-lg
@@ -133,7 +134,7 @@ fn logo(icon: Icon) -> Element<'static, Msg> {
                 ..container::Style::default()
             }
         })
-        .into()
+        ._boxed()
 }
 
 /// Masks the corners of the content outside of a `rounded-lg` frame with

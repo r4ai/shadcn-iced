@@ -30,6 +30,7 @@
 use gallery::{APPS, CHARTS, Gallery, Message, PAGES, Page};
 use shadcn_iced::Mode;
 
+use iced::advanced::Widget as _;
 use iced::keyboard::{Key, key::Named};
 use iced::{Point, mouse};
 use iced_test::simulator::{self, Simulator};
@@ -67,7 +68,7 @@ fn view<'a>(gallery: &'a Gallery, alone: Option<Alone>) -> iced::Element<'a, Mes
             })
             .width(iced::Fill)
             .height(iced::Fill)
-            .into(),
+            ._boxed(),
         None => gallery.view(),
     }
 }
@@ -342,7 +343,7 @@ fn main() {
                 Mode::Dark => "dark",
             };
             let name = format!("{id}{suffix}-{mode}");
-            let written = out.join(format!("{name}-tiny-skia.png"));
+            let written = out.join(format!("{name}-vello-cpu.png"));
             let _ = std::fs::remove_file(&written);
             snapshot
                 .matches_image(out.join(format!("{name}.png")))

@@ -7,11 +7,16 @@
 use shadcn_iced_core::primitive::{scroll_keys, scrollbars};
 use shadcn_iced_core::{Element, tokens};
 
+use iced::Renderer;
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
 use iced::widget::Scrollable;
 use iced::widget::scrollable::{
     self, Direction, Rail, Scrollbar, Scroller, Status, Style, Viewport,
 };
-use iced::{Background, Color, Length, Theme, border};
+use iced::{Background, Color, Event, Length, Rectangle, Size, Theme, Vector, border, mouse};
 
 /// A scroll area. See the [module documentation](self).
 pub struct ScrollArea<'a, Message> {
@@ -22,27 +27,31 @@ pub struct ScrollArea<'a, Message> {
 
 /// Creates a vertical scroll area.
 pub fn scroll_area<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> ScrollArea<'a, Message> {
     ScrollArea::new(content, true, false)
 }
 
 /// Creates a horizontal scroll area.
 pub fn horizontal_scroll_area<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> ScrollArea<'a, Message> {
     ScrollArea::new(content, false, true)
 }
 
 /// Creates a scroll area scrolling in both directions.
 pub fn both_scroll_area<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> ScrollArea<'a, Message> {
     ScrollArea::new(content, true, true)
 }
 
 impl<'a, Message: 'a> ScrollArea<'a, Message> {
-    fn new(content: impl Into<Element<'a, Message>>, vertical: bool, horizontal: bool) -> Self {
+    fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        vertical: bool,
+        horizontal: bool,
+    ) -> Self {
         let direction = match (vertical, horizontal) {
             (true, true) => Direction::Both {
                 vertical: Scrollbar::hidden(),
@@ -53,7 +62,9 @@ impl<'a, Message: 'a> ScrollArea<'a, Message> {
         };
 
         Self {
-            scrollable: Scrollable::new(content).direction(direction).style(style),
+            scrollable: Scrollable::new(unbounded(content, vertical, horizontal)._boxed())
+                .direction(direction)
+                .style(style),
             vertical,
             horizontal,
         }
@@ -80,7 +91,16 @@ impl<'a, Message: 'a> ScrollArea<'a, Message> {
 
     /// Sets the message produced when the viewport scrolls.
     pub fn on_scroll(mut self, f: impl Fn(Viewport) -> Message + 'a) -> Self {
-        self.scrollable = self.scrollable.on_scroll(f);
+        self.scrollable = self.scrollable.on_scroll(move |scroll| f(scroll.viewport));
+        self
+    }
+
+    /// Sets whether discrete wheel deltas animate (smooth scrolling).
+    /// Defaults to iced's default (`true`); heavy full-page areas on the
+    /// software renderer should pass `false` — the ease-in-out animation
+    /// only looks smooth when every frame fits the refresh period.
+    pub fn smooth_scroll(mut self, smooth: bool) -> Self {
+        self.scrollable = self.scrollable.smooth_scroll(smooth);
         self
     }
 }
@@ -99,7 +119,7 @@ impl<'a, Message: 'a> From<ScrollArea<'a, Message>> for Element<'a, Message> {
         scroll_keys(scrollbars)
             .vertical(area.vertical)
             .horizontal(area.horizontal)
-            .into()
+            ._boxed()
     }
 }
 
@@ -129,5 +149,163 @@ pub fn style(theme: &Theme, status: Status) -> Style {
         horizontal_rail: rail,
         gap: Some(Background::Color(Color::TRANSPARENT)),
         auto_scroll: base.auto_scroll,
+    }
+}
+
+/// Lays out content unbounded along the scrolling axis.
+///
+/// HEAD's scrollable passes its content limits with the `infinite` flag
+/// set, but flex only honors that flag on the cross axis: a shrinking
+/// column's main-axis items are compressed against the finite maximum
+/// instead (0.14 passed a literal infinite maximum). Laying the content
+/// out with a literal infinite maximum restores the natural size the
+/// scrollable expects.
+pub(crate) fn unbounded<'a, Message, Theme, Renderer>(
+    content: impl Widget<Message, Theme, Renderer> + 'a,
+    vertical: bool,
+    horizontal: bool,
+) -> Unbounded<'a, Message, Theme, Renderer> {
+    Unbounded {
+        content: content._boxed(),
+        vertical,
+        horizontal,
+    }
+}
+
+/// See [`unbounded`].
+pub struct Unbounded<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
+    content: Element<'a, Message, Theme, Renderer>,
+    vertical: bool,
+    horizontal: bool,
+}
+
+impl<Message, Theme, Renderer> Meta for Unbounded<'_, Message, Theme, Renderer> {}
+
+impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+    for Unbounded<'_, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer,
+{
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.content.size()
+    }
+
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        let mut max = limits.max;
+        if self.vertical {
+            max.height = f32::INFINITY;
+        }
+        if self.horizontal {
+            max.width = f32::INFINITY;
+        }
+        let child_limits = layout::Limits::new(limits.min, max);
+
+        self.content
+            .layout(&mut tree.children[0], renderer, &child_limits);
+
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.operate(
+            &mut tree.children[0],
+            child_layout,
+            viewport,
+            renderer,
+            operation,
+        );
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.update(
+            &mut tree.children[0],
+            event,
+            child_layout,
+            cursor,
+            renderer,
+            shell,
+            viewport,
+        );
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.content.draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout.iter(&tree.children).next().unwrap().0,
+            cursor,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.content.mouse_interaction(
+            &tree.children[0],
+            layout.iter(&tree.children).next().unwrap().0,
+            cursor,
+            viewport,
+            renderer,
+        )
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.overlay(
+            &mut tree.children[0],
+            child_layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }

@@ -13,6 +13,7 @@
 //! do nothing until it lifts.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::scrollbars;
 //! # use iced::widget::{scrollable, text};
 //! # use iced::widget::scrollable::{Direction, Scrollbar};
@@ -23,7 +24,7 @@
 //! scrollbars(list)
 //!     .vertical(true)
 //!     .thumb(|_theme| iced::Color::BLACK.into())
-//!     .into()
+//!     ._boxed()
 //! # }
 //! ```
 //!
@@ -34,11 +35,14 @@ use crate::math;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::shell::{Bus, Invalidation};
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
+use iced::time::Instant;
 use iced::widget::scrollable::AbsoluteOffset;
 use iced::{
     Background, Element, Event, Length, Point, Rectangle, Size, Vector, border, mouse, touch,
+    window,
 };
 
 /// The smallest length of a thumb (`MIN_THUMB_SIZE` of Base UI).
@@ -57,10 +61,10 @@ pub struct Scrollbars<'a, Message, Theme = iced::Theme, Renderer = iced::Rendere
 
 /// Creates [`Scrollbars`] over `content`, which is the scrollable.
 pub fn scrollbars<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Scrollbars<'a, Message, Theme, Renderer> {
     Scrollbars {
-        content: content.into(),
+        content: content._boxed(),
         vertical: false,
         horizontal: false,
         size: 10.0,
@@ -269,15 +273,23 @@ impl<'a, Message, Theme, Renderer> Scrollbars<'a, Message, Theme, Renderer> {
 
     /// Reads the bounds, the content bounds and the translation of the
     /// scrollable.
-    fn refresh(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer)
+    ///
+    /// HEAD's `operate` needs a viewport and this helper has none to give,
+    /// so the content's own bounds (`layout.bounds()`) are passed inside.
+    fn refresh(&mut self, tree: &mut Tree, layout: Layout, renderer: &Renderer)
     where
         Renderer: iced::advanced::Renderer,
     {
         let mut query = Query(None);
+        let viewport = layout.bounds();
 
-        self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, &mut query);
+        self.content.operate(
+            &mut tree.children[0],
+            layout,
+            &viewport,
+            renderer,
+            &mut query,
+        );
 
         tree.state.downcast_mut::<State>().metrics = query.0;
     }
@@ -285,18 +297,59 @@ impl<'a, Message, Theme, Renderer> Scrollbars<'a, Message, Theme, Renderer> {
     fn scroll_to(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        cursor: mouse::Cursor,
         renderer: &Renderer,
+        shell: &mut Shell<'_, Message>,
         offset: AbsoluteOffset<Option<f32>>,
     ) where
         Renderer: iced::advanced::Renderer,
     {
-        self.content.as_widget_mut().operate(
+        let viewport = layout.bounds();
+
+        self.content.operate(
             &mut tree.children[0],
             layout,
+            &viewport,
             renderer,
             &mut ScrollTo(Some(offset)),
         );
+
+        // HEAD's scrollable only materializes its translation on a
+        // redraw: refresh it, so the metrics below read the new offset.
+        let mut bus = Bus::new();
+        let mut inner = shell.local(&mut bus);
+        self.content.update(
+            &mut tree.children[0],
+            &Event::Window(window::Event::RedrawRequested(Instant::now())),
+            layout,
+            cursor,
+            renderer,
+            &mut inner,
+            &viewport,
+        );
+        let redraw = inner.redraw_request();
+        let invalidation = inner.invalidation();
+        shell.request_input_method(inner.input_method());
+        shell.clipboard_mut().merge(inner.clipboard_mut());
+        drop(inner);
+
+        for (message, receipt) in bus.drain() {
+            shell.forward(message, receipt);
+        }
+
+        match invalidation {
+            Invalidation::None => {}
+            Invalidation::Overlay => shell.invalidate_overlay(),
+            Invalidation::Layout(diff) => shell.invalidate_layout_with(diff),
+            Invalidation::Widgets => shell.invalidate_widgets(),
+        }
+
+        match redraw {
+            window::RedrawRequest::NextFrame => shell.request_redraw(),
+            window::RedrawRequest::At(at) => shell.request_redraw_at(at),
+            window::RedrawRequest::Wait => {}
+        }
 
         self.refresh(tree, layout, renderer);
     }
@@ -316,14 +369,14 @@ impl Operation for Query {
         &mut self,
         _id: Option<&Id>,
         bounds: Rectangle,
-        content_bounds: Rectangle,
+        content: Size,
         translation: Vector,
         _state: &mut dyn operation::Scrollable,
     ) {
         if self.0.is_none() {
             self.0 = Some(Metrics {
                 bounds: bounds.size(),
-                content: content_bounds.size(),
+                content,
                 translation,
             });
         }
@@ -343,17 +396,24 @@ impl Operation for ScrollTo {
     fn scrollable(
         &mut self,
         _id: Option<&Id>,
-        _bounds: Rectangle,
-        _content_bounds: Rectangle,
+        bounds: Rectangle,
+        content: Size,
         _translation: Vector,
         state: &mut dyn operation::Scrollable,
     ) {
         if let Some(offset) = self.0.take() {
-            state.scroll_to(offset);
+            // TODO(port): `Instant` preserves the pre-port immediate scroll
+            // (HEAD would smooth-scroll with `Auto`); a thumb drag must
+            // follow the pointer without lag.
+            state.scroll_to(offset, operation::Animation::Instant, bounds, content);
         }
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Scrollbars<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Scrollbars<'a, Message, Theme, Renderer>
 where
@@ -367,61 +427,47 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let child = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
 
-        self.refresh(tree, Layout::new(&child), renderer);
-
-        layout::Node::with_children(child.size(), vec![child])
+        self.refresh(tree, Layout::new(tree.children[0].size), renderer);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content
+            .operate(child_tree, child_layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let content = layout.children().next().unwrap();
+        let content = layout.iter(&tree.children).next().unwrap().0;
         let state = *tree.state.downcast_ref::<State>();
         let bars = state
             .metrics
@@ -480,7 +526,14 @@ where
                 let scroll = bar.scroll(drag.scroll, at - drag.start);
 
                 if scroll != bar.scroll {
-                    self.scroll_to(tree, content, renderer, drag.axis.offset(scroll));
+                    self.scroll_to(
+                        tree,
+                        content,
+                        cursor,
+                        renderer,
+                        shell,
+                        drag.axis.offset(scroll),
+                    );
                     shell.request_redraw();
                 }
             }
@@ -534,7 +587,7 @@ where
                 let click = at - start - length / 2.0 - self.padding;
                 let scroll = bar.scroll(0.0, click);
 
-                self.scroll_to(tree, content, renderer, axis.offset(scroll));
+                self.scroll_to(tree, content, cursor, renderer, shell, axis.offset(scroll));
 
                 scroll
             };
@@ -553,13 +606,12 @@ where
             return;
         }
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             content,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -578,16 +630,18 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content.draw(
+            child_tree,
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            child_layout,
             cursor,
             viewport,
         );
@@ -615,7 +669,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -634,29 +688,30 @@ where
             return mouse::Interaction::Idle;
         }
 
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let (child_layout, child_tree) = layout.iter(&tree.children).next().unwrap();
+
+        self.content
+            .mouse_interaction(child_tree, child_layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let (child_layout, child_tree) = layout.iter_mut(&mut tree.children).next().unwrap();
+
+        self.content.overlay(
+            child_tree,
+            child_layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -669,7 +724,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(scrollbars: Scrollbars<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(scrollbars)
+        scrollbars._boxed()
     }
 }
 
@@ -678,43 +733,38 @@ where
 mod tests {
     use super::*;
 
-    use iced::advanced::clipboard;
     use iced::widget::scrollable::{Direction, Scrollbar};
     use iced::widget::{Space, scrollable};
 
     type Bars = Scrollbars<'static, (), iced::Theme, ()>;
 
     /// Scrollbars of 200px (`p-px`) over a content of 1000px.
-    fn bars() -> (Bars, Tree, layout::Node) {
+    fn bars() -> (Bars, Tree) {
         let list = scrollable(Space::new().height(1000.0))
             .height(200.0)
             .direction(Direction::Vertical(Scrollbar::hidden()));
         let mut bars: Bars = scrollbars(list).vertical(true).padding(1.0);
-        let mut tree = Tree::new(&bars as &dyn Widget<(), iced::Theme, ()>);
+        let mut tree = Tree::new(&bars);
+        // HEAD's `Tree::new` does not diff: build the subtree first.
+        bars.diff(&mut tree);
         let limits = layout::Limits::new(Size::ZERO, Size::new(100.0, 200.0));
-        let node = bars.layout(&mut tree, &(), &limits);
+        bars.layout(&mut tree, &(), &limits);
 
-        (bars, tree, node)
+        (bars, tree)
     }
 
-    fn send(
-        bars: &mut Bars,
-        tree: &mut Tree,
-        node: &layout::Node,
-        event: Event,
-        cursor: mouse::Cursor,
-    ) {
-        let mut messages = Vec::new();
-        let mut shell = Shell::new(&mut messages);
+    fn send(bars: &mut Bars, tree: &mut Tree, event: Event, cursor: mouse::Cursor) {
+        let window = iced::window::Headless;
+        let mut bus = iced::advanced::shell::Bus::<()>::new();
+        let mut shell = Shell::new(&window, iced::advanced::shell::Waker::noop(), &mut bus);
         let viewport = Rectangle::with_size(Size::new(100.0, 200.0));
 
         bars.update(
             tree,
             &event,
-            Layout::new(node),
+            Layout::new(tree.size),
             cursor,
             &(),
-            &mut clipboard::Null,
             &mut shell,
             &viewport,
         );
@@ -723,10 +773,10 @@ mod tests {
     /// The vertical bar, laid out again.
     fn bar(bars: &mut Bars, tree: &mut Tree) -> Bar {
         let limits = layout::Limits::new(Size::ZERO, Size::new(100.0, 200.0));
-        let node = bars.layout(tree, &(), &limits);
+        bars.layout(tree, &(), &limits);
         let metrics = tree.state.downcast_ref::<State>().metrics.unwrap();
 
-        bars.bars(node.bounds(), metrics)[0].expect("a vertical bar")
+        bars.bars(Rectangle::with_size(tree.size), metrics)[0].expect("a vertical bar")
     }
 
     fn press() -> Event {
@@ -741,11 +791,11 @@ mod tests {
 
     #[test]
     fn a_press_on_the_track_centers_the_thumb_under_the_pointer() {
-        let (mut bars, mut tree, node) = bars();
+        let (mut bars, mut tree) = bars();
         let x = bar(&mut bars, &mut tree).track.center_x();
 
         let cursor = mouse::Cursor::Available(Point::new(x, 120.0));
-        send(&mut bars, &mut tree, &node, press(), cursor);
+        send(&mut bars, &mut tree, press(), cursor);
 
         let thumb = bar(&mut bars, &mut tree).thumb;
         assert!(
@@ -757,17 +807,17 @@ mod tests {
 
     #[test]
     fn a_drag_in_a_scrolled_scrollable_moves_by_the_pointer() {
-        let (mut bars, mut tree, node) = bars();
+        let (mut bars, mut tree) = bars();
         let x = bar(&mut bars, &mut tree).track.center_x();
 
         // On the thumb, with the cursor translated by 300px (a scrollable
         // around, scrolled), unlike the positions of the moves.
         let cursor = |y: f32| mouse::Cursor::Available(Point::new(x, y));
-        send(&mut bars, &mut tree, &node, press(), cursor(10.0));
+        send(&mut bars, &mut tree, press(), cursor(10.0));
         let before = bar(&mut bars, &mut tree);
         assert_eq!(before.scroll, 0.0);
 
-        send(&mut bars, &mut tree, &node, moved(x, 320.0), cursor(20.0));
+        send(&mut bars, &mut tree, moved(x, 320.0), cursor(20.0));
         let after = bar(&mut bars, &mut tree);
         let expected = math::scroll_by(0.0, 10.0, before.travel, before.range);
         assert!(
@@ -778,7 +828,7 @@ mod tests {
 
         // Out of the scrollable around, where the cursor is unavailable.
         let away = mouse::Cursor::Levitating(Point::new(x, 30.0));
-        send(&mut bars, &mut tree, &node, moved(x, 330.0), away);
+        send(&mut bars, &mut tree, moved(x, 330.0), away);
         let away = bar(&mut bars, &mut tree);
         let expected = math::scroll_by(0.0, 20.0, before.travel, before.range);
         assert!(

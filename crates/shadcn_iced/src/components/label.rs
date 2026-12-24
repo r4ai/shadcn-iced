@@ -13,7 +13,7 @@
 //! # fn view<'a>(accepted: bool) -> iced::Element<'a, Message> {
 //! labelled(
 //!     iced::widget::row![
-//!         checkbox(accepted).on_toggle(Message::Terms),
+//!         iced::Element::from(checkbox(accepted).on_toggle(Message::Terms)),
 //!         label("Accept terms and conditions"),
 //!     ]
 //!     .spacing(12),
@@ -22,9 +22,10 @@
 //! # }
 //! ```
 use shadcn_iced_core::primitive::Labelled;
-use shadcn_iced_core::{Element, font, style};
+use shadcn_iced_core::{font, style};
 
 use iced::widget::{Text, text};
+use iced::{Renderer, Theme};
 
 /// Creates a label (`text-sm font-medium leading-none`).
 pub fn label<'a>(content: impl text::IntoFragment<'a>) -> Text<'a> {
@@ -38,7 +39,7 @@ pub fn label<'a>(content: impl text::IntoFragment<'a>) -> Text<'a> {
 /// `htmlFor`: a click that no control handles focuses the control (and
 /// toggles checkboxes, radios and switches).
 pub fn labelled<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Labelled<'a, Message> {
     Labelled::new(content)
 }

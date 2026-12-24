@@ -12,15 +12,16 @@ use shadcn_iced_core::primitive::Pressable;
 use shadcn_iced_core::theme::{alpha, mix};
 use shadcn_iced_core::{Element, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer::{self, Renderer as _};
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
 use iced::widget::button::Status;
 use iced::widget::{Column, container, text};
 use iced::{
-    Background, Border, Color, Event, Length, Padding, Point, Rectangle, Size, Theme, Vector,
-    border, mouse,
+    Background, Border, Color, Event, Length, Padding, Rectangle, Size, Theme, Vector, border,
+    mouse,
 };
 
 /// The visual style of a [`Bubble`].
@@ -85,9 +86,11 @@ pub fn bubble<'a, Message: Clone + 'a>(
 
 impl<'a, Message: Clone + 'a> Bubble<'a, Message> {
     /// Creates a [`Bubble`] with arbitrary content (`BubbleContent`).
-    pub fn new(content: impl Into<Element<'a, Message>>) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         Self {
-            content: content.into(),
+            content: content._boxed(),
             variant: Variant::Default,
             align: Align::Start,
             reactions: None,
@@ -123,7 +126,10 @@ impl<'a, Message: Clone + 'a> Bubble<'a, Message> {
 
     /// Shows arbitrary reactions, e.g. a small button
     /// (`has-[button]:p-0`).
-    pub fn reactions_content(mut self, reactions: impl Into<Element<'a, Message>>) -> Self {
+    pub fn reactions_content(
+        mut self,
+        reactions: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.reactions = Some(
             container(reactions)
                 .style(|theme: &Theme| {
@@ -135,7 +141,7 @@ impl<'a, Message: Clone + 'a> Bubble<'a, Message> {
                         ..container::Style::default()
                     }
                 })
-                .into(),
+                ._boxed(),
         );
         self
     }
@@ -186,7 +192,9 @@ impl<'a, Message: Clone + 'a> From<Bubble<'a, Message>> for Element<'a, Message>
         let mut content = container(bubble.content).padding(padding);
 
         if let Some(max_width) = bubble.max_width {
-            content = content.max_width(max_width);
+            // TODO(port): Container::max_width is gone in HEAD; Fit.max caps
+            // it the same way for a shrink-to-fit container.
+            content = content.width(Length::Fit.max(max_width));
         }
 
         let content: Element<'a, Message> = match bubble.on_press {
@@ -201,27 +209,28 @@ impl<'a, Message: Clone + 'a> From<Bubble<'a, Message>> for Element<'a, Message>
                         ..iced::widget::button::Style::default()
                     }
                 })
-                .into(),
+                ._boxed(),
             None => content
                 .style(move |theme| self::style(theme, variant, Status::Active))
-                .into(),
+                ._boxed(),
         };
 
-        Element::new(Frame {
+        Frame {
             children: std::iter::once(content).chain(bubble.reactions).collect(),
             align: bubble.align,
             // `max-w-[80%] data-[variant=ghost]:max-w-full`
             ratio: if variant == Variant::Ghost { 1.0 } else { 0.8 },
             reactions_side: bubble.reactions_side,
             reactions_align: bubble.reactions_align,
-        })
+        }
+        ._boxed()
     }
 }
 
 /// Stacks bubbles of the same author (`BubbleGroup`, `gap-2`).
 pub fn bubble_group<'a, Message: 'a>(
     bubbles: impl IntoIterator<Item = Element<'a, Message>>,
-) -> Column<'a, Message> {
+) -> Column<Element<'a, Message>> {
     Column::with_children(bubbles)
         .spacing(8)
         .width(Length::Fill)
@@ -369,53 +378,42 @@ struct Frame<'a, Message> {
     reactions_align: Align,
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        self.children.iter().map(Tree::new).collect()
-    }
+impl<Message> Meta for Frame<'_, Message> {}
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&self.children);
+impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut self.children);
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let max = limits.max();
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        let max = limits.max;
         let available = if max.width.is_finite() {
             max.width * self.ratio
         } else {
             f32::INFINITY
         };
 
-        let mut children = self.children.iter_mut().zip(&mut tree.children);
-
-        let (content, state) = children.next().expect("bubble content");
-        let mut node = content.as_widget_mut().layout(
-            state,
+        self.children[0].layout(
+            &mut tree.children[0],
             renderer,
             &layout::Limits::new(Size::ZERO, Size::new(f32::INFINITY, max.height)),
         );
 
         // `w-fit max-w-[80%]`: content wider than the maximum wraps, and the
         // bubble then takes the whole maximum width, like CSS.
-        if node.size().width > available {
-            node = content.as_widget_mut().layout(
-                state,
+        if tree.children[0].size.width > available {
+            self.children[0].layout(
+                &mut tree.children[0],
                 renderer,
                 &layout::Limits::new(Size::new(available, 0.0), Size::new(available, max.height)),
             );
         }
 
-        let content = node;
-        let size = content.size();
+        let size = tree.children[0].size;
         let width = if max.width.is_finite() {
             max.width
         } else {
@@ -426,15 +424,15 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
             Align::End => width - size.width,
         };
 
-        let mut nodes = vec![content.move_to(Point::new(x, 0.0))];
+        tree.children[0].translation = Vector::new(x, 0.0);
 
-        if let Some((reactions, state)) = children.next() {
-            let node = reactions.as_widget_mut().layout(
-                state,
+        if self.children.len() > 1 {
+            self.children[1].layout(
+                &mut tree.children[1],
                 renderer,
                 &layout::Limits::new(Size::ZERO, Size::new(size.width, f32::INFINITY)),
             );
-            let reaction = node.size();
+            let reaction = tree.children[1].size;
 
             // `left-3` / `right-3`
             let rx = match self.reactions_align {
@@ -447,28 +445,26 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
                 Side::Bottom => size.height - reaction.height * 0.25,
             };
 
-            nodes.push(node.move_to(Point::new(rx, ry)));
+            tree.children[1].translation = Vector::new(rx, ry);
         }
 
-        layout::Node::with_children(Size::new(width, size.height), nodes)
+        tree.size = Size::new(width, size.height);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        for ((child, state), layout) in self
+        for (child, (layout, tree)) in self
             .children
             .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
+            .zip(layout.iter_mut(&mut tree.children))
         {
-            child
-                .as_widget_mut()
-                .operate(state, layout, renderer, operation);
+            child.operate(tree, layout, viewport, renderer, operation);
         }
     }
 
@@ -476,24 +472,17 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
         // The reactions sit on top, so they get events first.
-        for ((child, state), layout) in self
-            .children
-            .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
-            .rev()
-        {
-            child.as_widget_mut().update(
-                state, event, layout, cursor, renderer, clipboard, shell, viewport,
-            );
+        for index in (0..self.children.len()).rev() {
+            let (layout, tree) = layout.iter_mut(&mut tree.children).nth(index).unwrap();
+
+            self.children[index].update(tree, event, layout, cursor, renderer, shell, viewport);
         }
     }
 
@@ -503,15 +492,14 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        for (index, ((child, state), layout)) in self
+        for (index, (child, (layout, tree))) in self
             .children
             .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
+            .zip(layout.iter(&tree.children))
             .enumerate()
         {
             if index == 1 {
@@ -527,28 +515,23 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
                 );
             }
 
-            child
-                .as_widget()
-                .draw(state, renderer, theme, style, layout, cursor, viewport);
+            child.draw(tree, renderer, theme, style, layout, cursor, viewport);
         }
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
         self.children
             .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
-            .map(|((child, state), layout)| {
-                child
-                    .as_widget()
-                    .mouse_interaction(state, layout, cursor, viewport, renderer)
+            .zip(layout.iter(&tree.children))
+            .map(|(child, (layout, tree))| {
+                child.mouse_interaction(tree, layout, cursor, viewport, renderer)
             })
             .max()
             .unwrap_or_default()
@@ -557,24 +540,21 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Frame<'_, Message> {
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        let overlays: Vec<_> = self
-            .children
-            .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
-            .filter_map(|((child, state), layout)| {
-                child
-                    .as_widget_mut()
-                    .overlay(state, layout, renderer, viewport, translation)
-            })
-            .collect();
-
-        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        overlay::from_children(
+            &mut self.children,
+            tree,
+            layout,
+            renderer,
+            viewport,
+            translation,
+            window,
+        )
     }
 }
 

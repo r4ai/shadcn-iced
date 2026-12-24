@@ -122,7 +122,7 @@ export function PreviewFrame(props: PreviewFrameProps) {
             Loading preview
           </div>
         </Show>
-        <div id={target} />
+        <div id={target} style={{ width: "100%", height: "100%", "min-width": "200px", "min-height": "150px" }} />
       </div>
     </div>
   );

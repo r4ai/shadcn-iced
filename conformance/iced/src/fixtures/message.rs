@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::attachment::attachment;
 use shadcn_iced::bubble::{Align, Variant, bubble};
@@ -12,7 +13,10 @@ use iced::{Element, Fill};
 
 /// `w-full max-w-sm`
 fn sm(content: Element<'_, Msg>) -> Element<'_, Msg> {
-    container(content).width(Fill).max_width(384).into()
+    container(content)
+        .width(Fill)
+        .width(iced::Length::Fit.max(384))
+        ._boxed()
 }
 
 fn ghost(icon: shadcn_iced::Icon) -> Element<'static, Msg> {
@@ -27,50 +31,63 @@ pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "conversation" => Fixture::new(|_| {
             sm(column![
-                message()
-                    .align(Align::End)
-                    .avatar(shadcn_iced::avatar::avatar("ME"))
-                    .bubble(bubble("Deploying to prod real quick.")),
-                message()
-                    .avatar(shadcn_iced::avatar::avatar("R"))
-                    .bubble(bubble("It's 4:55 PM. On a Friday.").variant(Variant::Muted)),
-                message()
-                    .align(Align::End)
-                    .avatar(shadcn_iced::avatar::avatar("ME"))
-                    .bubble(bubble("It's a one-line change."))
-                    .footer("Delivered"),
+                iced::Element::from(
+                    message()
+                        .align(Align::End)
+                        .avatar(shadcn_iced::avatar::avatar("ME"))
+                        .bubble(bubble("Deploying to prod real quick."))
+                ),
+                iced::Element::from(
+                    message()
+                        .avatar(shadcn_iced::avatar::avatar("R"))
+                        .bubble(bubble("It's 4:55 PM. On a Friday.").variant(Variant::Muted))
+                ),
+                iced::Element::from(
+                    message()
+                        .align(Align::End)
+                        .avatar(shadcn_iced::avatar::avatar("ME"))
+                        .bubble(bubble("It's a one-line change."))
+                        .footer("Delivered")
+                ),
             ]
             .spacing(24)
-            .into())
+            ._boxed())
         }),
         "header-footer" => Fixture::new(|_| {
             sm(column![
-                message()
-                    .header("Olivia")
-                    .bubble(bubble("I already checked the logs.").variant(Variant::Muted)),
-                message()
-                    .align(Align::End)
-                    .bubble(bubble("Send the report to the team."))
-                    .footer("Read Yesterday"),
+                iced::Element::from(
+                    message()
+                        .header("Olivia")
+                        .bubble(bubble("I already checked the logs.").variant(Variant::Muted))
+                ),
+                iced::Element::from(
+                    message()
+                        .align(Align::End)
+                        .bubble(bubble("Send the report to the team."))
+                        .footer("Read Yesterday")
+                ),
             ]
             .spacing(32)
-            .into())
+            ._boxed())
         }),
         "actions" => Fixture::new(|_| {
-            sm(column![
+            sm(column![iced::Element::from(
                 message()
                     .bubble(
                         bubble("The install failure is in the workspace package.")
                             .variant(Variant::Muted)
                     )
-                    .footer_content(row![
-                        ghost(lucide::COPY),
-                        ghost(lucide::THUMBS_UP),
-                        ghost(lucide::THUMBS_DOWN),
-                    ]),
-            ]
+                    .footer_content(
+                        row![
+                            ghost(lucide::COPY),
+                            ghost(lucide::THUMBS_UP),
+                            ghost(lucide::THUMBS_DOWN),
+                        ]
+                        ._boxed()
+                    ),
+            ),]
             .spacing(32)
-            .into())
+            ._boxed())
         }),
         "attachment" => Fixture::new(|_| {
             sm(message()

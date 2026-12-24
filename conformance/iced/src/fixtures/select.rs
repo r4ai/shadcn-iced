@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, set};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::select::{Size, select};
 
@@ -50,15 +51,15 @@ fn below_trigger(s: &Store) -> Element<'_, Msg> {
 fn long<'a>(s: &'a Store, top: u32, default: &'static str) -> Element<'a, Msg> {
     let selected = s.opt("item").unwrap_or(default);
 
-    container(
+    container(iced::Element::from(
         (1..=30)
             .fold(select(Some(selected), set("item")), |select, item| {
                 select.option(ITEMS[item - 1], format!("Item {item}"))
             })
             .width(192),
-    )
+    ))
     .padding(Padding::ZERO.top(top))
-    .into()
+    ._boxed()
 }
 
 const ITEMS: [&str; 30] = [
@@ -68,24 +69,32 @@ const ITEMS: [&str; 30] = [
 
 fn trigger_states(_: &Store) -> Element<'_, Msg> {
     column![
-        select(None, set("a"))
-            .placeholder("Default")
-            .option("apple", "Apple")
-            .width(192),
-        select(None, set("b"))
-            .placeholder("Small")
-            .option("apple", "Apple")
-            .size(Size::Sm)
-            .width(192),
-        select(Some("banana"), set("c"))
-            .option("banana", "Banana")
-            .width(192),
-        select(None, set("d"))
-            .placeholder("Disabled")
-            .option("apple", "Apple")
-            .disabled(true)
-            .width(192),
+        iced::Element::from(
+            select(None, set("a"))
+                .placeholder("Default")
+                .option("apple", "Apple")
+                .width(192)
+        ),
+        iced::Element::from(
+            select(None, set("b"))
+                .placeholder("Small")
+                .option("apple", "Apple")
+                .size(Size::Sm)
+                .width(192)
+        ),
+        iced::Element::from(
+            select(Some("banana"), set("c"))
+                .option("banana", "Banana")
+                .width(192)
+        ),
+        iced::Element::from(
+            select(None, set("d"))
+                .placeholder("Disabled")
+                .option("apple", "Apple")
+                .disabled(true)
+                .width(192)
+        ),
     ]
     .spacing(8)
-    .into()
+    ._boxed()
 }

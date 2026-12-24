@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Button, Size, Variant, button, icon_button};
 use shadcn_iced::button_group::{Orientation, button_group};
@@ -11,22 +12,22 @@ pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "default" => Fixture::new(|_| {
             row![
-                button_group([icon_button(lucide::ARROW_LEFT)
+                iced::Element::from(button_group([icon_button(lucide::ARROW_LEFT)
                     .variant(Variant::Outline)
-                    .on_press(Msg::Noop)]),
-                button_group([
+                    .on_press(Msg::Noop)])),
+                iced::Element::from(button_group([
                     outline("Archive", Size::Default),
                     outline("Report", Size::Default),
-                ]),
-                button_group([
+                ])),
+                iced::Element::from(button_group([
                     outline("Snooze", Size::Default),
                     icon_button(lucide::ELLIPSIS)
                         .variant(Variant::Outline)
                         .on_press(Msg::Noop),
-                ]),
+                ])),
             ]
             .spacing(8)
-            .into()
+            ._boxed()
         }),
         "orientation" => Fixture::new(|_| {
             button_group([
@@ -49,27 +50,27 @@ pub fn get(id: &str) -> Option<Fixture> {
             };
 
             column![
-                button_group([
+                iced::Element::from(button_group([
                     outline("Small", Size::Sm),
                     outline("Button", Size::Sm),
                     outline("Group", Size::Sm),
                     plus(Size::IconSm),
-                ]),
-                button_group([
+                ])),
+                iced::Element::from(button_group([
                     outline("Default", Size::Default),
                     outline("Button", Size::Default),
                     outline("Group", Size::Default),
                     plus(Size::Icon),
-                ]),
-                button_group([
+                ])),
+                iced::Element::from(button_group([
                     outline("Large", Size::Lg),
                     outline("Button", Size::Lg),
                     outline("Group", Size::Lg),
                     plus(Size::IconLg),
-                ]),
+                ])),
             ]
             .spacing(32)
-            .into()
+            ._boxed()
         }),
         "separator" => Fixture::new(|_| {
             button_group([secondary("Copy", Size::Sm)])

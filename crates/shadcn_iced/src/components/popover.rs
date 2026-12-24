@@ -9,23 +9,26 @@
 //! controls.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced::button::{button, Variant};
 //! # use shadcn_iced::popover::popover;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
-//! popover(button("Open popover").variant(Variant::Outline), iced::widget::text("Content")).into()
+//! popover(iced::Element::from(button("Open popover").variant(Variant::Outline)), iced::widget::text("Content"))._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::primitive::{Align, Anchored, Side, box_shadow};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, container, text};
 use iced::{Background, Length, Theme};
 
 /// Creates a popover showing `content` (in a `w-72 p-2.5` panel) when
 /// `trigger` is clicked, below it and centered (`sideOffset={4}`).
 pub fn popover<'a, Message: Clone + 'a>(
-    trigger: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
+    trigger: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Anchored<'a, Message> {
     Anchored::new(trigger, panel(content, Length::Fixed(288.0)))
         .side(Side::Bottom)
@@ -43,8 +46,8 @@ pub fn popover<'a, Message: Clone + 'a>(
 
 /// Creates a popover whose panel has the given width (e.g. `w-80`).
 pub fn popover_with_width<'a, Message: Clone + 'a>(
-    trigger: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
+    trigger: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     width: f32,
 ) -> Anchored<'a, Message> {
     Anchored::new(trigger, panel(content, Length::Fixed(width)))
@@ -65,7 +68,7 @@ pub fn popover_with_width<'a, Message: Clone + 'a>(
 /// with its `ring-1` around it: the panel is 2px larger, to be placed with
 /// [`Anchored::outset`].
 pub fn panel<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     width: Length,
 ) -> Element<'a, Message> {
     shadow(
@@ -98,10 +101,11 @@ pub fn header<'a, Message: 'a>(
                 .line_height(iced::Pixels(20.0))
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.muted_foreground),
+                    selection: None,
                 }),
         )
         .spacing(2)
-        .into()
+        ._boxed()
 }
 
 /// The style of a popover panel (`rounded-lg bg-popover shadow-md ring-1
@@ -119,9 +123,11 @@ pub fn style(theme: &Theme) -> container::Style {
 
 /// Draws the shadow of a popover panel (`shadow-md`) behind it, which a
 /// container style cannot (see [`box_shadow`]).
-pub fn shadow<'a, Message: 'a>(panel: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+pub fn shadow<'a, Message: 'a>(
+    panel: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+) -> Element<'a, Message> {
     box_shadow(panel, style::SHADOW_MD, |theme| tokens(theme).radius_lg())
         // The `ring-1` is outside of the box that casts the shadow.
         .inset(1.0)
-        .into()
+        ._boxed()
 }

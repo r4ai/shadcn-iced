@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::scroll_area::{horizontal_scroll_area, scroll_area};
 use shadcn_iced::separator::separator;
@@ -23,10 +24,10 @@ pub fn get(id: &str) -> Option<Fixture> {
                 ]
                 .spacing(8)
                 .padding(Padding::default().bottom(8))
-                .into()
+                ._boxed()
             }));
 
-            container(
+            container(iced::Element::from(
                 scroll_area(
                     column![
                         text("Tags")
@@ -40,12 +41,12 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .width(Fill),
                 )
                 .height(Fill),
-            )
+            ))
             .width(192)
             .height(288)
             .padding(1)
             .style(frame)
-            .into()
+            ._boxed()
         }),
         "horizontal" => Fixture::new(|_| {
             // `w-96 rounded-md border`, `flex w-max space-x-4 p-4`
@@ -53,11 +54,11 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .spacing(16)
                 .padding(16);
 
-            container(horizontal_scroll_area(works))
+            container(iced::Element::from(horizontal_scroll_area(works)))
                 .width(384)
                 .padding(1)
                 .style(frame)
-                .into()
+                ._boxed()
         }),
         _ => return None,
     })
@@ -94,6 +95,7 @@ fn figure(artist: &'static str) -> Element<'static, Msg> {
             .size(12)
             .line_height(Pixels(16.0))
             .style(|theme: &Theme| text::Style {
+                selection: None,
                 color: Some(tokens(theme).palette.muted_foreground),
             }),
         text(artist)
@@ -103,5 +105,5 @@ fn figure(artist: &'static str) -> Element<'static, Msg> {
     ]
     .spacing(4);
 
-    column![image, caption].spacing(8).into()
+    column![image, caption].spacing(8)._boxed()
 }

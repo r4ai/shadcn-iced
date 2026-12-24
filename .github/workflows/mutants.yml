@@ -18,7 +18,7 @@ permissions: {}
 env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_DEV_DEBUG: "0"
-  ICED_TEST_BACKEND: tiny-skia
+  ICED_TEST_BACKEND: vello-cpu
 
 jobs:
   mutants:

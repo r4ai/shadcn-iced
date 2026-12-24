@@ -29,8 +29,8 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
-use iced::advanced::widget::{Operation, Tree, tree};
-use iced::advanced::{Clipboard, Shell, Widget, overlay, renderer};
+use iced::advanced::widget::{Meta, Operation, Tree, tree};
+use iced::advanced::{Shell, Widget, overlay, renderer};
 use iced::keyboard::{self, key};
 use iced::time::Instant;
 use iced::widget::button::{Status, Style};
@@ -232,6 +232,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                         .style(move |theme: &Theme| text::Style {
                             color: (!has_value)
                                 .then(|| alpha(tokens(theme).palette.muted_foreground, opacity)),
+                            selection: None,
                         }),
                 )
                 .push(
@@ -239,6 +240,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                         .sized(16)
                         .style(move |theme: &Theme| text::Style {
                             color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
+                            selection: None,
                         }),
                 )
                 .spacing(6)
@@ -345,12 +347,13 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                                     style::DISABLED_OPACITY,
                                 )
                             }),
+                            selection: None,
                         });
 
                     // `absolute right-2 size-4`
                     let check = container(is_selected.then(|| lucide::CHECK.sized(16)))
                         .width(16)
-                        .into();
+                        ._boxed();
 
                     // `gap-1.5 py-1 pr-8 pl-1.5`
                     list.item(
@@ -369,6 +372,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
                             .line_height(iced::Pixels(16.0))
                             .style(|theme: &Theme| text::Style {
                                 color: Some(menu_tokens(theme).palette.muted_foreground),
+                                selection: None,
                             }),
                     )
                     .padding(menu::ITEM_PADDING),
@@ -395,7 +399,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
         let panel = if select.align_item_with_trigger {
             panel
         } else {
-            panel.max_height(600)
+            panel.height(Length::Fit.max(600.0))
         };
 
         let content = menu::shadow(panel, false);
@@ -436,11 +440,12 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Select<'a, T, Mess
             anchored.side(Side::Bottom).offset(4.0)
         };
 
-        Element::new(TypeaheadTrigger {
+        TypeaheadTrigger {
             content: anchored.into(),
             options,
             current,
-        })
+        }
+        ._boxed()
     }
 }
 
@@ -455,6 +460,8 @@ struct TypeaheadTrigger<'a, Message> {
     current: Option<usize>,
 }
 
+impl<Message> Meta for TypeaheadTrigger<'_, Message> {}
+
 impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
     for TypeaheadTrigger<'a, Message>
 {
@@ -466,53 +473,40 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         tree::State::new(listbox::Typeahead::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> iced::Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> iced::Size<Length> {
-        self.content.as_widget().size_hint()
-    }
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -565,13 +559,12 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
             }
         }
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -583,11 +576,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -601,34 +594,31 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, iced::Renderer>
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: iced::Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        self.content.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }

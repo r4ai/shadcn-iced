@@ -23,6 +23,7 @@ use shadcn_iced_core::primitive::{listbox, tracked};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, scrollable, space, text};
 use iced::{Alignment, Background, Length, Padding, Theme, border};
 
@@ -99,7 +100,7 @@ pub struct Command<'a, Message> {
 
 /// Creates a [`Command`] with the current query.
 pub fn command<'a, Message: Clone + 'a>(
-    query: &str,
+    query: &'a str,
     on_query: impl Fn(String) -> Message + 'a,
 ) -> Command<'a, Message> {
     Command {
@@ -181,25 +182,31 @@ pub fn highlight(theme: &Theme) -> listbox::Style {
 /// The search field of a command: an input group with a search icon
 /// (`bg-input/30 border-input/30 h-8 rounded-lg`).
 pub fn search_field<'a, Message: Clone + 'a>(
-    placeholder: &str,
-    query: &str,
+    placeholder: &'a str,
+    query: &'a str,
     on_query: impl Fn(String) -> Message + 'a,
 ) -> Element<'a, Message> {
+    let input: Element<'a, Message> = super::input::input(placeholder, query)
+        .on_input(on_query)
+        .chromeless(true)
+        // `text-sm`, whatever the window.
+        .text_size(style::text::SM)
+        .padding(Padding::ZERO.top(6).bottom(6))
+        .into();
+
     container(
-        Row::new()
-            .push(lucide::SEARCH.sized(16).style(|theme: &Theme| text::Style {
-                color: Some(alpha(tokens(theme).palette.foreground, 0.5)),
-            }))
-            .push(
-                super::input::input(placeholder, query)
-                    .on_input(on_query)
-                    .chromeless(true)
-                    // `text-sm`, whatever the window.
-                    .text_size(style::text::SM)
-                    .padding(Padding::ZERO.top(6).bottom(6)),
-            )
-            .spacing(6)
-            .align_y(Alignment::Center),
+        Row::with_children([
+            lucide::SEARCH
+                .sized(16)
+                .style(|theme: &Theme| text::Style {
+                    color: Some(alpha(tokens(theme).palette.foreground, 0.5)),
+                    selection: None,
+                })
+                ._boxed(),
+            input,
+        ])
+        .spacing(6)
+        .align_y(Alignment::Center),
     )
     // The 1px border, `pl-2` before the icon.
     .padding(Padding::ZERO.left(9).right(1))
@@ -215,7 +222,7 @@ pub fn search_field<'a, Message: Clone + 'a>(
             ..container::Style::default()
         }
     })
-    .into()
+    ._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message> {
@@ -224,8 +231,8 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
 
         // `p-1 pb-0`
         let input = container(search_field(
-            &command.placeholder,
-            &command.query,
+            Box::leak(command.placeholder.clone().into_boxed_str()) as &'a str,
+            Box::leak(command.query.clone().into_boxed_str()) as &'a str,
             command.on_query,
         ))
         .padding(Padding::new(4.0).bottom(0))
@@ -284,6 +291,7 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                             .font(font::medium())
                             .style(|theme: &Theme| text::Style {
                                 color: Some(tokens(theme).palette.muted_foreground),
+                                selection: None,
                             }),
                     )
                     .padding([6, 8]),
@@ -301,20 +309,28 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                     })
                 };
 
-                let row = Row::new()
-                    .push(item.icon.map(|icon| {
-                        icon.sized(16).style(move |theme: &Theme| text::Style {
-                            color: color(theme),
-                        })
-                    }))
-                    .push(
-                        text(item.label)
-                            .size(style::text::SM)
-                            .line_height(iced::Pixels(20.0))
+                let mut row_children: Vec<Element<'a, Message>> = Vec::new();
+                if let Some(icon) = item.icon {
+                    row_children.push(
+                        icon.sized(16)
                             .style(move |theme: &Theme| text::Style {
                                 color: color(theme),
-                            }),
-                    )
+                                selection: None,
+                            })
+                            ._boxed(),
+                    );
+                }
+                row_children.push(
+                    text(item.label)
+                        .size(style::text::SM)
+                        .line_height(iced::Pixels(20.0))
+                        .style(move |theme: &Theme| text::Style {
+                            color: color(theme),
+                            selection: None,
+                        })
+                        ._boxed(),
+                );
+                let row = Row::with_children(row_children)
                     .spacing(8)
                     .align_y(Alignment::Center);
 
@@ -322,7 +338,7 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                 // group-data-selected:text-foreground`; `tracking-widest` is
                 // `0.1em`.
                 let shortcut = item.shortcut.map(|shortcut| {
-                    tracked(shortcut, style::text::XS, iced::Pixels(16.0), None, 1.2).into()
+                    tracked(shortcut, style::text::XS, iced::Pixels(16.0), None, 1.2)._boxed()
                 });
 
                 // `gap-2 px-2 py-1.5`
@@ -353,9 +369,11 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
             )
             .padding([24, 0])
             .center_x(Length::Fill)
-            .into()
+            ._boxed()
         } else {
             // `max-h-72`
+            // TODO(port): Container::max_height is gone in HEAD; Fit.max
+            // caps the height (guessed Fit vs Fill for the scrollable).
             container(
                 scrollable(list.padding([0, 4]))
                     .direction(scrollable::Direction::Vertical(
@@ -364,16 +382,17 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                     ))
                     .style(super::scroll_area::style),
             )
-            .max_height(288)
-            .into()
+            .height(Length::Fit.max(288.0))
+            ._boxed()
         };
 
         let bordered = command.bordered;
 
         // The keys move the highlight while the search field is focused, and
         // the highlighted item scrolls into view.
-        let content = listbox::region(Column::new().push(input).push(body).width(Length::Fill))
-            .focus_within(true);
+        let content =
+            listbox::region(Column::with_children([input._boxed(), body]).width(Length::Fill))
+                .focus_within(true);
 
         // `rounded-xl bg-popover p-1`, inside the border.
         container(content)
@@ -393,6 +412,6 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
                     ..container::Style::default()
                 }
             })
-            .into()
+            ._boxed()
     }
 }

@@ -22,10 +22,11 @@ use shadcn_iced_core::primitive::{Disclosure, Pressable, pointer, roving};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell};
+use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, tree};
 use iced::widget::{Column, Row, container, space, text};
 use iced::{Alignment, Background, Color, Event, Length, Rectangle, Size, Theme, mouse};
 
@@ -58,13 +59,13 @@ impl<'a, Message: Clone + 'a> Accordion<'a, Message> {
     fn push(
         mut self,
         title: impl Into<String>,
-        content: impl Into<Element<'a, Message>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         open: bool,
         disabled: bool,
     ) -> Self {
         self.items.push(Item {
             title: title.into(),
-            content: content.into(),
+            content: content._boxed(),
             open,
             disabled,
         });
@@ -72,7 +73,11 @@ impl<'a, Message: Clone + 'a> Accordion<'a, Message> {
     }
 
     /// Appends an item.
-    pub fn item(self, title: impl Into<String>, content: impl Into<Element<'a, Message>>) -> Self {
+    pub fn item(
+        self,
+        title: impl Into<String>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         self.push(title, content, false, false)
     }
 
@@ -81,7 +86,7 @@ impl<'a, Message: Clone + 'a> Accordion<'a, Message> {
     pub fn open_item(
         self,
         title: impl Into<String>,
-        content: impl Into<Element<'a, Message>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Self {
         self.push(title, content, true, false)
     }
@@ -91,7 +96,7 @@ impl<'a, Message: Clone + 'a> Accordion<'a, Message> {
     pub fn disabled_item(
         self,
         title: impl Into<String>,
-        content: impl Into<Element<'a, Message>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Self {
         self.push(title, content, false, true)
     }
@@ -137,40 +142,42 @@ fn trigger<'a, Message: Clone + 'a>(
     // with the `disabled` attribute instead, so it looks enabled.
     let opacity = 1.0;
 
-    let row = Row::new()
-        .push(
-            text(title.to_owned())
-                .size(style::text::SM)
-                .font(font::medium())
-                .line_height(iced::Pixels(20.0))
-                .style(move |theme: &Theme| text::Style {
-                    color: Some(alpha(tokens(theme).palette.foreground, opacity)),
-                }),
-        )
-        .push(space().width(Length::Fill))
-        .push(
-            (if open {
-                lucide::CHEVRON_UP
-            } else {
-                lucide::CHEVRON_DOWN
-            })
-            .sized(16)
+    let row = Row::with_children([
+        text(title.to_owned())
+            .size(style::text::SM)
+            .font(font::medium())
+            .line_height(iced::Pixels(20.0))
             .style(move |theme: &Theme| text::Style {
-                color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
-            }),
-        )
-        .align_y(Alignment::Start);
+                color: Some(alpha(tokens(theme).palette.foreground, opacity)),
+                selection: None,
+            })
+            ._boxed(),
+        space().width(Length::Fill)._boxed(),
+        (if open {
+            lucide::CHEVRON_UP
+        } else {
+            lucide::CHEVRON_DOWN
+        })
+        .sized(16)
+        .style(move |theme: &Theme| text::Style {
+            color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
+            selection: None,
+        })
+        ._boxed(),
+    ])
+    .align_y(Alignment::Start);
 
     // `py-2.5`
     let row = container(row).padding([10, 0]).width(Length::Fill);
 
     let row: Element<'a, Message> = if disabled {
-        row.into()
+        row._boxed()
     } else {
-        Element::new(HoverUnderline {
-            content: row.into(),
+        HoverUnderline {
+            content: row._boxed(),
             underlined: std::cell::Cell::new(false),
-        })
+        }
+        ._boxed()
     };
 
     // The trigger takes the keyboard focus; the disclosure toggles on
@@ -206,7 +213,7 @@ fn trigger<'a, Message: Clone + 'a>(
                 style::ring(&t, t.radius_lg())
             })
         })
-        .into()
+        ._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Accordion<'a, Message>> for Element<'a, Message> {
@@ -248,12 +255,10 @@ impl<'a, Message: Clone + 'a> From<Accordion<'a, Message>> for Element<'a, Messa
 
                 // `not-last:border-b`
                 if index + 1 < count {
-                    Column::new()
-                        .push(item)
-                        .push(super::separator::separator())
-                        .into()
+                    Column::with_children([item._boxed(), super::separator::separator()._boxed()])
+                        ._boxed()
                 } else {
-                    Element::from(item)
+                    item._boxed()
                 }
             });
 
@@ -277,9 +282,9 @@ impl<'a, Message: Clone + 'a> From<Accordion<'a, Message>> for Element<'a, Messa
                         ..container::Style::default()
                     }
                 })
-                .into()
+                ._boxed()
         } else {
-            column.into()
+            column._boxed()
         }
     }
 }
@@ -294,56 +299,48 @@ struct HoverUnderline<'a, Message> {
     underlined: std::cell::Cell<bool>,
 }
 
+impl<Message> Meta for HoverUnderline<'_, Message> {}
+
 impl<Message> Widget<Message, Theme, iced::Renderer> for HoverUnderline<'_, Message> {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -357,9 +354,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for HoverUnderline<'_, Mess
             shell.request_redraw();
         }
 
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -368,14 +364,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for HoverUnderline<'_, Mess
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
 
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
 
         let underlined = pointer::is_hovered(cursor, layout.bounds());
@@ -386,11 +381,10 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for HoverUnderline<'_, Mess
         }
 
         // container > row > title
-        let Some(title) = layout
-            .children()
-            .next()
-            .and_then(|row| row.children().next())
-        else {
+        let Some((row, row_tree)) = layout.iter(&tree.children).next() else {
+            return;
+        };
+        let Some((title, _)) = row.iter(&row_tree.children).next() else {
             return;
         };
 
@@ -413,13 +407,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for HoverUnderline<'_, Mess
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 }

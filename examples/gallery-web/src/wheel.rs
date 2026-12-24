@@ -6,9 +6,11 @@
 //! dispatch of the event ends: iced handles the event within the listener of
 //! winit, and [`Wheel`] reports how its content did right away.
 
-use iced::advanced::widget::{Operation, Tree};
-use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, mouse, overlay, renderer};
-use iced::{Element, Event, Length, Rectangle, Size, Vector};
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::renderer;
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
+use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 /// Wraps `content`, calling `report` with whether it captured each wheel
 /// event it handled.
@@ -27,89 +29,63 @@ pub struct Wheel<'a, Message, Theme, Renderer> {
     report: fn(bool),
 }
 
+impl<Message, Theme, Renderer> Meta for Wheel<'_, Message, Theme, Renderer> {}
+
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Wheel<'_, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
+    }
+
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-    ) {
-        self.content.as_widget().draw(
-            &tree.children[0],
-            renderer,
-            theme,
-            style,
-            layout,
-            cursor,
-            viewport,
-        );
-    }
-
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.operate(
+            &mut tree.children[0],
+            child_layout,
+            viewport,
+            renderer,
+            operation,
+        );
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.update(
             &mut tree.children[0],
             event,
-            layout,
+            child_layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -119,17 +95,38 @@ where
         }
     }
 
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.content.draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout.iter(&tree.children).next().unwrap().0,
+            cursor,
+            viewport,
+        );
+    }
+
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
+        self.content.mouse_interaction(
             &tree.children[0],
-            layout,
+            layout.iter(&tree.children).next().unwrap().0,
             cursor,
             viewport,
             renderer,
@@ -139,17 +136,20 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let child_layout = layout.iter(&tree.children).next().unwrap().0;
+        self.content.overlay(
             &mut tree.children[0],
-            layout,
+            child_layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -157,11 +157,11 @@ where
 impl<'a, Message, Theme, Renderer> From<Wheel<'a, Message, Theme, Renderer>>
     for Element<'a, Message, Theme, Renderer>
 where
-    Message: 'a,
+    Message: Clone + 'a,
     Theme: 'a,
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(wheel: Wheel<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(wheel)
+        wheel._boxed()
     }
 }

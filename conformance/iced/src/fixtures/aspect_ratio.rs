@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::aspect_ratio::aspect_ratio;
 
@@ -9,14 +10,17 @@ use iced::{Element, Fill, Pixels, Theme};
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "video" => Fixture::new(|_| {
-            container(aspect_ratio(16.0 / 9.0, placeholder("16 : 9")))
-                .max_width(384)
-                .into()
+            container(iced::Element::from(aspect_ratio(
+                16.0 / 9.0,
+                placeholder("16 : 9"),
+            )))
+            .width(iced::Length::Fit.max(384))
+            ._boxed()
         }),
         "square" => Fixture::new(|_| {
-            container(aspect_ratio(1.0, placeholder("1 : 1")))
-                .max_width(192)
-                .into()
+            container(iced::Element::from(aspect_ratio(1.0, placeholder("1 : 1"))))
+                .width(iced::Length::Fit.max(192))
+                ._boxed()
         }),
         _ => return None,
     })
@@ -30,6 +34,7 @@ fn placeholder(label: &str) -> Element<'_, Msg> {
             .size(14)
             .line_height(Pixels(20.0))
             .style(|theme: &Theme| text::Style {
+                selection: None,
                 color: Some(shadcn_iced::tokens(theme).palette.muted_foreground),
             }),
     )
@@ -43,5 +48,5 @@ fn placeholder(label: &str) -> Element<'_, Msg> {
             ..Default::default()
         }
     })
-    .into()
+    ._boxed()
 }

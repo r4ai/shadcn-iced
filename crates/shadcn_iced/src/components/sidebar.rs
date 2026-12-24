@@ -15,7 +15,7 @@
 //!             .item(item("Inbox").icon(lucide::INBOX).badge("24").on_press(Message::Inbox)),
 //!     );
 //!
-//! shadcn_iced::sidebar::layout(nav, content).into()
+//! shadcn_iced::sidebar::layout(nav, content)
 //! # }
 //! ```
 use shadcn_iced_core::icon::{Icon, lucide};
@@ -24,10 +24,11 @@ use shadcn_iced_core::primitive::{Pressable, Side, animated_width};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard;
 use iced::widget::button::{Status, Style};
 use iced::widget::{Column, Row, container, space, text};
@@ -127,15 +128,21 @@ impl<'a, Message> Item<'a, Message> {
     /// Replaces the label with arbitrary content, e.g. an avatar and two
     /// lines of text in a `size="lg"` item. The label is still used for the
     /// tooltip of a collapsed sidebar.
-    pub fn content(mut self, content: impl Into<Element<'a, Message>>) -> Self {
-        self.content = Some(content.into());
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.content = Some(content._boxed());
         self
     }
 
     /// Shows an arbitrary element instead of an icon, e.g. a logo or an
     /// avatar in a `size="lg"` item.
-    pub fn icon_element(mut self, element: impl Into<Element<'a, Message>>) -> Self {
-        self.leading = Some(element.into());
+    pub fn icon_element(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.leading = Some(element._boxed());
         self
     }
 
@@ -165,8 +172,11 @@ impl<'a, Message> Item<'a, Message> {
 
     /// Shows an element on the right instead of a badge
     /// (`SidebarMenuAction`), e.g. a [`menu_action`] or a dropdown menu.
-    pub fn action(mut self, action: impl Into<Element<'a, Message>>) -> Self {
-        self.action = Some(action.into());
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.action = Some(action._boxed());
         self
     }
 }
@@ -233,8 +243,11 @@ pub fn sidebar<'a, Message: Clone + 'a>() -> Sidebar<'a, Message> {
 
 impl<'a, Message: Clone + 'a> Sidebar<'a, Message> {
     /// Sets the header (`SidebarHeader`).
-    pub fn header(mut self, header: impl Into<Element<'a, Message>>) -> Self {
-        self.header = Some(header.into());
+    pub fn header(
+        mut self,
+        header: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.header = Some(header._boxed());
         self
     }
 
@@ -259,8 +272,11 @@ impl<'a, Message: Clone + 'a> Sidebar<'a, Message> {
     }
 
     /// Sets the footer (`SidebarFooter`).
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -348,15 +364,16 @@ fn badge<'a, Message: 'a>(badge: String, highlighted: bool) -> Element<'a, Messa
                 } else {
                     p.sidebar_foreground
                 }),
+                selection: None,
             }
         });
 
     let badge = container(label).center_y(20);
 
     if narrow {
-        badge.center_x(20).into()
+        badge.center_x(20)._boxed()
     } else {
-        badge.padding([0, 4]).into()
+        badge.padding([0, 4])._boxed()
     }
 }
 
@@ -381,7 +398,7 @@ pub fn menu_action<'a, Message: Clone + 'a>(icon: Icon, on_press: Message) -> El
                 ..Style::default()
             }
         })
-        .into()
+        ._boxed()
 }
 
 fn menu_button<'a, Message: Clone + 'a>(
@@ -419,15 +436,24 @@ fn menu_button<'a, Message: Clone + 'a>(
                 })
                 .wrapping(text::Wrapping::None)
                 .width(Length::Fill)
-                .into()
+                ._boxed()
         }),
     };
 
-    let content = Row::new()
-        .push(item.leading)
-        .push(item.icon.map(|icon| icon.sized(16)))
-        .push(body.map(|body| container(body).width(Length::Fill)))
-        .push(trailing)
+    let mut content_children: Vec<Element<'a, Message>> = Vec::new();
+    if let Some(leading) = item.leading {
+        content_children.push(leading);
+    }
+    if let Some(icon) = item.icon {
+        content_children.push(icon.sized(16)._boxed());
+    }
+    if let Some(body) = body {
+        content_children.push(container(body).width(Length::Fill)._boxed());
+    }
+    if let Some(trailing) = trailing {
+        content_children.push(trailing);
+    }
+    let content = Row::with_children(content_children)
         .spacing(8)
         .align_y(Alignment::Center);
 
@@ -468,13 +494,14 @@ fn menu_button<'a, Message: Clone + 'a>(
         .padding(padding)
         .clip(true)
         .style(move |theme, status| button_style(theme, status, active))
-        .into();
+        ._boxed();
 
     let button = if collapsed {
-        super::tooltip::tooltip(button, label)
-            .side(Side::Right)
-            .offset(8.0)
-            .into()
+        Element::from(
+            super::tooltip::tooltip(button, label)
+                .side(Side::Right)
+                .offset(8.0),
+        )
     } else {
         button
     };
@@ -501,13 +528,16 @@ fn menu_button<'a, Message: Clone + 'a>(
 
     // The guide line spans the nested items: a `Stack` sizes itself after its
     // first layer, so the line can fill its height.
-    Column::new()
-        .push(button)
-        .push(
-            container(iced::widget::Stack::new().push(children).push(line))
-                .padding(iced::Padding::ZERO.left(15).right(13)),
-        )
-        .into()
+    Column::with_children(vec![
+        button,
+        container(iced::widget::Stack::with_children(vec![
+            children._boxed(),
+            line._boxed(),
+        ]))
+        .padding(iced::Padding::ZERO.left(15).right(13))
+        ._boxed(),
+    ])
+    ._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message> {
@@ -522,26 +552,31 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                         .font(font::medium())
                         .style(|theme: &Theme| text::Style {
                             color: Some(alpha(tokens(theme).palette.sidebar_foreground, 0.7)),
+                            selection: None,
                         }),
                 )
                 .padding([0, 8])
                 .center_y(32)
             });
 
-            Column::new()
-                .push(label)
-                .push(
-                    // `SidebarMenu`: `gap-0`
-                    Column::with_children(
-                        group
-                            .items
-                            .into_iter()
-                            .map(|item| menu_button(item, collapsed, false)),
-                    ),
+            let mut group_children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(label) = label {
+                group_children.push(label._boxed());
+            }
+            group_children.push(
+                // `SidebarMenu`: `gap-0`
+                Column::with_children(
+                    group
+                        .items
+                        .into_iter()
+                        .map(|item| menu_button(item, collapsed, false)),
                 )
+                ._boxed(),
+            );
+            Column::with_children(group_children)
                 .padding(8)
                 .width(Length::Fill)
-                .into()
+                ._boxed()
         });
 
         // `SidebarHeader` / `SidebarFooter`: `gap-2 p-2`
@@ -556,18 +591,23 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                 .map(|item| menu_button(item, collapsed, false))
         });
 
-        let body = Column::new()
-            .push(header.map(|header| container(header).padding(8).width(Length::Fill)))
-            .push(
-                // `SidebarContent`: `no-scrollbar gap-0`
-                iced::widget::scrollable(Column::with_children(groups))
-                    .direction(iced::widget::scrollable::Direction::Vertical(
-                        iced::widget::scrollable::Scrollbar::hidden(),
-                    ))
-                    .height(Length::Fill),
-            )
-            .push(footer.map(|footer| container(footer).padding(8).width(Length::Fill)))
-            .height(Length::Fill);
+        let mut body_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(header) = header {
+            body_children.push(container(header).padding(8).width(Length::Fill)._boxed());
+        }
+        body_children.push(
+            // `SidebarContent`: `no-scrollbar gap-0`
+            iced::widget::scrollable(Column::with_children(groups))
+                .direction(iced::widget::scrollable::Direction::Vertical(
+                    iced::widget::scrollable::Scrollbar::hidden(),
+                ))
+                .height(Length::Fill)
+                ._boxed(),
+        );
+        if let Some(footer) = footer {
+            body_children.push(container(footer).padding(8).width(Length::Fill)._boxed());
+        }
+        let body = Column::with_children(body_children).height(Length::Fill);
 
         let variant = sidebar.variant;
         // The container is `--sidebar-width` wide, border or `p-2`
@@ -618,13 +658,13 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
                     });
 
                 if sidebar.side == Side::Right {
-                    Row::new().push(rule).push(panel).into()
+                    Row::with_children(vec![rule._boxed(), panel._boxed()])._boxed()
                 } else {
-                    Row::new().push(panel).push(rule).into()
+                    Row::with_children(vec![panel._boxed(), rule._boxed()])._boxed()
                 }
             }
             Variant::Floating | Variant::Inset => {
-                container(panel).padding(8).height(Length::Fill).into()
+                container(panel).padding(8).height(Length::Fill)._boxed()
             }
         }
     }
@@ -634,7 +674,7 @@ impl<'a, Message: Clone + 'a> From<Sidebar<'a, Message>> for Element<'a, Message
 /// `SidebarInset`).
 pub fn layout<'a, Message: Clone + 'a>(
     mut sidebar: Sidebar<'a, Message>,
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Element<'a, Message> {
     let on_toggle = sidebar.on_toggle.take();
     let variant = sidebar.variant;
@@ -672,15 +712,16 @@ pub fn layout<'a, Message: Clone + 'a>(
             (_, false) => padding.left(0),
         };
 
-        container(main).padding(padding).into()
+        container(main).padding(padding)._boxed()
     } else {
-        main.into()
+        main._boxed()
     };
 
+    let sidebar: Element<'a, Message> = Element::from(sidebar);
     let row = if side == Side::Right {
-        Row::new().push(main).push(sidebar)
+        Row::with_children(vec![main, sidebar])
     } else {
-        Row::new().push(sidebar).push(main)
+        Row::with_children(vec![sidebar, main])
     };
 
     let layout = container(row.height(Length::Fill)).style(move |theme: &Theme| container::Style {
@@ -690,11 +731,12 @@ pub fn layout<'a, Message: Clone + 'a>(
     });
 
     match on_toggle {
-        Some(on_toggle) => Element::new(Shortcut {
-            content: layout.into(),
+        Some(on_toggle) => Shortcut {
+            content: layout._boxed(),
             on_toggle: Box::new(move || on_toggle(!collapsed)),
-        }),
-        None => layout.into(),
+        }
+        ._boxed(),
+        None => layout._boxed(),
     }
 }
 
@@ -705,50 +747,43 @@ struct Shortcut<'a, Message> {
     on_toggle: Box<dyn Fn() -> Message + 'a>,
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
+impl<Message> Meta for Shortcut<'_, Message> {}
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> iced::Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &iced::Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &layout::Limits) {
+        self.content.layout(&mut tree.children[0], renderer, limits);
+
+        tree.size = tree.children[0].size;
+        tree.children[0].translation = iced::Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &iced::Rectangle,
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+            .operate(&mut tree.children[0], layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &iced::Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &iced::Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &iced::Rectangle,
     ) {
@@ -761,13 +796,12 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
             return;
         }
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -776,18 +810,13 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &iced::Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout,
-            cursor,
-            viewport,
-            renderer,
-        )
+        self.content
+            .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer)
     }
 
     fn draw(
@@ -796,11 +825,11 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
         renderer: &mut iced::Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &iced::Rectangle,
     ) {
-        self.content.as_widget().draw(
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
@@ -814,26 +843,29 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Shortcut<'_, Message> {
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &iced::Renderer,
         viewport: &iced::Rectangle,
         translation: iced::Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, iced::Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: iced::Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, iced::Renderer>> {
+        self.content.overlay(
             &mut tree.children[0],
             layout,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
 
 /// The button that toggles the sidebar (`SidebarTrigger`).
 pub fn trigger<'a, Message: Clone + 'a>(on_press: Message) -> Element<'a, Message> {
-    super::button::icon_button(lucide::PANEL_LEFT)
-        .variant(super::button::Variant::Ghost)
-        .size(super::button::Size::IconSm)
-        .on_press(on_press)
-        .into()
+    Element::from(
+        super::button::icon_button(lucide::PANEL_LEFT)
+            .variant(super::button::Variant::Ghost)
+            .size(super::button::Size::IconSm)
+            .on_press(on_press),
+    )
 }

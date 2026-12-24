@@ -1,4 +1,5 @@
 use super::Fixture;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::typography as ty;
 
@@ -15,7 +16,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 ty::h4("People stopped telling jokes"),
             ]
             .spacing(16)
-            .into()
+            ._boxed()
         }),
         "text" => Fixture::new(|_| {
             column![
@@ -35,7 +36,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .align_y(Center),
             ]
             .spacing(16)
-            .into()
+            ._boxed()
         }),
         "blockquote-list" => Fixture::new(|_| {
             column![
@@ -49,7 +50,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 ]),
             ]
             .spacing(16)
-            .into()
+            ._boxed()
         }),
         _ => return None,
     })

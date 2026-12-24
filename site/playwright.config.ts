@@ -13,6 +13,12 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    launchOptions: {
+      // Headless Chromium has no WebGPU adapter: the previews then take
+      // the vello-cpu fallback renderer. SwiftShader keeps any WebGL the
+      // pages ask for working in software.
+      args: ["--enable-unsafe-swiftshader"],
+    },
   },
   projects: [
     {

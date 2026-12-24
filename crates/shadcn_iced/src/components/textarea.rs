@@ -14,6 +14,7 @@
 use shadcn_iced_core::primitive::breakpoint::{self, adaptive};
 use shadcn_iced_core::{Element, font, style};
 
+use iced::advanced::Widget as _;
 use iced::widget::text_editor::{self, Status, Style};
 use iced::widget::{TextEditor, text_input};
 use iced::{Length, Pixels, Theme};
@@ -22,7 +23,7 @@ pub use text_editor::{Action, Content};
 
 /// A multi-line text input. See the [module documentation](self).
 pub struct Textarea<'a, Message> {
-    raw: TextEditor<'a, iced::advanced::text::highlighter::PlainText, Message>,
+    raw: TextEditor<'a, iced::advanced::text::parser::PlainText, Message>,
     invalid: bool,
     disabled: bool,
     /// Whether the font size was set, rather than following the window.
@@ -38,8 +39,10 @@ pub fn textarea<'a, Message: Clone + 'a>(content: &'a Content) -> Textarea<'a, M
             // `min-h-16 px-2.5 py-2 md:text-sm`, plus the 1px border.
             .padding([9, 11])
             .font(font::sans())
-            // iced applies the minimum height inside the padding.
-            .min_height(64 - 18),
+            // `min-h-16`: iced HEAD has no `min_height`; a bounded height
+            // keeps the editor at least 64px tall, padding included.
+            // TODO(port): setting `height` replaces this minimum.
+            .height(Length::Fit.min(64.0)),
         invalid: false,
         disabled: true,
         fixed_size: false,
@@ -103,7 +106,7 @@ impl<'a, Message: Clone + 'a> From<Textarea<'a, Message>> for Element<'a, Messag
         });
 
         let raw: Element<'a, Message> = if textarea.fixed_size {
-            raw.into()
+            raw._boxed()
         } else {
             adaptive(raw, breakpoint::MD, |raw, wide| {
                 let size = if wide {
@@ -114,7 +117,7 @@ impl<'a, Message: Clone + 'a> From<Textarea<'a, Message>> for Element<'a, Messag
 
                 raw.size(size).line_height(style::text::leading(size))
             })
-            .into()
+            ._boxed()
         };
 
         // The keys of a text composed with an IME are left to the IME.
@@ -123,7 +126,7 @@ impl<'a, Message: Clone + 'a> From<Textarea<'a, Message>> for Element<'a, Messag
         shadcn_iced_core::primitive::FocusWithin::new(raw, move |theme, status| {
             super::input::ring(theme, status, invalid)
         })
-        .into()
+        ._boxed()
     }
 }
 
