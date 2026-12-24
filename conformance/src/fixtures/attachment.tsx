@@ -68,7 +68,7 @@ function Trigger() {
   )
 }
 
-export default {
+const fixtures = {
   states: () => (
     <div className="flex w-full max-w-sm flex-col gap-2">
       <Attachment state="idle" className="w-full">
@@ -178,4 +178,9 @@ export default {
     </div>
   ),
   trigger: () => <Trigger />,
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["group"],
 } satisfies Fixtures

@@ -1236,7 +1236,8 @@ pub const SCROLL_AREA: Page = Page {
                         .spacing(16)
                         .padding(16),
                     )
-                    .height(288),
+                    .height(288)
+                    .radius(shadcn_iced::Tokens::radius_md),
                 )
                 .width(192)
                 .padding(1)
@@ -1244,10 +1245,13 @@ pub const SCROLL_AREA: Page = Page {
             ),
             example(
                 "Horizontal",
-                container(shadcn_iced::scroll_area::horizontal_scroll_area(works))
-                    .width(384)
-                    .padding(1)
-                    .style(frame),
+                container(
+                    shadcn_iced::scroll_area::horizontal_scroll_area(works)
+                        .radius(shadcn_iced::Tokens::radius_md),
+                )
+                .width(384)
+                .padding(1)
+                .style(frame),
             ),
         ]
         .spacing(24)

@@ -1435,6 +1435,138 @@
           "snapshot": "idle"
         }
       ]
+    },
+    {
+      "id": "bar-keyboard",
+      "description": "The accessibilityLayer of Recharts: Tab focuses the chart and shows the tooltip of the first bar, the arrows move it (End does nothing), Enter hides it, an arrow shows it again, and Tab away hides it.",
+      "viewport": [416, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "third" },
+        { "press": "End" },
+        { "wait": 200 },
+        { "snapshot": "last" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "past-last" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "entered" },
+        { "press": "ArrowLeft" },
+        { "wait": 200 },
+        { "snapshot": "arrow-after-enter" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
+      "id": "line-keyboard",
+      "description": "The accessibilityLayer of Recharts on the line-multiple chart: Tab, an arrow, Tab away.",
+      "viewport": [416, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
+      "id": "area-keyboard",
+      "description": "The accessibilityLayer of Recharts on the area-default chart: Tab, an arrow, Tab away.",
+      "viewport": [416, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
+      "id": "radar-keyboard",
+      "description": "The accessibilityLayer of Recharts on the radar-default chart: Tab, an arrow, Tab away.",
+      "viewport": [282, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
+      "id": "bar-horizontal-keyboard",
+      "description": "The accessibilityLayer of Recharts on the bar-horizontal chart: Tab, an arrow, Tab away.",
+      "viewport": [416, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
+      "id": "radial-keyboard",
+      "description": "The accessibilityLayer of Recharts on the radial-simple chart: Tab, an arrow, Tab away.",
+      "viewport": [282, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
+    },
+    {
+      "id": "pie-keyboard",
+      "description": "The accessibilityLayer of Recharts on the pie-simple chart: Tab, an arrow, Tab away.",
+      "viewport": [282, 282],
+      "steps": [
+        { "wait": 300 },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "focused" },
+        { "press": "ArrowRight" },
+        { "wait": 200 },
+        { "snapshot": "next" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "snapshot": "left" }
+      ]
     }
   ]
 }

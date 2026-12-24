@@ -77,7 +77,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(12)
             .into())
         }),
-        "group" => Fixture::new(|_| {
+        "group" | "keyboard" => Fixture::new(|_| {
             sm(attachment_group([
                 tile("workspace.png", "PNG · 820 KB"),
                 tile("desk-reference.jpg", "JPG · 1.1 MB"),

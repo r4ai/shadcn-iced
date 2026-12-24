@@ -63,6 +63,8 @@ const basic = () => (
 export default {
   basic,
   keyboard: basic,
+  jumps: basic,
   filter: basic,
   empty: basic,
+  ranked: basic,
 } satisfies Fixtures

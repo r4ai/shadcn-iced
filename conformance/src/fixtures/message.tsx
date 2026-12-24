@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/message"
 import type { Fixtures } from "@/fixtures"
 
-export default {
+const fixtures = {
   conversation: () => (
     <div className="flex w-full max-w-sm flex-col gap-6">
       <Message align="end">
@@ -130,4 +130,9 @@ export default {
       </Message>
     </div>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["actions"],
 } satisfies Fixtures

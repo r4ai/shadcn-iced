@@ -42,6 +42,7 @@ pub fn dropdown_menu<'a, Message: Clone + 'a>(
     let anchor_width = menu.anchor_min_width();
 
     let anchored = Anchored::new(trigger, menu)
+        .expands(true)
         .side(Side::Bottom)
         .align(Align::Start)
         .offset(4.0)

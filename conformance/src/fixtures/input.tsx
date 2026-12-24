@@ -25,6 +25,7 @@ function Typing() {
 const fixtures = {
   default: () => <Input type="email" placeholder="Email" />,
   typing: () => <Typing />,
+  editing: () => <Typing />,
   states: () => (
     <div className="flex flex-col gap-3">
       <Input placeholder="Name" defaultValue="Evil Rabbit" />
@@ -45,7 +46,7 @@ const fixtures = {
 
 // The page is 768px wide so that `md:text-sm` applies, like on iced; the
 // fixtures are `w-80` wide.
-const narrow = new Set(["default", "typing", "states", "with-button"])
+const narrow = new Set(["default", "typing", "editing", "states", "with-button"])
 
 export default Object.fromEntries(
   Object.entries(fixtures).map(([id, render]) => [

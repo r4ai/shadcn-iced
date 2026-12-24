@@ -73,6 +73,74 @@
         { "expect": { "hidden": ["Next.js", "Astro"] } },
         { "snapshot": "closed-after-escape" }
       ]
+    },
+    {
+      "id": "collation",
+      "description": "Like the filter of Base UI (an Intl.Collator ignoring case, accents and punctuation), \"NEXT JS\" matches Next.js.",
+      "viewport": [360, 300],
+      "steps": [
+        { "click": { "at": [80, 32] } },
+        { "type": "NEXT JS" },
+        {
+          "expect": {
+            "visible": ["Next.js"],
+            "hidden": ["Nuxt.js", "SvelteKit", "Remix", "Astro"]
+          }
+        },
+        { "snapshot": "matched" }
+      ]
+    },
+    {
+      "id": "escape",
+      "description": "Escape closes the list of a typed combobox; Escape again on the closed input; then a selection by Enter and Escape on it.",
+      "viewport": [360, 300],
+      "steps": [
+        { "click": { "at": [80, 32] } },
+        { "type": "ne" },
+        { "wait": 200 },
+        { "press": "Escape" },
+        { "wait": 200 },
+        { "snapshot": "closed-by-escape" },
+        { "press": "Escape" },
+        { "wait": 200 },
+        { "snapshot": "escape-on-closed" },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "snapshot": "reopened" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "selected" },
+        { "press": "Escape" },
+        { "wait": 200 },
+        { "snapshot": "escape-on-selected" }
+      ]
+    },
+    {
+      "id": "reselect",
+      "description": "A selection by the keys; ArrowDown opens the list again on the selected item; Tab closes it (and, in shadcn, focuses the chevron, out of the Tab order here like in Base UI); the chevron opens it on the selected item too.",
+      "viewport": [360, 300],
+      "steps": [
+        { "click": { "at": [80, 32] } },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "press": "ArrowDown" },
+        { "press": "ArrowDown" },
+        { "press": "Enter" },
+        { "wait": 200 },
+        { "snapshot": "selected" },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "snapshot": "reopened" },
+        { "press": "ArrowDown" },
+        { "snapshot": "moved" },
+        { "press": "Tab" },
+        { "wait": 200 },
+        { "expect": { "hidden": ["Astro"] } },
+        { "click": { "at": [256, 32] } },
+        { "wait": 200 },
+        { "snapshot": "clicked-open" }
+      ]
     }
+
   ]
 }

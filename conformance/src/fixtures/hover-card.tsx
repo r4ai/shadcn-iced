@@ -26,5 +26,6 @@ const card = () => (
 export default {
   default: card,
   escape: card,
+  keyboard: card,
   "stays-open": card,
 } satisfies Fixtures

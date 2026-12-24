@@ -64,10 +64,13 @@ const long = (top: number, defaultValue: string) => () => (
   </div>
 )
 
-export default {
+const fixtures = {
   basic,
   reopen: basic,
   keyboard: basic,
+  typeahead: basic,
+  "keyboard-reopen": basic,
+  tab: basic,
   "below-trigger": () => (
     <Select items={items}>
       <SelectTrigger className="w-full max-w-48">
@@ -131,4 +134,9 @@ export default {
       </Select>
     </div>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  "disabled-keys": fixtures["below-trigger"],
 } satisfies Fixtures

@@ -37,9 +37,11 @@ pub fn kbd_group<'a, Message: 'a>(
 /// `h-5 w-fit min-w-5 gap-1 px-1 inline-flex items-center justify-center`
 fn frame<'a, Message: 'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(
-        // A zero-height spacer keeps the key at least 20px wide (`min-w-5`).
+        // A spacer of no height keeps the key at least 20px wide
+        // (`min-w-5`). Its height shrinks to 0 rather than being `0`: a
+        // `Column` drops the children of a zero length.
         Column::new()
-            .push(space().width(12).height(0))
+            .push(space().width(12))
             .push(content)
             .align_x(Alignment::Center),
     )

@@ -12,7 +12,7 @@ use iced::{Element, Padding};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "demo" => Fixture::new(|_| {
+        "demo" | "keyboard" => Fixture::new(|_| {
             column![
                 item::<Msg>("Basic Item")
                     .description("A simple item with title and description.")

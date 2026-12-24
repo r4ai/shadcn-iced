@@ -18,6 +18,25 @@
       ]
     },
     {
+      "id": "keyboard",
+      "description": "Opens with Enter on the focused trigger; Tab cycles inside; Escape gives the focus back to the trigger.",
+      "viewport": [640, 400],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "Enter" },
+        { "wait": 400 },
+        { "snapshot": "opened" },
+        { "press": "Tab" },
+        { "snapshot": "tab" },
+        { "press": "Shift+Tab" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "shift-tab" },
+        { "press": "Escape" },
+        { "wait": 400 },
+        { "snapshot": "closed" }
+      ]
+    },
+    {
       "id": "close-button",
       "description": "Closes with the X button in the top-right corner.",
       "viewport": [640, 400],

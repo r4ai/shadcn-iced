@@ -147,8 +147,20 @@ where
                 }
 
                 if active && let Some(message) = (self.on_key)(key, *modifiers) {
+                    // The content does not see the key, but its focused
+                    // control shows its focus from now on, like
+                    // `:focus-visible` once a key is pressed.
+                    focus::for_each_control(
+                        &mut self.content,
+                        &mut tree.children[0],
+                        content,
+                        renderer,
+                        |_, focus| focus.key_pressed(),
+                    );
+
                     shell.publish(message);
                     shell.capture_event();
+                    shell.request_redraw();
                     return;
                 }
             }

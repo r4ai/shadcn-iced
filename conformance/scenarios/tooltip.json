@@ -21,7 +21,15 @@
         { "wait": 100 },
         { "expect": { "visible": ["Add to library"] } },
         { "press": "Escape" },
-        { "expect": { "hidden": ["Add to library"] } }
+        { "expect": { "hidden": ["Add to library"] } },
+        { "hover": { "at": [220, 120] } },
+        { "wait": 100 },
+        { "press": "Tab" },
+        { "wait": 100 },
+        { "snapshot": "focused" },
+        { "press": "Escape" },
+        { "wait": 100 },
+        { "snapshot": "focused-escaped" }
       ]
     },
     {
@@ -49,6 +57,30 @@
         { "wait": 100 },
         { "expect": { "hidden": ["Add to library"] } }
       ]
+    },
+    {
+      "id": "press",
+      "description": "Base UI's tooltip closes when its trigger is pressed, until the pointer comes back, and stays open while the pointer is on it.",
+      "viewport": [240, 140],
+      "steps": [
+        { "hover": "Hover" },
+        { "wait": 100 },
+        { "expect": { "visible": ["Add to library"] } },
+        { "click": "Hover" },
+        { "wait": 100 },
+        { "expect": { "hidden": ["Add to library"] } },
+        { "snapshot": "pressed" },
+        { "hover": { "at": [220, 120] } },
+        { "wait": 100 },
+        { "hover": "Hover" },
+        { "wait": 100 },
+        { "expect": { "visible": ["Add to library"] } },
+        { "hover": { "at": [54, 46] } },
+        { "wait": 300 },
+        { "expect": { "visible": ["Add to library"] } },
+        { "snapshot": "on-popup" }
+      ]
     }
+
   ]
 }

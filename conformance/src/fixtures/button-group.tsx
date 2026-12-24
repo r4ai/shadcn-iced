@@ -13,7 +13,7 @@ import {
   ButtonGroupText,
 } from "@/components/ui/button-group"
 
-export default {
+const fixtures = {
   default: () => (
     <ButtonGroup>
       <ButtonGroup>
@@ -110,4 +110,9 @@ export default {
       <Button variant="outline">Button</Button>
     </ButtonGroup>
   ),
+} satisfies Fixtures
+
+export default {
+  ...fixtures,
+  keyboard: fixtures["default"],
 } satisfies Fixtures

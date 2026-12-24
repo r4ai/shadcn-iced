@@ -56,7 +56,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(32)
             .into())
         }),
-        "button" => Fixture::new(|store| {
+        "button" | "keyboard" => Fixture::new(|store| {
             sm(column![
                 bubble_group([
                     bubble("I forgot my password")

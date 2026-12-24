@@ -89,8 +89,8 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
                 )
                 .padding([2, 6])
                 .style(trigger_style)
-                // A roving group: `Tab` reaches the first trigger, or the
-                // focused one.
+                // A roving group: `Tab` reaches the first trigger, and
+                // leaves the group from the focused one.
                 .focusable(true)
                 .tab_stop(index == 0)
                 // `focus-visible:ring-3`
@@ -134,7 +134,7 @@ impl<'a, Message: Clone + 'a> From<Menubar<'a, Message>> for Element<'a, Message
         // available width. While a menu is open, hovering or pressing
         // another trigger or pressing `ArrowLeft` / `ArrowRight` switches
         // menus; otherwise, the arrows move the focus between the triggers.
-        container(roving(group(menus).spacing(2.0)))
+        container(roving(group(menus).spacing(2.0)).single_tab_stop(true))
             // The 1px border plus `p-[3px]`.
             .padding(4)
             .width(width)

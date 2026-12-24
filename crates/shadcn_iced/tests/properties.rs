@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
 use shadcn_iced::calendar::{Date, Month, days_in_month};
+use shadcn_iced::combobox::contains;
+use shadcn_iced::command::command_score;
 use shadcn_iced::date_picker::{long_date, numeric_date, short_date};
 use shadcn_iced::pagination::pages;
 
@@ -13,6 +15,71 @@ fn arb_date() -> impl Strategy<Value = Date> {
 }
 
 proptest! {
+    // -------------------------------------------------------------------------
+    // combobox
+    // -------------------------------------------------------------------------
+
+    #[test]
+    fn combobox_contains_finds_slices_in_any_case_and_accent(
+        label in "[a-zA-Zéèñç .,-]{0,16}",
+        start in 0usize..16,
+        len in 1usize..6,
+    ) {
+        let chars: Vec<char> = label.chars().collect();
+        prop_assert!(contains(&label, ""));
+
+        if start < chars.len() {
+            let end = (start + len).min(chars.len());
+            let slice: String = chars[start..end].iter().collect();
+
+            prop_assert!(contains(&label, &slice), "{:?} in {:?}", slice, label);
+            prop_assert!(contains(&label, &slice.to_uppercase()));
+
+            let unaccented: String = slice
+                .chars()
+                .map(|c| match c {
+                    'é' | 'è' => 'e',
+                    'ñ' => 'n',
+                    'ç' => 'c',
+                    c => c,
+                })
+                .collect();
+            prop_assert!(contains(&label, &unaccented));
+        }
+
+        // A query longer than the label never matches.
+        let longer = format!("{label}x");
+        prop_assert!(!contains(&label, &longer));
+    }
+
+    // -------------------------------------------------------------------------
+    // command
+    // -------------------------------------------------------------------------
+
+    #[test]
+    fn command_score_is_bounded_and_finds_subsequences(
+        string in "[a-cA-C _./-]{0,16}",
+        picks in proptest::collection::vec(any::<bool>(), 0..16),
+    ) {
+        let abbreviation: String = string
+            .chars()
+            .zip(picks.iter().chain(std::iter::repeat(&false)))
+            .filter(|(_, pick)| **pick)
+            .map(|(c, _)| c)
+            .collect();
+
+        let score = command_score(&string, &abbreviation);
+        prop_assert!((0.0..=1.0).contains(&score));
+
+        // Any subsequence of the string (in any case) matches it.
+        if !abbreviation.is_empty() {
+            prop_assert!(score > 0.0, "{:?} in {:?}", abbreviation, string);
+            prop_assert!(command_score(&string, &abbreviation.to_uppercase()) > 0.0);
+        }
+
+        prop_assert!(command_score(&string, "z") == 0.0);
+    }
+
     // -------------------------------------------------------------------------
     // calendar
     // -------------------------------------------------------------------------

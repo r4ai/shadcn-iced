@@ -304,6 +304,7 @@ pub enum DemoMessage {
     Position(u8),
     Query(String),
     Framework(&'static str),
+    ClearFramework,
     Toast(shadcn_iced::sonner::Kind),
     DismissToast(u64),
     Month(shadcn_iced::calendar::Month),
@@ -397,6 +398,10 @@ impl Demo {
             DemoMessage::Query(value) => self.query = value,
             DemoMessage::Framework(value) => {
                 self.framework = Some(value);
+                self.query.clear();
+            }
+            DemoMessage::ClearFramework => {
+                self.framework = None;
                 self.query.clear();
             }
             DemoMessage::Toast(kind) => {

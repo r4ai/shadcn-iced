@@ -55,6 +55,25 @@
       ]
     },
     {
+      "id": "keyboard",
+      "viewport": [656, 560],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "tab" },
+        { "press": "ArrowDown" },
+        { "snapshot": "arrow" },
+        { "press": "Space" },
+        { "snapshot": "space" },
+        { "press": "c" },
+        { "snapshot": "letter" },
+        { "press": "Tab" },
+        { "press": "Tab" },
+        { "snapshot": "tab-out" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "shift-tab" }
+      ]
+    },
+    {
       "id": "skip",
       "viewport": [656, 560],
       "steps": [

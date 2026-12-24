@@ -65,4 +65,5 @@ export default {
   ),
   keyboard: () => <Controlled />,
   tab: () => <Controlled />,
+  enter: () => <Controlled />,
 } satisfies Fixtures

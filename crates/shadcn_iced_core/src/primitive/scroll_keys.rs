@@ -52,7 +52,14 @@ pub struct ScrollKeys<'a, Message, Theme = iced::Theme, Renderer = iced::Rendere
     vertical: bool,
     horizontal: bool,
     outline: Option<Box<dyn Fn(&Theme, Status) -> Border + 'a>>,
+    rings: Option<RingsFn<'a, Theme>>,
+    focusable: bool,
+    /// Focusable only while a scrollable of the content overflows.
+    if_overflowing: bool,
 }
+
+/// Returns the rings drawn around a [`ScrollKeys`].
+type RingsFn<'a, Theme> = Box<dyn Fn(&Theme, Status) -> Vec<super::focus::Ring> + 'a>;
 
 /// Creates a [`ScrollKeys`] around `content`, which holds the scrollable.
 pub fn scroll_keys<'a, Message, Theme, Renderer>(
@@ -64,6 +71,9 @@ pub fn scroll_keys<'a, Message, Theme, Renderer>(
         vertical: true,
         horizontal: false,
         outline: None,
+        rings: None,
+        focusable: false,
+        if_overflowing: false,
     }
 }
 
@@ -95,6 +105,97 @@ impl<'a, Message, Theme, Renderer> ScrollKeys<'a, Message, Theme, Renderer> {
     pub fn outline(mut self, outline: impl Fn(&Theme, Status) -> Border + 'a) -> Self {
         self.outline = Some(Box::new(outline));
         self
+    }
+
+    /// Draws rings *outside* of the bounds, depending on the [`Status`],
+    /// e.g. `focus-visible:ring-[3px] focus-visible:outline-1`. They are
+    /// drawn in a layer of their own, over the siblings.
+    pub fn rings(mut self, rings: impl Fn(&Theme, Status) -> Vec<super::focus::Ring> + 'a) -> Self {
+        self.rings = Some(Box::new(rings));
+        self
+    }
+
+    /// Makes it a stop of the <kbd>Tab</kbd> order, like a scrollable
+    /// `div` with `tabIndex={0}`: reached with the keyboard, its focus is
+    /// visible. To the focus operations (and so to a
+    /// [`FocusWithin`](super::FocusWithin) around it), it is focused only
+    /// while its focus is visible, as a `has-[:focus-visible]` selector
+    /// sees it. Defaults to `false`.
+    pub fn focusable(mut self, focusable: bool) -> Self {
+        self.focusable = focusable;
+        self
+    }
+
+    /// Makes it a stop of the <kbd>Tab</kbd> order like
+    /// [`focusable`](Self::focusable), but only while a scrollable of its
+    /// content overflows (`tabIndex={hidden ? -1 : 0}` of the viewports of
+    /// Base UI scroll areas).
+    pub fn focusable_if_overflowing(mut self) -> Self {
+        self.focusable = true;
+        self.if_overflowing = true;
+        self
+    }
+}
+
+impl<Message, Theme, Renderer> ScrollKeys<'_, Message, Theme, Renderer>
+where
+    Renderer: iced::advanced::Renderer,
+{
+    /// Whether it is a stop of the Tab order now.
+    fn is_focusable(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer) -> bool {
+        self.focusable
+            && (!self.if_overflowing || {
+                let mut overflow = Overflow(false);
+
+                self.content.as_widget_mut().operate(
+                    &mut tree.children[0],
+                    layout.children().next().unwrap(),
+                    renderer,
+                    &mut overflow,
+                );
+
+                overflow.0
+            })
+    }
+}
+
+/// Whether a scrollable of a widget overflows.
+struct Overflow(bool);
+
+impl Operation for Overflow {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn scrollable(
+        &mut self,
+        _id: Option<&Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        _translation: Vector,
+        _state: &mut dyn operation::Scrollable,
+    ) {
+        self.0 |= content_bounds.width > bounds.width + 0.5
+            || content_bounds.height > bounds.height + 0.5;
+    }
+}
+
+/// The [`Status`] of a focusable [`ScrollKeys`], for the focus operations.
+struct Focusable<'a>(&'a mut Status);
+
+impl operation::Focusable for Focusable<'_> {
+    fn is_focused(&self) -> bool {
+        self.0.focus_visible
+    }
+
+    fn focus(&mut self) {
+        self.0.focused = true;
+        self.0.focus_visible = true;
+    }
+
+    fn unfocus(&mut self) {
+        self.0.focused = false;
+        self.0.focus_visible = false;
     }
 }
 
@@ -203,6 +304,14 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
+        if self.is_focusable(tree, layout, renderer) {
+            operation.focusable(
+                None,
+                layout.bounds(),
+                &mut Focusable(tree.state.downcast_mut::<Status>()),
+            );
+        }
+
         self.content.as_widget_mut().operate(
             &mut tree.children[0],
             layout.children().next().unwrap(),
@@ -231,6 +340,32 @@ where
             if status.focus_visible || status.focused != focused {
                 status.focused = focused;
                 status.focus_visible = false;
+                shell.request_redraw();
+            }
+        }
+
+        // Tab moves the focus to a control: the keys are its own, no longer
+        // those of the area clicked last. A focusable area is left to the
+        // focus operation that follows instead, which needs to see it
+        // focused to move on from it (a key press makes the focus visible).
+        if let Event::Keyboard(keyboard::Event::KeyPressed {
+            key: keyboard::Key::Named(key::Named::Tab),
+            ..
+        }) = event
+        {
+            let status = *tree.state.downcast_ref::<Status>();
+
+            if status.focused || status.focus_visible {
+                let focusable = self.is_focusable(tree, layout, renderer);
+                let status = tree.state.downcast_mut::<Status>();
+
+                if focusable && status.focused {
+                    status.focus_visible = true;
+                } else {
+                    status.focused = false;
+                    status.focus_visible = false;
+                }
+
                 shell.request_redraw();
             }
         }
@@ -334,11 +469,36 @@ where
             viewport,
         );
 
+        let status = *tree.state.downcast_ref::<Status>();
+
+        if let Some(rings) = &self.rings {
+            let rings = rings(theme, status);
+            let bounds = layout.bounds();
+            let spread = rings.iter().map(|ring| ring.width).fold(0.0, f32::max);
+
+            if let Some(clip) = bounds.expand(spread).intersection(viewport)
+                && !rings.is_empty()
+            {
+                renderer.with_layer(clip, |renderer| {
+                    for ring in &rings {
+                        renderer.fill_quad(
+                            renderer::Quad {
+                                bounds: bounds.expand(ring.width),
+                                border: ring.border(),
+                                ..renderer::Quad::default()
+                            },
+                            Color::TRANSPARENT,
+                        );
+                    }
+                });
+            }
+        }
+
         let Some(outline) = &self.outline else {
             return;
         };
 
-        let border = outline(theme, *tree.state.downcast_ref::<Status>());
+        let border = outline(theme, status);
 
         if border.width > 0.0 && border.color.a > 0.0 {
             renderer.fill_quad(

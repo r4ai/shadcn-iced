@@ -15,6 +15,45 @@
       ]
     },
     { "id": "ellipsis", "viewport": [400, 64] },
-    { "id": "custom-separator", "viewport": [320, 64] }
+    { "id": "custom-separator", "viewport": [320, 64] },
+    {
+      "id": "keyboard",
+      "viewport": [
+        400,
+        64
+      ],
+      "steps": [
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-1"
+        },
+        {
+          "press": "Tab"
+        },
+        {
+          "snapshot": "tab-2"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "snapshot": "open"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 400
+        },
+        {
+          "snapshot": "closed"
+        }
+      ]
+    }
   ]
 }

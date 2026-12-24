@@ -28,6 +28,7 @@ pub fn popover<'a, Message: Clone + 'a>(
     content: impl Into<Element<'a, Message>>,
 ) -> Anchored<'a, Message> {
     Anchored::new(trigger, panel(content, Length::Fixed(288.0)))
+        .expands(true)
         .side(Side::Bottom)
         .align(Align::Center)
         .offset(4.0)
@@ -48,6 +49,7 @@ pub fn popover_with_width<'a, Message: Clone + 'a>(
     width: f32,
 ) -> Anchored<'a, Message> {
     Anchored::new(trigger, panel(content, Length::Fixed(width)))
+        .expands(true)
         .side(Side::Bottom)
         .align(Align::Center)
         .offset(4.0)
@@ -118,7 +120,7 @@ pub fn style(theme: &Theme) -> container::Style {
 }
 
 /// Draws the shadow of a popover panel (`shadow-md`) behind it, which a
-/// container style cannot (see [`box_shadow`]).
+/// container style cannot (see [`box_shadow`](fn@box_shadow)).
 pub fn shadow<'a, Message: 'a>(panel: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     box_shadow(panel, style::SHADOW_MD, |theme| tokens(theme).radius_lg())
         // The `ring-1` is outside of the box that casts the shadow.
