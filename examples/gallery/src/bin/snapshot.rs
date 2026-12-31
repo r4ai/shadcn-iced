@@ -343,7 +343,7 @@ fn main() {
                 Mode::Dark => "dark",
             };
             let name = format!("{id}{suffix}-{mode}");
-            let written = out.join(format!("{name}-vello-cpu.png"));
+            let written = out.join(format!("{name}-vello_cpu.png"));
             let _ = std::fs::remove_file(&written);
             snapshot
                 .matches_image(out.join(format!("{name}.png")))
