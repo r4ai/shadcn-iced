@@ -9,7 +9,7 @@
 //! # use shadcn_iced::dialog::dialog;
 //! # #[derive(Clone)] enum Message { Open, Close }
 //! # fn view<'a>(open: bool) -> iced::Element<'a, Message> {
-//! dialog(button("Open Dialog").variant(Variant::Outline).on_press(Message::Open), open)
+//! dialog(iced::Element::from(button("Open Dialog").variant(Variant::Outline).on_press(Message::Open)), open)
 //!     .title("Edit profile")
 //!     .description("Make changes to your profile here.")
 //!     .footer_buttons(|fill| {
@@ -27,6 +27,8 @@ use shadcn_iced_core::primitive::{Breakpoint, Layer};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, Stack, container, space, text};
 use iced::{Alignment, Background, Border, Color, Length, Padding, Theme, border};
 
@@ -50,11 +52,11 @@ pub struct Dialog<'a, Message> {
 /// `base` is displayed as usual; it is typically the button that opens the
 /// dialog, or the root of your view.
 pub fn dialog<'a, Message: Clone + 'a>(
-    base: impl Into<Element<'a, Message>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     open: bool,
 ) -> Dialog<'a, Message> {
     Dialog {
-        base: base.into(),
+        base: base._boxed(),
         open,
         title: None,
         description: None,
@@ -82,15 +84,21 @@ impl<'a, Message: Clone + 'a> Dialog<'a, Message> {
     }
 
     /// Appends content below the header, `gap-4` apart.
-    pub fn content(mut self, content: impl Into<Element<'a, Message>>) -> Self {
-        self.content.push(content.into());
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer: a muted band at the bottom of the dialog
     /// (`bg-muted/50 border-t p-4`), its content aligned to the right.
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -113,7 +121,7 @@ impl<'a, Message: Clone + 'a> Dialog<'a, Message> {
                     row,
                     Column::with_children(stack).spacing(8).width(Length::Fill),
                 )
-                .into(),
+                ._boxed(),
         );
         self
     }
@@ -157,10 +165,16 @@ pub fn header<'a, Message: 'a>(
         return None;
     }
 
+    let mut children: Vec<Element<'a, Message>> = Vec::new();
+    if let Some(title) = title {
+        children.push(title_text(title).line_height(iced::Pixels(16.0))._boxed());
+    }
+    if let Some(description) = description {
+        children.push(description_text(description, centered)._boxed());
+    }
+
     Some(
-        Column::new()
-            .push(title.map(|title| title_text(title).line_height(iced::Pixels(16.0))))
-            .push(description.map(|description| description_text(description, centered)))
+        Column::with_children(children)
             .spacing(8)
             .align_x(if centered {
                 Alignment::Center
@@ -168,7 +182,7 @@ pub fn header<'a, Message: 'a>(
                 Alignment::Start
             })
             .width(Length::Fill)
-            .into(),
+            ._boxed(),
     )
 }
 
@@ -181,6 +195,7 @@ pub fn title_text<'a>(title: String) -> text::Text<'a> {
         .line_height(iced::Pixels(24.0))
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.foreground),
+            selection: None,
         })
 }
 
@@ -190,7 +205,7 @@ pub fn balanced_description<'a, Message: 'a>(
     description: String,
     centered: bool,
 ) -> Element<'a, Message> {
-    super::typography::balance(description_text(description, centered)).into()
+    super::typography::balance(description_text(description, centered))._boxed()
 }
 
 /// The description of a dialog, sheet or drawer (`text-sm
@@ -206,6 +221,7 @@ pub fn description_text<'a>(description: String, centered: bool) -> text::Text<'
         })
         .style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.muted_foreground),
+            selection: None,
         })
 }
 
@@ -262,7 +278,7 @@ pub const LAYER_PADDING: f32 = 15.0;
 /// from the `sm` breakpoint on; below it, the panel fills the window but
 /// for the 16px margin of its [`Layer`] (`max-w-[calc(100%-2rem)]`).
 pub fn surface<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     max_width: f32,
 ) -> Element<'a, Message> {
     responsive_surface(content, &Breakpoint::sm(), max_width, f32::INFINITY)
@@ -276,7 +292,7 @@ pub fn surface<'a, Message: 'a>(
 /// Like CSS `ring-1`, the ring is drawn outside of the panel, over the
 /// backdrop, so a [`footer_band`] reaches the edges of the panel.
 pub fn responsive_surface<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     breakpoint: &Breakpoint,
     wide: f32,
     narrow: f32,
@@ -304,13 +320,13 @@ pub fn responsive_surface<'a, Message: 'a>(
     breakpoint
         .measure(ring, 2.0 * LAYER_PADDING)
         .max_width(wide + 2.0, narrow + 2.0)
-        .into()
+        ._boxed()
 }
 
 /// The footer band of dialogs and alert dialogs: `bg-muted/50 border-t
 /// p-4 rounded-b-xl`.
 pub fn footer_band<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Element<'a, Message> {
     let rule =
         container(space().width(Length::Fill).height(1)).style(|theme: &Theme| container::Style {
@@ -318,11 +334,10 @@ pub fn footer_band<'a, Message: 'a>(
             ..container::Style::default()
         });
 
-    container(
-        Column::new()
-            .push(rule)
-            .push(container(content).padding(16).width(Length::Fill)),
-    )
+    container(Column::with_children([
+        rule._boxed(),
+        container(content).padding(16).width(Length::Fill)._boxed(),
+    ]))
     .width(Length::Fill)
     .style(|theme: &Theme| {
         let t = tokens(theme);
@@ -337,7 +352,7 @@ pub fn footer_band<'a, Message: 'a>(
             ..container::Style::default()
         }
     })
-    .into()
+    ._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Dialog<'a, Message>> for Element<'a, Message> {
@@ -347,27 +362,39 @@ impl<'a, Message: Clone + 'a> From<Dialog<'a, Message>> for Element<'a, Message>
             footer_band(container(footer).align_right(Length::Fill))
         });
 
-        let body = Column::new()
-            .push(header(dialog.title, dialog.description, false))
-            .extend(dialog.content)
+        let mut body_children: Vec<Element<'a, Message>> = Vec::new();
+        if let Some(header) = header(dialog.title, dialog.description, false) {
+            body_children.push(header);
+        }
+        body_children.extend(dialog.content);
+        let body = Column::with_children(body_children)
             .spacing(16)
             .width(Length::Fill);
 
-        let inner = Column::new()
-            .push(container(body).padding(dialog.padding).width(Length::Fill))
-            .push(footer)
-            .width(Length::Fill);
+        let mut inner_children: Vec<Element<'a, Message>> = vec![
+            container(body)
+                .padding(dialog.padding)
+                .width(Length::Fill)
+                ._boxed(),
+        ];
+        if let Some(footer) = footer {
+            inner_children.push(footer);
+        }
+        let inner = Column::with_children(inner_children).width(Length::Fill);
 
-        let mut layers = Stack::new().push(inner);
+        let mut layer_children: Vec<Element<'a, Message>> = vec![inner._boxed()];
 
         if dialog.close_button {
             // `absolute top-2 right-2`
-            layers = layers.push(
+            layer_children.push(
                 container(close_button(dialog.on_close.clone()))
                     .padding(8)
-                    .align_right(Length::Fill),
+                    .align_right(Length::Fill)
+                    ._boxed(),
             );
         }
+
+        let layers = Stack::with_children(layer_children);
 
         let panel = responsive_surface(layers, &dialog.breakpoint, dialog.width, f32::INFINITY);
 
@@ -375,6 +402,6 @@ impl<'a, Message: Clone + 'a> From<Dialog<'a, Message>> for Element<'a, Message>
             .padding(Padding::new(LAYER_PADDING))
             .backdrop_with(backdrop)
             .on_dismiss_maybe(dialog.on_close)
-            .into()
+            ._boxed()
     }
 }

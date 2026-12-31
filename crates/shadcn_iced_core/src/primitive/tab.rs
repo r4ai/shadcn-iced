@@ -6,9 +6,10 @@
 //! clicked first. Wrap the root of the view with [`tab_order`]:
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::tab_order;
 //! # fn view<'a, Message: 'a>(content: iced::Element<'a, Message>) -> iced::Element<'a, Message> {
-//! tab_order(content).into()
+//! tab_order(content)._boxed()
 //! # }
 //! ```
 //!
@@ -21,7 +22,7 @@ use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::operation::{Focusable, Operation};
 use iced::advanced::widget::{Id, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
@@ -148,87 +149,76 @@ pub struct TabOrder<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
 
 /// Creates a [`TabOrder`] around `content`.
 pub fn tab_order<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> TabOrder<'a, Message, Theme, Renderer> {
     TabOrder {
-        content: content.into(),
+        content: content._boxed(),
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for TabOrder<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for TabOrder<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
 
         if shell.is_event_captured() {
             return;
         }
 
         if let Some(backwards) = tab_pressed(event) {
-            let content = self.content.as_widget_mut();
+            let content = &mut self.content;
 
             if cycle(
-                |operation| content.operate(tree, layout, renderer, operation),
+                |operation| content.operate(tree, layout, viewport, renderer, operation),
                 backwards,
             ) {
                 shell.capture_event();
@@ -243,39 +233,37 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         self.content
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
@@ -287,6 +275,6 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(order: TabOrder<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(order)
+        order._boxed()
     }
 }

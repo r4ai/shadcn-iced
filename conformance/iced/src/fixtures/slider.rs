@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Value};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::slider::{range_slider, slider, vertical};
 use shadcn_iced::tokens;
@@ -26,11 +27,12 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .size(14)
                     .line_height(iced::Pixels(20.0))
                     .style(|theme: &Theme| text::Style {
+                        selection: None,
                         color: Some(tokens(theme).palette.muted_foreground),
                     }),
             ]
             .spacing(12)
-            .into()
+            ._boxed()
         })
         .init(|store| {
             store.set("value", 50.0f32);

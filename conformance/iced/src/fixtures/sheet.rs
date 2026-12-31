@@ -4,6 +4,7 @@ use crate::store::{Msg, Store, Value};
 use shadcn_iced::button::{Variant, button};
 use shadcn_iced::sheet::{self, sheet};
 
+use iced::advanced::Widget as _;
 use iced::widget::{column, row};
 use iced::{Element, Fill};
 
@@ -26,17 +27,19 @@ fn profile<'a>(
     side: sheet::Side,
     close: Msg,
 ) -> Element<'a, Msg> {
-    sheet(trigger, is_open)
+    sheet(trigger.into(), is_open)
         .side(side)
         .title("Edit profile")
         .description("Make changes to your profile here. Click save when you're done.")
         .footer(
             column![
-                button("Save changes").width(Fill).on_press(close.clone()),
-                button("Close")
-                    .variant(Variant::Outline)
-                    .width(Fill)
-                    .on_press(close.clone()),
+                iced::Element::from(button("Save changes").width(Fill).on_press(close.clone())),
+                iced::Element::from(
+                    button("Close")
+                        .variant(Variant::Outline)
+                        .width(Fill)
+                        .on_press(close.clone())
+                ),
             ]
             .spacing(8),
         )
@@ -69,12 +72,13 @@ fn sides(store: &Store) -> Element<'_, Msg> {
 
     profile(
         row![
-            trigger("top"),
-            trigger("right"),
-            trigger("bottom"),
-            trigger("left")
+            iced::Element::from(trigger("top")),
+            iced::Element::from(trigger("right")),
+            iced::Element::from(trigger("bottom")),
+            iced::Element::from(trigger("left"))
         ]
-        .spacing(8),
+        .spacing(8)
+        ._boxed(),
         current.is_some(),
         side,
         Msg::Set("side", Value::None),

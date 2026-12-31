@@ -4,6 +4,7 @@
 //! Port of <https://ui.shadcn.com/docs/components/trace>.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced::trace::{trace, trace_line, Status};
 //! # use shadcn_iced_core::icon::lucide;
 //! # fn view<'a>() -> iced::Element<'a, ()> {
@@ -14,7 +15,7 @@
 //!         .status(Status::Error)
 //!         .into(),
 //! ])
-//! .into()
+//! ._boxed()
 //! # }
 //! ```
 use shadcn_iced_core::icon::{Icon, lucide};
@@ -23,6 +24,7 @@ use shadcn_iced_core::primitive::{Pressable, disclosure};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
 use iced::widget::button::{Status as ButtonStatus, Style};
 use iced::widget::{Column, Row, container, text};
 use iced::{Alignment, Background, Color, Length, Padding, Theme};
@@ -111,11 +113,11 @@ impl<Message: Clone> TraceLine<Message> {
     /// `content` below, with a guide line on the left.
     pub fn collapsible<'a>(
         self,
-        content: impl Into<Element<'a, Message>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Collapsible<'a, Message> {
         Collapsible {
             line: self,
-            content: content.into(),
+            content: content._boxed(),
             open: None,
             default_open: false,
             on_toggle: None,
@@ -135,26 +137,33 @@ fn color(theme: &Theme, status: Status, hovered: bool) -> Color {
     }
 }
 
-fn view<'a, Message: Clone + 'a>(line: &TraceLine<Message>) -> Row<'a, Message> {
+fn view<'a, Message: Clone + 'a>(line: &TraceLine<Message>) -> Row<Element<'a, Message>> {
     let status = line.status;
     let mono = line.mono_description;
 
     // `gap-2 text-sm`
-    Row::new()
-        .push(line.icon.map(|icon| icon.sized(16)))
-        .push(
-            Row::new()
-                .push(
-                    text(line.title.clone())
-                        .size(style::text::SM)
-                        .line_height(style::text::leading(style::text::SM))
-                        .wrapping(text::Wrapping::None),
-                )
-                .push(line.trailing.map(|icon| icon.sized(16)))
-                .spacing(4)
-                .align_y(Alignment::Center),
-        )
-        .push(line.description.clone().map(|description| {
+    let mut children: Vec<Element<'a, Message>> = Vec::new();
+    if let Some(icon) = line.icon {
+        children.push(icon.sized(16)._boxed());
+    }
+    let mut title_children: Vec<Element<'a, Message>> = vec![
+        text(line.title.clone())
+            .size(style::text::SM)
+            .line_height(style::text::leading(style::text::SM))
+            .wrapping(text::Wrapping::None)
+            ._boxed(),
+    ];
+    if let Some(icon) = line.trailing {
+        title_children.push(icon.sized(16)._boxed());
+    }
+    children.push(
+        Row::with_children(title_children)
+            .spacing(4)
+            .align_y(Alignment::Center)
+            ._boxed(),
+    );
+    if let Some(description) = line.description.clone() {
+        children.push(
             typeset(description)
                 .size(style::text::SM)
                 .line_height(style::text::leading(style::text::SM))
@@ -165,15 +174,19 @@ fn view<'a, Message: Clone + 'a>(line: &TraceLine<Message>) -> Row<'a, Message> 
                         tokens(theme).palette.muted_foreground,
                         if status == Status::Pending { 0.42 } else { 0.7 },
                     )),
+                    selection: None,
                 })
-        }))
+                ._boxed(),
+        );
+    }
+    Row::with_children(children)
         .spacing(8)
         .align_y(Alignment::Center)
 }
 
 /// Wraps a line so that it reacts to hover, pressable or not.
 fn surface<'a, Message: Clone + 'a>(
-    content: Row<'a, Message>,
+    content: Row<Element<'a, Message>>,
     status: Status,
     on_press: Option<Message>,
     interactive: bool,
@@ -196,9 +209,9 @@ fn surface<'a, Message: Clone + 'a>(
     // A pressable line (or the trigger of a collapsible one) is a
     // `<button>`: `rounded-md focus-visible:ring-3 focus-visible:ring-ring/50`.
     if interactive {
-        super::button::focus_ring(pressable, |t| t.radius_md()).into()
+        super::button::focus_ring(pressable, |t| t.radius_md())._boxed()
     } else {
-        pressable.into()
+        pressable._boxed()
     }
 }
 
@@ -245,16 +258,12 @@ impl<'a, Message: Clone + 'a> From<Collapsible<'a, Message>> for Element<'a, Mes
         // The chevron follows the title after `gap-1`.
         let trigger = |open: bool| {
             let row = view(&line);
-            let row = Row::new()
-                .push(row)
-                .push(
-                    if open {
-                        lucide::CHEVRON_DOWN
-                    } else {
-                        lucide::CHEVRON_RIGHT
-                    }
-                    .sized(16),
-                )
+            let chevron = if open {
+                lucide::CHEVRON_DOWN
+            } else {
+                lucide::CHEVRON_RIGHT
+            };
+            let row = Row::with_children(vec![row._boxed(), chevron.sized(16)._boxed()])
                 .spacing(4)
                 .align_y(Alignment::Center);
 
@@ -280,7 +289,8 @@ impl<'a, Message: Clone + 'a> From<Collapsible<'a, Message>> for Element<'a, Mes
 
         let content = Row::new().push(content).width(Length::Fill);
 
-        let guided = iced::widget::Stack::new().push(content).push(
+        let guided = iced::widget::Stack::with_children(vec![
+            content._boxed(),
             container(
                 container(iced::widget::space().width(1).height(Length::Fill)).style(
                     |theme: &Theme| container::Style {
@@ -289,8 +299,9 @@ impl<'a, Message: Clone + 'a> From<Collapsible<'a, Message>> for Element<'a, Mes
                     },
                 ),
             )
-            .padding(Padding::ZERO.top(8).bottom(4).left(7)),
-        );
+            .padding(Padding::ZERO.top(8).bottom(4).left(7))
+            ._boxed(),
+        ]);
 
         let mut disclosure = disclosure(trigger(false), trigger(true), guided)
             .default_open(collapsible.default_open)
@@ -304,13 +315,14 @@ impl<'a, Message: Clone + 'a> From<Collapsible<'a, Message>> for Element<'a, Mes
             disclosure = disclosure.on_toggle(on_toggle);
         }
 
-        disclosure.into()
+        disclosure._boxed()
     }
 }
 
 /// Stacks the steps of a trace (`Trace`, `gap-2`).
 pub fn trace<'a, Message: 'a>(
     lines: impl IntoIterator<Item = Element<'a, Message>>,
-) -> Column<'a, Message> {
+) -> Column<Element<'a, Message>> {
     Column::with_children(lines).spacing(8).width(Length::Fill)
 }
+use iced::advanced::Widget as _;

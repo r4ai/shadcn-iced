@@ -1,6 +1,7 @@
 //! Pages of the calendar, charts, carousel and sidebar.
 use super::{DemoMessage, Page};
 use crate::{Message, example};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Size as ButtonSize, Variant as ButtonVariant};
 use shadcn_iced::calendar::Date;
@@ -71,7 +72,7 @@ pub const CALENDAR: Page = Page {
             example(
                 "Presets",
                 card()
-                    .content(
+                    .content(iced::Element::from(
                         calendar(d.month, month)
                             .selected(d.date)
                             .on_select(select)
@@ -79,24 +80,30 @@ pub const CALENDAR: Page = Page {
                             .cell_size(38.0)
                             .padding(0.0)
                             .transparent(true)
-                    )
+                    ))
                     .footer(presets)
                     .width(7.0 * 38.0 + 48.0)
             ),
             example(
                 "Date and Time Picker",
                 card()
-                    .content(
+                    .content(iced::Element::from(
                         calendar(d.month, month)
                             .selected(d.date)
                             .on_select(select)
                             .padding(0.0)
                             .transparent(true)
-                    )
+                    ))
                     .footer(
                         column![
-                            field("Start Time", input("", "10:30:00").icon(lucide::CLOCK_2)),
-                            field("End Time", input("", "12:30:00").icon(lucide::CLOCK_2)),
+                            iced::Element::from(field(
+                                "Start Time",
+                                iced::Element::from(input("", "10:30:00").icon(lucide::CLOCK_2))
+                            )),
+                            iced::Element::from(field(
+                                "End Time",
+                                iced::Element::from(input("", "12:30:00").icon(lucide::CLOCK_2))
+                            )),
                         ]
                         .spacing(16)
                         .width(Fill)
@@ -106,30 +113,30 @@ pub const CALENDAR: Page = Page {
             example(
                 "Booked dates",
                 card()
-                    .content(
+                    .content(iced::Element::from(
                         calendar(d.month, month)
                             .selected(d.date)
                             .on_select(select)
                             .disabled(booked)
                             .struck(booked)
                             .transparent(true)
-                    )
+                    ))
                     .width(Length::Shrink)
             ),
             example(
                 "Week Numbers",
                 card()
-                    .content(
+                    .content(iced::Element::from(
                         calendar(d.month, month)
                             .selected(d.date)
                             .on_select(select)
                             .week_numbers(true)
                             .transparent(true)
-                    )
+                    ))
                     .width(Length::Shrink)
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -154,44 +161,51 @@ pub const DATE_PICKER: Page = Page {
             example("Demo", date_picker(d.date, select, d.month, month)),
             example(
                 "Basic",
-                container(field(
+                container(iced::Element::from(field(
                     "Date",
-                    date_picker(d.date, select, d.month, month)
-                        .chevron(false)
-                        .width(Fill)
-                ))
+                    iced::Element::from(
+                        date_picker(d.date, select, d.month, month)
+                            .chevron(false)
+                            .width(Fill)
+                    )
+                )))
                 .width(176)
+                ._boxed()
             ),
             example(
                 "Range Picker",
-                container(field(
+                container(iced::Element::from(field(
                     "Date Picker Range",
-                    date_range_picker(
+                    iced::Element::from(date_range_picker(
                         d.range,
                         |date| demo(DemoMessage::Range(date)),
                         d.month,
                         month
-                    )
-                ))
+                    ))
+                )))
                 .width(240)
+                ._boxed()
             ),
             example(
                 "Date of Birth",
-                container(field(
+                container(iced::Element::from(field(
                     "Date of birth",
-                    date_picker(d.dob, |date| demo(DemoMessage::Dob(date)), d.month, month)
-                        .placeholder("Select date")
-                        .format(shadcn_iced::date_picker::numeric_date)
-                        .chevron(false)
-                        .dropdowns(1940, 2026)
-                        .open(d.dob_open, demo(DemoMessage::DobOpen(false)))
-                        .on_open(demo(DemoMessage::DobOpen(true)))
-                        .width(Fill)
-                ))
+                    iced::Element::from(
+                        date_picker(d.dob, |date| demo(DemoMessage::Dob(date)), d.month, month)
+                            .placeholder("Select date")
+                            .format(shadcn_iced::date_picker::numeric_date)
+                            .chevron(false)
+                            .dropdowns(1940, 2026)
+                            .open(d.dob_open, demo(DemoMessage::DobOpen(false)))
+                            .on_open(demo(DemoMessage::DobOpen(true)))
+                            .width(Fill)
+                    )
+                )))
                 .width(176)
+                ._boxed()
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -210,10 +224,12 @@ fn slide(n: usize, size: f32, square: bool) -> iced::Element<'static, Message> {
     let content: iced::Element<'static, Message> = if square {
         shadcn_iced::aspect_ratio::aspect_ratio(1.0, number).into()
     } else {
-        number.height(Length::Shrink).into()
+        number.height(Length::Shrink)._boxed()
     };
 
-    container(card().content(content)).padding(4).into()
+    container(iced::Element::from(card().content(content)))
+        .padding(4)
+        ._boxed()
 }
 
 pub const CAROUSEL: Page = Page {
@@ -228,42 +244,50 @@ pub const CAROUSEL: Page = Page {
             example(
                 "Demo",
                 // `max-w-xs`, plus the buttons outside of it.
-                container(carousel(index, on_change).items((1..=5).map(|n| slide(n, 36.0, true))))
-                    .max_width(320 + 96)
+                container(iced::Element::from(
+                    carousel(index, on_change).items((1..=5).map(|n| slide(n, 36.0, true)))
+                ))
+                .width(iced::Length::Fit.max(320 + 96))
+                ._boxed()
             ),
             example(
                 "Sizes",
-                container(
+                container(iced::Element::from(
                     carousel(index, on_change)
                         .items((1..=5).map(|n| slide(n, 30.0, true)))
                         .per_view(3)
-                )
-                .max_width(384 + 96)
+                ))
+                .width(iced::Length::Fit.max(384 + 96))
+                ._boxed()
             ),
             example(
                 "Spacing",
-                container(
+                container(iced::Element::from(
                     carousel(index, on_change)
                         .items((1..=5).map(|n| slide(n, 24.0, true)))
                         .per_view(3)
                         .spacing(4.0)
-                )
-                .max_width(384 + 96)
+                ))
+                .width(iced::Length::Fit.max(384 + 96))
+                ._boxed()
             ),
             example(
                 "Orientation",
-                container(
+                container(iced::Element::from(
                     carousel(index, on_change)
                         .items((1..=5).map(|n| slide(n, 30.0, false)))
                         .per_view(2)
                         .orientation(shadcn_iced::carousel::Orientation::Vertical)
-                )
-                .max_width(320)
+                ))
+                .width(iced::Length::Fit.max(320))
+                ._boxed()
             ),
             example(
                 "API",
                 container(column![
-                    carousel(index, on_change).items((1..=5).map(|n| slide(n, 36.0, true))),
+                    iced::Element::from(
+                        carousel(index, on_change).items((1..=5).map(|n| slide(n, 36.0, true)))
+                    ),
                     container(
                         text(format!("Slide {} of 5", index.min(4) + 1))
                             .size(14)
@@ -272,10 +296,11 @@ pub const CAROUSEL: Page = Page {
                     .center_x(Fill)
                     .padding([8, 0]),
                 ])
-                .max_width(320 + 96)
+                .width(iced::Length::Fit.max(320 + 96))
+                ._boxed()
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -366,7 +391,7 @@ pub const CHART: Page = Page {
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -389,7 +414,7 @@ fn two_lines(
         trailing.sized(16),
     ]
     .align_y(Center)
-    .into()
+    ._boxed()
 }
 
 /// The square logo of the team switcher (`size-8 rounded-lg
@@ -406,7 +431,7 @@ fn logo(icon: shadcn_iced::Icon) -> iced::Element<'static, Message> {
                 ..Default::default()
             }
         })
-        .into()
+        ._boxed()
 }
 
 /// A collapsible item of the main navigation, with a chevron.
@@ -529,7 +554,7 @@ pub const SIDEBAR: Page = Page {
             .footer_item(
                 item("shadcn")
                     .size(SidebarSize::Lg)
-                    .icon_element(avatar("CN"))
+                    .icon_element(iced::Element::from(avatar("CN")))
                     .content(two_lines(
                         "shadcn",
                         "m@example.com",
@@ -547,9 +572,11 @@ pub const SIDEBAR: Page = Page {
             row![
                 shadcn_iced::sidebar::trigger(demo(DemoMessage::SidebarCollapsed(!collapsed))),
                 container(vertical_separator()).height(16),
-                breadcrumb()
-                    .link("Build Your Application", Message::Noop)
-                    .page(gallery.demo.sidebar_active),
+                iced::Element::from(
+                    breadcrumb()
+                        .link("Build Your Application", Message::Noop)
+                        .page(gallery.demo.sidebar_active)
+                ),
             ]
             .spacing(8)
             .height(64)
@@ -580,7 +607,8 @@ pub const SIDEBAR: Page = Page {
                         border: shadcn_iced::style::border(t.palette.border, t.radius_lg()),
                         ..Default::default()
                     }
-                }),
+                })
+                ._boxed(),
         )
     },
 };

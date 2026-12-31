@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, set};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::resizable::{Axis, resizable};
 use shadcn_iced::style::border;
@@ -50,11 +51,12 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .size(14)
                     .line_height(leading(14.0))
                     .style(|theme: &Theme| text::Style {
+                        selection: None,
                         color: Some(tokens(theme).palette.muted_foreground),
                     }),
             ]
             .spacing(12)
-            .into()
+            ._boxed()
         })
         .init(|store| {
             store.set("size", 25.0f32);
@@ -65,9 +67,9 @@ pub fn get(id: &str) -> Option<Fixture> {
 
 /// `max-w-sm rounded-lg border`, 200px of content plus the border.
 fn panels<'a>(content: impl Into<Element<'a, Msg>>) -> Element<'a, Msg> {
-    container(content)
+    container(content.into())
         .width(Fill)
-        .max_width(384)
+        .width(iced::Length::Fit.max(384))
         .height(202)
         .padding(1)
         .style(|theme: &Theme| {
@@ -78,7 +80,7 @@ fn panels<'a>(content: impl Into<Element<'a, Msg>>) -> Element<'a, Msg> {
                 ..container::Style::default()
             }
         })
-        .into()
+        ._boxed()
 }
 
 /// `flex items-center justify-center p-6`, `font-semibold`.
@@ -91,5 +93,5 @@ fn panels<'a>(content: impl Into<Element<'a, Msg>>) -> Element<'a, Msg> {
 fn panel(label: &'static str) -> Element<'static, Msg> {
     container(text(label).font(font::semibold()))
         .center(Fill)
-        .into()
+        ._boxed()
 }

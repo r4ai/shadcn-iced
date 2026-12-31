@@ -34,6 +34,7 @@ cargo add shadcn_iced_core
 Build a theme, load the fonts with `.shadcn_iced()`, and read the tokens of the current theme to style your widgets:
 
 ```rust,no_run
+# use iced::advanced::Widget as _;
 use iced::widget::{container, row, text};
 use shadcn_iced_core::icon::{icon, lucide};
 use shadcn_iced_core::{ApplicationExt, Mode, theme};
@@ -50,7 +51,7 @@ fn view(_state: &()) -> iced::Element<'_, ()> {
                 .border(iced::border::rounded(tokens.radius_md()))
         });
 
-    container(badge).center(iced::Fill).into()
+    container(badge).center(iced::Fill)._boxed()
 }
 
 fn main() -> iced::Result {

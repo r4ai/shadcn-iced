@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::item::{Variant, item};
 use shadcn_iced::primitive::typeset::{TABULAR_NUMS, typeset};
@@ -12,19 +13,19 @@ pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "sizes" => Fixture::new(|_| {
             row![
-                spinner().size(12.0),
-                spinner(),
-                spinner().size(24.0),
-                spinner().size(32.0),
+                iced::Element::from(spinner().size(12.0)),
+                iced::Element::from(spinner()),
+                iced::Element::from(spinner().size(24.0)),
+                iced::Element::from(spinner().size(32.0)),
             ]
             .spacing(24)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "item" => Fixture::new(|_| {
-            container(
+            container(iced::Element::from(
                 item::<Msg>("Processing payment...")
-                    .media(spinner())
+                    .media(iced::Element::from(spinner()))
                     .action(
                         // `text-sm tabular-nums`
                         typeset("$100.00")
@@ -33,9 +34,9 @@ pub fn get(id: &str) -> Option<Fixture> {
                             .feature(TABULAR_NUMS),
                     )
                     .variant(Variant::Muted),
-            )
-            .max_width(320)
-            .into()
+            ))
+            .width(iced::Length::Fit.max(320))
+            ._boxed()
         }),
         _ => return None,
     })

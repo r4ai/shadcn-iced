@@ -17,6 +17,7 @@
 //! ```
 use super::menu::{Kind, Menu};
 
+use iced::{Renderer, Theme};
 use shadcn_iced_core::Element;
 use shadcn_iced_core::primitive::Anchored;
 
@@ -25,10 +26,10 @@ use shadcn_iced_core::primitive::Anchored;
 /// below the cursor). <kbd>Shift</kbd> + <kbd>F10</kbd> and the context menu
 /// key open it at the area while the focus is within it.
 pub fn context_menu<'a, Message: Clone + 'a>(
-    area: impl Into<Element<'a, Message>>,
+    area: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     menu: Menu<'a, Message>,
 ) -> Anchored<'a, Message> {
-    Anchored::new(area, menu.kind(Kind::Context))
+    Anchored::new(area, Element::from(menu.kind(Kind::Context)))
         .context_menu()
         .offset(4.0)
         // `ring-1` around the menu.

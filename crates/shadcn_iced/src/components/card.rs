@@ -11,7 +11,7 @@
 //!     .title("Login to your account")
 //!     .description("Enter your email below to login to your account")
 //!     .content(iced::widget::text("..."))
-//!     .footer(button("Login").on_press(Message::Login))
+//!     .footer(iced::Element::from(button("Login").on_press(Message::Login)))
 //!     .width(360)
 //!     .into()
 //! # }
@@ -20,6 +20,8 @@ use shadcn_iced_core::primitive::focus::{self, focus_within};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::widget::{Column, Row, container, text};
 use iced::{Background, Border, Length, Padding, Theme, border};
 
@@ -88,8 +90,11 @@ impl<'a, Message: 'a> Card<'a, Message> {
     }
 
     /// Sets a custom title element.
-    pub fn title_element(mut self, title: impl Into<Element<'a, Message>>) -> Self {
-        self.title = Some(Title::Element(title.into()));
+    pub fn title_element(
+        mut self,
+        title: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.title = Some(Title::Element(title._boxed()));
         self
     }
 
@@ -101,41 +106,57 @@ impl<'a, Message: 'a> Card<'a, Message> {
                 .line_height(iced::Pixels(20.0))
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.muted_foreground),
+                    selection: None,
                 })
-                .into(),
+                ._boxed(),
         );
         self
     }
 
     /// Sets a custom description element.
-    pub fn description_element(mut self, description: impl Into<Element<'a, Message>>) -> Self {
-        self.description = Some(description.into());
+    pub fn description_element(
+        mut self,
+        description: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.description = Some(description._boxed());
         self
     }
 
     /// Sets an element displayed in the top-right corner of the header
     /// (`CardAction`).
-    pub fn action(mut self, action: impl Into<Element<'a, Message>>) -> Self {
-        self.action = Some(action.into());
+    pub fn action(
+        mut self,
+        action: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.action = Some(action._boxed());
         self
     }
 
     /// Shows an edge-to-edge element, usually an image, at the top of the
     /// card (`has-[>img:first-child]:pt-0`).
-    pub fn media(mut self, media: impl Into<Element<'a, Message>>) -> Self {
-        self.media = Some(media.into());
+    pub fn media(
+        mut self,
+        media: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.media = Some(media._boxed());
         self
     }
 
     /// Appends content to the body of the card.
-    pub fn content(mut self, content: impl Into<Element<'a, Message>>) -> Self {
-        self.content.push(content.into());
+    pub fn content(
+        mut self,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.content.push(content._boxed());
         self
     }
 
     /// Sets the footer (`border-t bg-muted/50`).
-    pub fn footer(mut self, footer: impl Into<Element<'a, Message>>) -> Self {
-        self.footer = Some(footer.into());
+    pub fn footer(
+        mut self,
+        footer: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.footer = Some(footer._boxed());
         self
     }
 
@@ -197,7 +218,7 @@ impl<'a, Message: 'a> From<Card<'a, Message>> for Element<'a, Message> {
                         },
                         ..container::Style::default()
                     })
-                    .into(),
+                    ._boxed(),
             );
         }
 
@@ -215,19 +236,28 @@ impl<'a, Message: 'a> From<Card<'a, Message>> for Element<'a, Message> {
                             // `cn-font-heading`
                             .font(font::heading(iced::font::Weight::Medium))
                             .line_height(1.375)
-                            .into()
+                            ._boxed()
                     }
                     Title::Element(element) => element,
                 }
             });
 
-            let titles = Column::new()
-                .push(title)
-                .push(card.description)
+            let mut title_children: Vec<Element<'a, Message>> = Vec::new();
+            if let Some(title) = title {
+                title_children.push(title);
+            }
+            if let Some(description) = card.description {
+                title_children.push(description);
+            }
+            let titles = Column::with_children(title_children)
                 .spacing(4)
                 .width(inner);
 
-            let header = Row::new().push(titles).push(card.action).spacing(spacing);
+            let mut header_children: Vec<Element<'a, Message>> = vec![titles._boxed()];
+            if let Some(action) = card.action {
+                header_children.push(action);
+            }
+            let header = Row::with_children(header_children).spacing(spacing);
 
             sections.push(
                 container(header)
@@ -236,11 +266,11 @@ impl<'a, Message: 'a> From<Card<'a, Message>> for Element<'a, Message> {
                         ..Padding::from([0.0, spacing])
                     })
                     .width(inner)
-                    .into(),
+                    ._boxed(),
             );
 
             if card.header_border {
-                sections.push(super::separator::separator().into());
+                sections.push(super::separator::separator()._boxed());
             }
         }
 
@@ -253,7 +283,7 @@ impl<'a, Message: 'a> From<Card<'a, Message>> for Element<'a, Message> {
                 container(content)
                     .padding(content_padding)
                     .width(inner)
-                    .into(),
+                    ._boxed(),
             );
         }
 
@@ -261,16 +291,16 @@ impl<'a, Message: 'a> From<Card<'a, Message>> for Element<'a, Message> {
 
         if let Some(footer) = card.footer {
             sections.push(
-                Column::new()
-                    .push(super::separator::separator())
-                    .push(
-                        container(footer)
-                            .padding(spacing)
-                            .width(inner)
-                            .style(footer_style),
-                    )
-                    .width(inner)
-                    .into(),
+                Column::with_children([
+                    super::separator::separator()._boxed(),
+                    container(footer)
+                        .padding(spacing)
+                        .width(inner)
+                        .style(footer_style)
+                        ._boxed(),
+                ])
+                .width(inner)
+                ._boxed(),
             );
         }
 
@@ -305,7 +335,7 @@ impl<'a, Message: 'a> From<Card<'a, Message>> for Element<'a, Message> {
             }
         })
         .width(card.width)
-        .into()
+        ._boxed()
     }
 }
 

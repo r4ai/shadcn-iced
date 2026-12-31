@@ -21,6 +21,8 @@ use shadcn_iced_core::primitive::{Align, Anchored, Side, box_shadow, listbox, tr
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, Tokens, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::time::Duration;
 use iced::widget::{Row, container, space, text};
 use iced::{Alignment, Background, Color, Length, Padding, Theme, border};
@@ -280,8 +282,11 @@ impl<'a, Message: Clone + 'a> Menu<'a, Message> {
     }
 
     /// Appends a custom element.
-    pub fn push(mut self, element: impl Into<Element<'a, Message>>) -> Self {
-        self.entries.push(Entry::Custom(element.into()));
+    pub fn push(
+        mut self,
+        element: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        self.entries.push(Entry::Custom(element._boxed()));
         self
     }
 
@@ -365,6 +370,7 @@ fn label_text<'a>(label: String, disabled: bool, destructive: bool) -> text::Tex
         .line_height(iced::Pixels(20.0))
         .style(move |theme: &Theme| text::Style {
             color: item_color(theme, disabled, destructive),
+            selection: None,
         })
 }
 
@@ -372,8 +378,9 @@ fn icon_of<'a, Message: 'a>(icon: Icon, disabled: bool, destructive: bool) -> El
     icon.sized(16)
         .style(move |theme: &Theme| text::Style {
             color: item_color(theme, disabled, destructive),
+            selection: None,
         })
-        .into()
+        ._boxed()
 }
 
 /// A check mark indicator (`size-4`), or the space it takes.
@@ -383,11 +390,12 @@ fn indicator<'a, Message: 'a>(checked: bool, disabled: bool) -> Element<'a, Mess
             .sized(16)
             .style(move |theme: &Theme| text::Style {
                 color: item_color(theme, disabled, false),
+                selection: None,
             })
     }))
     .width(16)
     .center_y(20)
-    .into()
+    ._boxed()
 }
 
 /// A shortcut hint (`ml-auto text-xs tracking-widest`), colored by
@@ -483,7 +491,7 @@ pub fn panel(theme: &Theme) -> container::Style {
 /// submenus) behind it, which a container style cannot (see
 /// [`box_shadow`]).
 pub fn shadow<'a, Message: 'a>(
-    panel: impl Into<Element<'a, Message>>,
+    panel: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     sub: bool,
 ) -> Element<'a, Message> {
     box_shadow(
@@ -497,7 +505,7 @@ pub fn shadow<'a, Message: 'a>(
     )
     // The `ring-1` is outside of the box that casts the shadow.
     .inset(1.0)
-    .into()
+    ._boxed()
 }
 
 /// The style of a submenu panel, whose shadow is drawn by [`shadow`].
@@ -543,7 +551,7 @@ pub fn separator<'a, Message: 'a>() -> Element<'a, Message> {
         left: -4.0,
         right: -4.0,
     })
-    .into()
+    ._boxed()
 }
 
 /// A menu label (`px-1.5 py-1 text-xs font-medium text-muted-foreground`).
@@ -555,6 +563,7 @@ pub fn group_label<'a, Message: 'a>(label: impl Into<String>, inset: bool) -> El
             .line_height(iced::Pixels(16.0))
             .style(|theme: &Theme| text::Style {
                 color: Some(menu_tokens(theme).palette.muted_foreground),
+                selection: None,
             }),
     )
     .padding(if inset {
@@ -562,7 +571,7 @@ pub fn group_label<'a, Message: 'a>(label: impl Into<String>, inset: bool) -> El
     } else {
         ITEM_PADDING
     })
-    .into()
+    ._boxed()
 }
 
 impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
@@ -592,9 +601,12 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
                     let disabled = item.on_select.is_none();
                     let destructive = item.destructive;
 
-                    let row = Row::new()
-                        .push(item.icon.map(|icon| icon_of(icon, disabled, destructive)))
-                        .push(label_text(item.label, disabled, destructive))
+                    let mut row_children: Vec<Element<'a, Message>> = Vec::new();
+                    if let Some(icon) = item.icon {
+                        row_children.push(icon_of(icon, disabled, destructive));
+                    }
+                    row_children.push(label_text(item.label, disabled, destructive)._boxed());
+                    let row = Row::with_children(row_children)
                         .spacing(GAP)
                         .align_y(Alignment::Center);
 
@@ -635,18 +647,19 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
                 } => {
                     let disabled = on_select.is_none();
 
-                    let content = Row::new()
-                        .push(icon.map(|icon| icon_of(icon, disabled, false)))
-                        .push(label_text(label, disabled, false))
+                    let mut content_children: Vec<Element<'a, Message>> = Vec::new();
+                    if let Some(icon) = icon {
+                        content_children.push(icon_of(icon, disabled, false));
+                    }
+                    content_children.push(label_text(label, disabled, false)._boxed());
+                    let content = Row::with_children(content_children)
                         .spacing(GAP)
                         .align_y(Alignment::Center);
 
                     let row = if kind == Kind::Menubar {
                         // `pl-7 pr-1.5`, indicator at `left-1.5`.
                         listbox::row(
-                            Row::new()
-                                .push(indicator(on, disabled))
-                                .push(content)
+                            Row::with_children(vec![indicator(on, disabled), content._boxed()])
                                 .spacing(GAP)
                                 .align_y(Alignment::Center),
                             None,
@@ -690,9 +703,12 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
                     menu.kind = kind;
                     menu.sub = true;
 
-                    let trigger = Row::new()
-                        .push(icon.map(|icon| icon_of(icon, false, false)))
-                        .push(label_text(label, false, false))
+                    let mut trigger_children: Vec<Element<'a, Message>> = Vec::new();
+                    if let Some(icon) = icon {
+                        trigger_children.push(icon_of(icon, false, false));
+                    }
+                    trigger_children.push(label_text(label, false, false)._boxed());
+                    let trigger = Row::with_children(trigger_children)
                         .spacing(GAP)
                         .align_y(Alignment::Center);
 
@@ -705,7 +721,7 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
 
                     list.passive(
                         Anchored::new(
-                            listbox::row(trigger, Some(lucide::CHEVRON_RIGHT.sized(16).into()))
+                            listbox::row(trigger, Some(lucide::CHEVRON_RIGHT.sized(16)._boxed()))
                                 .spacing(16.0)
                                 .padding(ITEM_PADDING)
                                 // The color the chevron inherits, telling the
@@ -720,7 +736,7 @@ impl<'a, Message: Clone + 'a> From<Menu<'a, Message>> for Element<'a, Message> {
                                         menu_tokens(theme).palette.popover_foreground
                                     }
                                 }),
-                            menu,
+                            Element::from(menu),
                         )
                         .hover(Duration::ZERO, Duration::from_millis(150))
                         // Radix opens submenus on click too: a tap, without

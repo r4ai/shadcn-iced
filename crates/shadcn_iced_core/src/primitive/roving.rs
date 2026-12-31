@@ -13,7 +13,7 @@ use super::focus;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::{Shell, overlay};
 use iced::keyboard::{self, key::Named};
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
@@ -43,9 +43,11 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Wraps the given group.
-    pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
         Self {
-            content: content.into(),
+            content: content._boxed(),
             keys: Keys::Horizontal,
             activate: false,
             home_end: true,
@@ -108,64 +110,54 @@ where
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Roving<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Roving<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn tag(&self) -> tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        self.content.as_widget_mut().layout(tree, renderer, limits)
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.content.layout(tree, renderer, limits)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -232,9 +224,8 @@ where
             }
         }
 
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -243,39 +234,37 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         self.content
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
@@ -287,7 +276,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(widget: Roving<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(widget)
+        widget._boxed()
     }
 }
 
@@ -296,7 +285,7 @@ where
 fn for_each_control<Message, Theme, Renderer>(
     element: &mut Element<'_, Message, Theme, Renderer>,
     tree: &mut Tree,
-    layout: Layout<'_>,
+    layout: Layout,
     renderer: &Renderer,
     only: Option<&Id>,
     mut f: impl FnMut(usize, &mut focus::Focus) + Send,
@@ -328,9 +317,14 @@ fn for_each_control<Message, Theme, Renderer>(
         return focus::for_each_control(element, tree, layout, renderer, f);
     };
 
-    element.as_widget_mut().operate(
+    // No viewport to give HEAD's `operate`: the widget's own bounds are
+    // passed, as in `focus::for_each_control`.
+    let viewport = layout.bounds();
+
+    element.operate(
         tree,
         layout,
+        &viewport,
         renderer,
         &mut Only {
             id,
@@ -342,7 +336,7 @@ fn for_each_control<Message, Theme, Renderer>(
 
 /// Creates a new [`Roving`] group.
 pub fn roving<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Roving<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,

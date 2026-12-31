@@ -4,6 +4,7 @@
 //! after the finger lifts. The velocity of the finger is measured in real
 //! time (events carry no time), so the moves are spaced with short sleeps,
 //! and the frames of the fling are simulated with redraw instants.
+use iced::advanced::Widget as _;
 use iced::time::{Duration, Instant};
 use iced::widget::{Column, scrollable, text};
 use iced::{Element, Event, Point, mouse, touch, window};
@@ -20,14 +21,14 @@ enum Message {
 }
 
 fn view(live: Arc<AtomicU32>) -> Element<'static, Message> {
-    let items = (0..100).map(|i| text(format!("Item {i}")).into());
+    let items = (0..100).map(|i| text(format!("Item {i}"))._boxed());
 
     shadcn_iced::primitive::wheel(
-        scrollable(Column::with_children(items))
+        scrollable(Column::<Element<'static, Message>>::with_children(items))
             .width(300)
             .height(200)
             .on_scroll(move |viewport| {
-                let offset = viewport.absolute_offset().y;
+                let offset = viewport.viewport.absolute_offset().y;
                 live.store(offset.to_bits(), Ordering::Relaxed);
                 Message::Scrolled(offset)
             }),

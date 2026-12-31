@@ -8,6 +8,7 @@ use shadcn_iced::select::{Size, select};
 use shadcn_iced::theme::{Accent, BaseColor, MenuAccent, MenuColor, Radius, ThemeColor};
 use shadcn_iced::{font, style};
 
+use iced::advanced::Widget as _;
 use iced::widget::{column, text};
 use iced::{Element, Fill};
 
@@ -103,31 +104,37 @@ pub fn view(gallery: &Gallery) -> Element<'_, Message> {
         .width(Fill);
 
     column![
-        field("Base Color", base),
-        field("Theme", theme),
-        field("Chart Color", chart),
-        field("Heading", heading).description(format!(
-            "Body font: {} (set GALLERY_FONT=inter at launch).",
-            body_font()
-        )),
-        field("Radius", radius),
-        field("Menu Color", menu_color),
-        field("Menu Accent", menu_accent),
+        iced::Element::from(field("Base Color", iced::Element::from(base))),
+        iced::Element::from(field("Theme", iced::Element::from(theme))),
+        iced::Element::from(field("Chart Color", iced::Element::from(chart))),
+        iced::Element::from(
+            field("Heading", iced::Element::from(heading)).description(format!(
+                "Body font: {} (set GALLERY_FONT=inter at launch).",
+                body_font()
+            ))
+        ),
+        iced::Element::from(field("Radius", iced::Element::from(radius))),
+        iced::Element::from(field("Menu Color", iced::Element::from(menu_color))),
+        iced::Element::from(field("Menu Accent", iced::Element::from(menu_accent))),
         text("Code").size(style::text::SM).font(font::medium()),
-        code_block(code(gallery))
-            .language("rust")
-            .copy_button(Message::CopyTheme, gallery.copied)
-            .wrap(true),
-        button("Reset")
-            .variant(button::Variant::Outline)
-            .icon(shadcn_iced::prelude::lucide::ROTATE_CCW)
-            .width(Fill)
-            .on_press(Message::ResetTheme),
+        iced::Element::from(
+            code_block(code(gallery))
+                .language("rust")
+                .copy_button(Message::CopyTheme, gallery.copied)
+                .wrap(true),
+        ),
+        iced::Element::from(
+            button("Reset")
+                .variant(button::Variant::Outline)
+                .icon(shadcn_iced::prelude::lucide::ROTATE_CCW)
+                .width(Fill)
+                .on_press(Message::ResetTheme),
+        ),
     ]
     .spacing(16)
     // Room for the scrollbar.
     .padding(iced::Padding::ZERO.right(12))
-    .into()
+    ._boxed()
 }
 
 /// The Rust code building the customized theme.

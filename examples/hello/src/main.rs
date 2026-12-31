@@ -8,13 +8,15 @@ enum Message {
 
 fn view(_state: &()) -> iced::Element<'_, Message> {
     // `tab_order` moves the focus with Tab, like in a browser.
-    tab_order(iced::widget::center(
+    tab_order::<Message, iced::Theme, iced::Renderer>(iced::widget::center(iced::Element::from(
         card()
             .title("Create project")
             .description("Deploy your new project in one-click.")
-            .footer(button("Deploy").on_press(Message::Save))
+            .footer(iced::Element::from(
+                button("Deploy").on_press(Message::Save),
+            ))
             .width(350),
-    ))
+    )))
     .into()
 }
 

@@ -1,4 +1,5 @@
 use super::Fixture;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::avatar::{self, Size, avatar, avatar_group};
 use shadcn_iced::prelude::lucide;
@@ -17,21 +18,21 @@ pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "sizes" => Fixture::new(|_| {
             row![
-                avatar("CN").size(Size::Sm),
-                avatar("CN"),
-                avatar("CN").size(Size::Lg),
+                iced::Element::from(avatar("CN").size(Size::Sm)),
+                iced::Element::from(avatar("CN")),
+                iced::Element::from(avatar("CN").size(Size::Lg)),
             ]
             .spacing(16)
             .align_y(Center)
-            .into()
+            ._boxed()
         }),
         "badge" => Fixture::new(|_| {
             row![
-                avatar("CN").badge(Some(GREEN)),
-                avatar("PP").badge_icon(lucide::PLUS),
+                iced::Element::from(avatar("CN").badge(Some(GREEN))),
+                iced::Element::from(avatar("PP").badge_icon(lucide::PLUS)),
             ]
             .spacing(16)
-            .into()
+            ._boxed()
         }),
         "group" => Fixture::new(|_| {
             column![
@@ -49,7 +50,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 ]),
             ]
             .spacing(16)
-            .into()
+            ._boxed()
         }),
         _ => return None,
     })

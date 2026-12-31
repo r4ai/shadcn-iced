@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store, set};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::command::{command, item};
 use shadcn_iced::prelude::lucide;
@@ -15,7 +16,7 @@ pub fn get(id: &str) -> Option<Fixture> {
 }
 
 fn basic(s: &Store) -> Element<'_, Msg> {
-    container(
+    container(iced::Element::from(
         command(s.str("query"), set("query"))
             .group(
                 "Suggestions",
@@ -44,8 +45,8 @@ fn basic(s: &Store) -> Element<'_, Msg> {
                         .on_select(Msg::Noop),
                 ],
             ),
-    )
+    ))
     // `max-w-sm`
-    .max_width(384)
-    .into()
+    .width(iced::Length::Fit.max(384))
+    ._boxed()
 }

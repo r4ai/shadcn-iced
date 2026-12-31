@@ -1,4 +1,5 @@
 use super::Fixture;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Size, Variant, button};
 use shadcn_iced::popover::{header, popover, popover_with_width};
@@ -10,7 +11,7 @@ pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "default" => Fixture::new(|_| {
             popover(
-                button("Open Popover").variant(Variant::Outline),
+                iced::Element::from(button("Open Popover").variant(Variant::Outline)),
                 header("Dimensions", "Set the dimensions for the layer."),
             )
             .align(Align::Start)
@@ -19,7 +20,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         "align" => Fixture::new(|_| {
             let aligned = |label: &'static str, content: &'static str, align: Align| {
                 popover_with_width(
-                    button(label).variant(Variant::Outline).size(Size::Sm),
+                    iced::Element::from(button(label).variant(Variant::Outline).size(Size::Sm)),
                     // `text-sm`
                     text(content).size(14).line_height(iced::Pixels(20.0)),
                     160.0,
@@ -33,7 +34,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 aligned("End", "Aligned to end", Align::End),
             ]
             .spacing(8)
-            .into()
+            ._boxed()
         }),
         _ => return None,
     })

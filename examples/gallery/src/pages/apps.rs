@@ -7,6 +7,8 @@ use crate::{Message, example};
 use shadcn_iced::prelude::scroll_area;
 
 use iced::Fill;
+use iced::advanced::Widget as _;
+use iced::widget::Widget as _;
 
 pub const DASHBOARD: Page = Page {
     id: "dashboard",
@@ -15,7 +17,7 @@ pub const DASHBOARD: Page = Page {
     view: |gallery| {
         example(
             "Dashboard",
-            gallery.dashboard.view().map(Message::Dashboard),
+            gallery.dashboard.view().map(Message::Dashboard)._boxed(),
         )
     },
 };
@@ -30,7 +32,9 @@ pub const SETTINGS: Page = Page {
     view: |gallery| {
         example(
             "Settings",
-            scroll_area(gallery.settings.view().map(Message::Settings)).height(Fill),
+            iced::Element::from(
+                scroll_area(gallery.settings.view().map(Message::Settings)._boxed()).height(Fill),
+            ),
         )
     },
 };

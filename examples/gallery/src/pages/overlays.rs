@@ -2,6 +2,7 @@
 //! docs of shadcn/ui.
 use super::{DemoMessage, Page};
 use crate::{Message, example};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Size, Variant, button};
 use shadcn_iced::command::item as command_item;
@@ -24,17 +25,21 @@ fn profile_fields<'a>(gallery: &'a crate::Gallery, spacing: u32) -> iced::Elemen
     let d = &gallery.demo;
 
     column![
-        field(
+        iced::Element::from(field(
             "Name",
-            input("Pedro Duarte", &d.name).on_input(|v| demo(DemoMessage::Name(v)))
-        ),
-        field(
+            iced::Element::from(
+                input("Pedro Duarte", &d.name).on_input(|v| demo(DemoMessage::Name(v)))
+            )
+        )),
+        iced::Element::from(field(
             "Username",
-            input("@peduarte", &d.username).on_input(|v| demo(DemoMessage::Username(v)))
-        ),
+            iced::Element::from(
+                input("@peduarte", &d.username).on_input(|v| demo(DemoMessage::Username(v)))
+            )
+        )),
     ]
     .spacing(spacing)
-    .into()
+    ._boxed()
 }
 
 pub const DIALOG: Page = Page {
@@ -47,9 +52,11 @@ pub const DIALOG: Page = Page {
         example(
             "Default",
             dialog(
-                button("Open Dialog")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Dialog(true))),
+                iced::Element::from(
+                    button("Open Dialog")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Dialog(true))),
+                ),
                 d.dialog,
             )
             .title("Edit profile")
@@ -58,10 +65,14 @@ pub const DIALOG: Page = Page {
             .content(profile_fields(gallery, 20))
             .footer(
                 row![
-                    button("Cancel")
-                        .variant(Variant::Outline)
-                        .on_press(demo(DemoMessage::Dialog(false))),
-                    button("Save changes").on_press(demo(DemoMessage::Dialog(false))),
+                    iced::Element::from(
+                        button("Cancel")
+                            .variant(Variant::Outline)
+                            .on_press(demo(DemoMessage::Dialog(false)))
+                    ),
+                    iced::Element::from(
+                        button("Save changes").on_press(demo(DemoMessage::Dialog(false)))
+                    ),
                 ]
                 .spacing(8),
             )
@@ -81,9 +92,9 @@ pub const ALERT_DIALOG: Page = Page {
             example(
                 "Default",
                 alert_dialog(
-                    button("Show Dialog")
+                    iced::Element::from(button("Show Dialog")
                         .variant(Variant::Outline)
-                        .on_press(demo(DemoMessage::AlertDialog(true))),
+                        .on_press(demo(DemoMessage::AlertDialog(true)))),
                     d.alert_dialog,
                 )
                 .title("Are you absolutely sure?")
@@ -94,9 +105,9 @@ pub const ALERT_DIALOG: Page = Page {
             example(
                 "Small with media",
                 alert_dialog(
-                    button("Show Small Dialog")
+                    iced::Element::from(button("Show Small Dialog")
                         .variant(Variant::Outline)
-                        .on_press(demo(DemoMessage::SmallAlertDialog(true))),
+                        .on_press(demo(DemoMessage::SmallAlertDialog(true)))),
                     d.small_alert_dialog,
                 )
                 .size(ad::Size::Sm)
@@ -106,8 +117,7 @@ pub const ALERT_DIALOG: Page = Page {
                 .cancel("Don't allow", demo(DemoMessage::SmallAlertDialog(false)))
                 .action("Allow", demo(DemoMessage::SmallAlertDialog(false)))
             ),
-        ]
-        .into()
+        ]._boxed()
     },
 };
 
@@ -119,7 +129,7 @@ fn profile_sheet<'a>(
     side: sh::Side,
     close: Message,
 ) -> iced::Element<'a, Message> {
-    sheet(trigger, open)
+    sheet(trigger.into(), open)
         .side(side)
         .title("Edit profile")
         .description("Make changes to your profile here. Click save when you're done.")
@@ -127,11 +137,13 @@ fn profile_sheet<'a>(
         .content(profile_fields(gallery, 24))
         .footer(
             column![
-                button("Save changes").width(Fill).on_press(close.clone()),
-                button("Close")
-                    .variant(Variant::Outline)
-                    .width(Fill)
-                    .on_press(close.clone()),
+                iced::Element::from(button("Save changes").width(Fill).on_press(close.clone())),
+                iced::Element::from(
+                    button("Close")
+                        .variant(Variant::Outline)
+                        .width(Fill)
+                        .on_press(close.clone())
+                ),
             ]
             .spacing(8),
         )
@@ -165,27 +177,36 @@ pub const SHEET: Page = Page {
                 profile_sheet(
                     gallery,
                     row![
-                        button("top")
-                            .variant(Variant::Outline)
-                            .on_press(open(sh::Side::Top)),
-                        button("right")
-                            .variant(Variant::Outline)
-                            .on_press(open(sh::Side::Right)),
-                        button("bottom")
-                            .variant(Variant::Outline)
-                            .on_press(open(sh::Side::Bottom)),
-                        button("left")
-                            .variant(Variant::Outline)
-                            .on_press(open(sh::Side::Left)),
+                        iced::Element::from(
+                            button("top")
+                                .variant(Variant::Outline)
+                                .on_press(open(sh::Side::Top))
+                        ),
+                        iced::Element::from(
+                            button("right")
+                                .variant(Variant::Outline)
+                                .on_press(open(sh::Side::Right))
+                        ),
+                        iced::Element::from(
+                            button("bottom")
+                                .variant(Variant::Outline)
+                                .on_press(open(sh::Side::Bottom))
+                        ),
+                        iced::Element::from(
+                            button("left")
+                                .variant(Variant::Outline)
+                                .on_press(open(sh::Side::Left))
+                        ),
                     ]
-                    .spacing(8),
+                    .spacing(8)
+                    ._boxed(),
                     d.sheet.is_some(),
                     d.sheet_side,
                     demo(DemoMessage::Sheet(None)),
                 )
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -206,10 +227,14 @@ const DELIVERY_TIMES: [(&str, &str, Option<&str>); 5] = [
 fn delivery_time<'a>(index: u8, selected: bool) -> iced::Element<'a, Message> {
     let (label, description, badge_label) = DELIVERY_TIMES[index as usize];
 
-    let title = row![text(label).size(14).font(shadcn_iced::font::medium())]
-        .push(badge_label.map(|label| badge(label).variant(shadcn_iced::badge::Variant::Secondary)))
+    let mut title = row![text(label).size(14).font(shadcn_iced::font::medium())]
         .spacing(8)
         .align_y(Center);
+    if let Some(badge_label) = badge_label {
+        title = title.push(iced::Element::from(
+            badge(badge_label).variant(shadcn_iced::badge::Variant::Secondary),
+        ));
+    }
 
     let content = row![
         column![title, text(description).size(14).style(crate::muted)]
@@ -271,9 +296,11 @@ pub const DRAWER: Page = Page {
         example(
             "Default",
             drawer(
-                button("Open Drawer")
-                    .variant(Variant::Secondary)
-                    .on_press(demo(DemoMessage::Drawer(true))),
+                iced::Element::from(
+                    button("Open Drawer")
+                        .variant(Variant::Secondary)
+                        .on_press(demo(DemoMessage::Drawer(true))),
+                ),
                 d.drawer,
             )
             // `swipeDirection={isMobile ? "down" : "right"}`
@@ -288,13 +315,17 @@ pub const DRAWER: Page = Page {
             )
             .footer(
                 column![
-                    button("Confirm Delivery Time")
-                        .width(Fill)
-                        .on_press(demo(DemoMessage::Drawer(false))),
-                    button("Cancel")
-                        .variant(Variant::Outline)
-                        .width(Fill)
-                        .on_press(demo(DemoMessage::Drawer(false))),
+                    iced::Element::from(
+                        button("Confirm Delivery Time")
+                            .width(Fill)
+                            .on_press(demo(DemoMessage::Drawer(false)))
+                    ),
+                    iced::Element::from(
+                        button("Cancel")
+                            .variant(Variant::Outline)
+                            .width(Fill)
+                            .on_press(demo(DemoMessage::Drawer(false)))
+                    ),
                 ]
                 .spacing(8),
             )
@@ -309,22 +340,28 @@ pub const POPOVER: Page = Page {
     description: "Displays rich content in a portal, triggered by a button.",
     view: |_| {
         // `grid grid-cols-3 items-center gap-4`, inputs `col-span-2 h-8`.
-        let dimension = |label: &'static str, value: &str| {
+        fn dimension<'a>(
+            label: &'static str,
+            value: &'a str,
+        ) -> iced::widget::Row<iced::Element<'a, Message>> {
             row![
                 text(label)
                     .size(14)
                     .font(shadcn_iced::font::medium())
                     .width(Fill),
-                container(input("", value).on_input(|_| Message::Noop))
-                    .width(iced::Length::FillPortion(2)),
+                container(iced::Element::from(
+                    input("", value).on_input(|_| Message::Noop)
+                ))
+                .width(iced::Length::FillPortion(2))
+                ._boxed(),
             ]
             .spacing(16)
             .align_y(Center)
-        };
+        }
 
         let aligned = |label: &'static str, content: &'static str, align: Align| {
             pop::popover_with_width(
-                button(label).variant(Variant::Outline).size(Size::Sm),
+                iced::Element::from(button(label).variant(Variant::Outline).size(Size::Sm)),
                 text(content).size(14),
                 160.0,
             )
@@ -335,7 +372,7 @@ pub const POPOVER: Page = Page {
             example(
                 "Default",
                 pop::popover_with_width(
-                    button("Open popover").variant(Variant::Outline),
+                    iced::Element::from(button("Open popover").variant(Variant::Outline)),
                     column![
                         column![
                             text("Dimensions")
@@ -366,10 +403,11 @@ pub const POPOVER: Page = Page {
                     aligned("Center", "Aligned to center", Align::Center),
                     aligned("End", "Aligned to end", Align::End),
                 ]
-                .spacing(24),
+                .spacing(24)
+                ._boxed(),
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -379,26 +417,34 @@ pub const TOOLTIP: Page = Page {
     description: "A popup that displays information related to an element when the element receives keyboard focus or the mouse hovers over it.",
     view: |_| {
         let side = |label: &'static str, side: Side| {
-            tooltip(button(label).variant(Variant::Outline), "Add to library").side(side)
+            tooltip(
+                iced::Element::from(button(label).variant(Variant::Outline)),
+                "Add to library",
+            )
+            .side(side)
         };
 
         column![
             example(
                 "Default",
-                tooltip(button("Hover").variant(Variant::Outline), "Add to library"),
+                tooltip(
+                    iced::Element::from(button("Hover").variant(Variant::Outline)),
+                    "Add to library"
+                ),
             ),
             example(
                 "Sides",
                 row![
-                    side("left", Side::Left),
-                    side("top", Side::Top),
-                    side("bottom", Side::Bottom),
-                    side("right", Side::Right),
+                    iced::Element::from(side("left", Side::Left)),
+                    iced::Element::from(side("top", Side::Top)),
+                    iced::Element::from(side("bottom", Side::Bottom)),
+                    iced::Element::from(side("right", Side::Right)),
                 ]
-                .spacing(8),
+                .spacing(8)
+                ._boxed(),
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -410,7 +456,7 @@ pub const HOVER_CARD: Page = Page {
         example(
             "Default",
             hover_card(
-                button("Hover Here").variant(Variant::Link),
+                iced::Element::from(button("Hover Here").variant(Variant::Link)),
                 // `flex flex-col gap-0.5`
                 column![
                     text("@nextjs").size(14).font(shadcn_iced::font::semibold()),
@@ -436,7 +482,7 @@ pub const DROPDOWN_MENU: Page = Page {
             example(
                 "Default",
                 dropdown_menu(
-                    button("Open").variant(Variant::Outline),
+                    iced::Element::from(button("Open").variant(Variant::Outline)),
                     menu()
                         .label("My Account")
                         .item(item("Profile").shortcut("⇧⌘P").on_select(Message::Noop))
@@ -466,7 +512,7 @@ pub const DROPDOWN_MENU: Page = Page {
             example(
                 "Checkboxes",
                 dropdown_menu(
-                    button("Checkboxes").variant(Variant::Outline),
+                    iced::Element::from(button("Checkboxes").variant(Variant::Outline)),
                     menu()
                         .label("Appearance")
                         .checkbox(
@@ -482,7 +528,7 @@ pub const DROPDOWN_MENU: Page = Page {
             example(
                 "Radio Group",
                 dropdown_menu(
-                    button("Radio Group").variant(Variant::Outline),
+                    iced::Element::from(button("Radio Group").variant(Variant::Outline)),
                     menu()
                         .label("Panel Position")
                         .radio("Top", d.position == 0, demo(DemoMessage::Position(0)))
@@ -494,7 +540,7 @@ pub const DROPDOWN_MENU: Page = Page {
             example(
                 "Destructive",
                 dropdown_menu(
-                    button("Destructive").variant(Variant::Outline),
+                    iced::Element::from(button("Destructive").variant(Variant::Outline)),
                     menu()
                         .item(item("Edit").icon(lucide::PENCIL).on_select(Message::Noop))
                         .item(item("Share").icon(lucide::SHARE).on_select(Message::Noop))
@@ -508,7 +554,7 @@ pub const DROPDOWN_MENU: Page = Page {
                 ),
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -698,7 +744,7 @@ pub const SELECT: Page = Page {
                     .width(192),
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -735,7 +781,7 @@ pub const COMMAND: Page = Page {
     view: |gallery| {
         example(
             "Default",
-            container(
+            container(iced::Element::from(
                 command(&gallery.demo.query, |q| demo(DemoMessage::Query(q)))
                     .group(
                         "Suggestions",
@@ -766,9 +812,10 @@ pub const COMMAND: Page = Page {
                                 .on_select(Message::Noop),
                         ],
                     ),
-            )
+            ))
             // `max-w-sm`
-            .max_width(384),
+            .width(iced::Length::Fit.max(384))
+            ._boxed(),
         )
     },
 };
@@ -781,27 +828,40 @@ pub const SONNER: Page = Page {
         example(
             "Types",
             row![
-                button("Default")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Toast(Kind::Default))),
-                button("Success")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Toast(Kind::Success))),
-                button("Info")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Toast(Kind::Info))),
-                button("Warning")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Toast(Kind::Warning))),
-                button("Error")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Toast(Kind::Error))),
-                button("Loading")
-                    .variant(Variant::Outline)
-                    .on_press(demo(DemoMessage::Toast(Kind::Loading))),
+                iced::Element::from(
+                    button("Default")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Toast(Kind::Default)))
+                ),
+                iced::Element::from(
+                    button("Success")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Toast(Kind::Success)))
+                ),
+                iced::Element::from(
+                    button("Info")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Toast(Kind::Info)))
+                ),
+                iced::Element::from(
+                    button("Warning")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Toast(Kind::Warning)))
+                ),
+                iced::Element::from(
+                    button("Error")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Toast(Kind::Error)))
+                ),
+                iced::Element::from(
+                    button("Loading")
+                        .variant(Variant::Outline)
+                        .on_press(demo(DemoMessage::Toast(Kind::Loading)))
+                ),
             ]
             .spacing(8)
-            .wrap(),
+            .wrap()
+            ._boxed(),
         )
     },
 };
@@ -838,20 +898,22 @@ pub const NAVIGATION_MENU: Page = Page {
         ];
 
         // `grid w-[500px] gap-2 md:grid-cols-2`
-        let grid = iced::widget::Column::with_children(components.chunks(2).map(|pair| {
-            iced::widget::Row::with_children(
-                pair.iter()
-                    .map(|(title, description)| link(*title, *description, Message::Noop)),
-            )
-            .spacing(8)
-            .into()
-        }))
+        let grid = iced::widget::Column::<iced::Element<'_, Message>>::with_children(
+            components.chunks(2).map(|pair| {
+                iced::widget::Row::<iced::Element<'_, Message>>::with_children(
+                    pair.iter()
+                        .map(|(title, description)| link(*title, *description, Message::Noop)),
+                )
+                .spacing(8)
+                ._boxed()
+            }),
+        )
         .spacing(8)
         .width(500);
 
         example(
             "Default",
-            container(
+            container(iced::Element::from(
                 navigation_menu()
                     .menu(
                         "Getting started",
@@ -887,8 +949,9 @@ pub const NAVIGATION_MENU: Page = Page {
                         .width(200),
                     )
                     .link("Docs", Message::Noop),
-            )
-            .padding(iced::Padding::ZERO.bottom(260)),
+            ))
+            .padding(iced::Padding::ZERO.bottom(260))
+            ._boxed(),
         )
     },
 };

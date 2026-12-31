@@ -20,7 +20,7 @@ pub fn vertical_separator<'a>() -> Rule<'a> {
 pub fn style(theme: &Theme) -> rule::Style {
     rule::Style {
         color: tokens(theme).palette.border,
-        radius: 0.0.into(),
+        radius: 0.0_f32.into(),
         fill_mode: rule::FillMode::Full,
         snap: true,
     }

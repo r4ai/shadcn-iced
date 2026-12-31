@@ -10,8 +10,8 @@ use super::focus::Focus;
 use super::pointer::{Gesture, Press};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Id, Meta, Operation, Tree, Widget, operation, tree};
+use iced::advanced::{Shell, overlay};
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 use std::any::Any;
@@ -28,14 +28,16 @@ where
     Renderer: iced::advanced::Renderer,
 {
     /// Wraps the given content, which contains the label and its control.
-    pub fn new(content: impl Into<Element<'a, Message, Theme, Renderer>>) -> Self {
-        let content = content.into();
-        let size = content.as_widget().size_hint();
+    pub fn new(
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    ) -> Self {
+        let content: Element<'a, Message, Theme, Renderer> = content._boxed();
+        let size = content.size();
 
         Self {
             content,
-            width: size.width.fluid(),
-            height: size.height.fluid(),
+            width: fluid(size.width),
+            height: fluid(size.height),
         }
     }
 
@@ -65,8 +67,18 @@ struct FocusControl {
     found: bool,
 }
 
+// TODO(port): 0.14 `Length::fluid()` knew only Fill/FillPortion/Shrink/Fixed;
+// HEAD's Fit/Bounded/Fluid pass through unchanged here.
+fn fluid(length: Length) -> Length {
+    match length {
+        Length::Fill | Length::FillPortion(_) => Length::Fill,
+        Length::Fixed(_) => Length::Shrink,
+        other => other,
+    }
+}
+
 impl Operation for FocusControl {
-    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
         if !self.found {
             operate(self);
         }
@@ -102,6 +114,8 @@ impl Operation for FocusControl {
     }
 }
 
+impl<'a, Message, Theme, Renderer> Meta for Labelled<'a, Message, Theme, Renderer> {}
+
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Labelled<'a, Message, Theme, Renderer>
 where
@@ -115,46 +129,40 @@ where
         tree::State::new(State::default())
     }
 
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_mut(&mut self.content));
     }
 
     fn size(&self) -> Size<Length> {
         Size::new(self.width, self.height)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let limits = limits.width(self.width).height(self.height);
-        let content = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, &limits);
-        let size = limits.resolve(self.width, self.height, content.size());
 
-        layout::Node::with_children(size, vec![content])
+        self.content
+            .layout(&mut tree.children[0], renderer, &limits);
+
+        tree.size = limits.resolve(self.width, self.height, tree.children[0].size);
+        tree.children[0].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.container(None, layout.bounds());
+        let content_layout = layout.iter(&tree.children).next().unwrap().0;
+
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
-            self.content.as_widget_mut().operate(
+            self.content.operate(
                 &mut tree.children[0],
-                layout.children().next().unwrap(),
+                content_layout,
+                viewport,
                 renderer,
                 operation,
             );
@@ -165,22 +173,20 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let content_layout = layout.children().next().unwrap();
+        let content_layout = layout.iter(&tree.children).next().unwrap().0;
 
-        self.content.as_widget_mut().update(
+        self.content.update(
             &mut tree.children[0],
             event,
             content_layout,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -229,9 +235,10 @@ where
             found: false,
         };
 
-        self.content.as_widget_mut().operate(
+        self.content.operate(
             &mut tree.children[0],
             content_layout,
+            viewport,
             renderer,
             &mut operation,
         );
@@ -255,16 +262,18 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget().draw(
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content.draw(
             &tree.children[0],
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            child,
             cursor,
             viewport,
         );
@@ -273,34 +282,35 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.content.as_widget().mouse_interaction(
-            &tree.children[0],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content
+            .mouse_interaction(&tree.children[0], child, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
-        self.content.as_widget_mut().overlay(
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
+        let child = layout.iter(&tree.children).next().unwrap().0;
+
+        self.content.overlay(
             &mut tree.children[0],
-            layout.children().next().unwrap(),
+            child,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -313,13 +323,13 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(widget: Labelled<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(widget)
+        widget._boxed()
     }
 }
 
 /// Creates a new [`Labelled`].
 pub fn labelled<'a, Message, Theme, Renderer>(
-    content: impl Into<Element<'a, Message, Theme, Renderer>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Labelled<'a, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,

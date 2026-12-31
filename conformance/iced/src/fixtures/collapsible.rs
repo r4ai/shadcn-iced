@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::collapsible::collapsible;
 use shadcn_iced::style::border;
@@ -24,9 +25,11 @@ fn repositories<'a>(open: bool) -> Element<'a, Msg> {
     ]
     .spacing(8);
 
-    container(collapsible("@peduarte starred 3 repositories", content).default_open(open))
-        .width(350)
-        .into()
+    container(iced::Element::from(
+        collapsible("@peduarte starred 3 repositories", content).default_open(open),
+    ))
+    .width(350)
+    ._boxed()
 }
 
 /// `rounded-md border px-4 py-2 font-mono text-sm`
@@ -48,5 +51,5 @@ fn repository<'a>(name: &'a str) -> Element<'a, Msg> {
             ..container::Style::default()
         }
     })
-    .into()
+    ._boxed()
 }

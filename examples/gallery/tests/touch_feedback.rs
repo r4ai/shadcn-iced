@@ -1,4 +1,5 @@
 //! Touch and keyboard access to toasts, charts and tables.
+use iced::advanced::Widget as _;
 use iced::keyboard::{self, Key, Modifiers, key::Named};
 use iced::time::{Duration, Instant};
 use iced::widget::{column, container, text};
@@ -74,7 +75,7 @@ fn press(key: impl Into<Key>, modifiers: Modifiers) -> Event {
 const SIZE: (f32, f32) = (800.0, 600.0);
 
 fn page() -> Element<'static, Message> {
-    container(text("Outside")).padding(20).into()
+    container(text("Outside")).padding(20)._boxed()
 }
 
 fn sonner_toasts(action: bool) -> Simulator<'static, Message> {
@@ -90,7 +91,7 @@ fn sonner_toasts(action: bool) -> Simulator<'static, Message> {
     Simulator::with_size(
         iced::Settings::default(),
         SIZE,
-        sonner::toaster(page(), &[toast], Message::Dismiss),
+        iced::Element::from(sonner::toaster(page(), &[toast], Message::Dismiss)),
     )
 }
 
@@ -181,7 +182,7 @@ fn f8_focuses_the_toasts_and_escape_closes_one() {
     let mut ui = Simulator::with_size(
         iced::Settings::default(),
         SIZE,
-        toast::toaster(page(), &toasts, Message::Dismiss),
+        iced::Element::from(toast::toaster(page(), &toasts, Message::Dismiss)),
     );
     let _ = ui.simulate([redraw(Instant::now())]);
 
@@ -220,7 +221,7 @@ fn bar_chart() -> Simulator<'static, Message> {
         iced::Settings::default(),
         SIZE,
         shadcn_iced::primitive::tab_order(
-            container(column![chart, text("Below")].spacing(50)).width(300),
+            container(column![iced::Element::from(chart), text("Below")].spacing(50)).width(300),
         ),
     )
 }
@@ -289,12 +290,13 @@ fn invoices() -> Simulator<'static, Message> {
     Simulator::with_size(
         iced::Settings::default(),
         (400.0, 200.0),
-        container(
+        container(iced::Element::from(
             table::table(["Invoice", "Amount"])
                 .row(["INV001", "$250.00"])
                 .row(["INV002", "$150.00"]),
-        )
-        .padding(10),
+        ))
+        .padding(10)
+        ._boxed(),
     )
 }
 

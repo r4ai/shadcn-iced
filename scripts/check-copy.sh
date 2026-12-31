@@ -18,7 +18,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-iced = { version = "0.14", features = ["advanced", "canvas", "image", "svg"] }
+iced = { version = "0.15.0-dev", git = "https://github.com/iced-rs/iced", rev = "82c1e9ef77dd14182945b6872ab9d92cc447e901", default-features = false, features = ["advanced", "canvas", "image", "svg", "vello-cpu", "x11"] }
 shadcn_iced_core = { path = "$root/crates/shadcn_iced_core" }
 
 [workspace]

@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::{Msg, Store};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::bubble::{Align, Variant, bubble};
 use shadcn_iced::message::message;
@@ -47,11 +48,11 @@ fn demo(store: &Store) -> Element<'_, Msg> {
         // The button is shown while the reader is away from the newest message.
         .button((!store.bool("at_end")).then_some(Msg::Noop));
 
-    container(scroller)
+    container(iced::Element::from(scroller))
         .width(Fill)
-        .max_width(384)
+        .width(iced::Length::Fit.max(384))
         .height(320)
-        .into()
+        ._boxed()
 }
 
 pub fn get(id: &str) -> Option<Fixture> {

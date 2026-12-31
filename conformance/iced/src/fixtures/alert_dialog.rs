@@ -21,9 +21,11 @@ fn open(value: bool) -> Msg {
 
 fn confirm(store: &Store) -> Element<'_, Msg> {
     alert_dialog(
-        button("Show Dialog")
-            .variant(Variant::Outline)
-            .on_press(open(true)),
+        iced::Element::from(
+            button("Show Dialog")
+                .variant(Variant::Outline)
+                .on_press(open(true)),
+        ),
         store.bool("open"),
     )
     .title("Are you absolutely sure?")
@@ -37,9 +39,11 @@ fn confirm(store: &Store) -> Element<'_, Msg> {
 
 fn small(store: &Store) -> Element<'_, Msg> {
     alert_dialog(
-        button("Show Small Dialog")
-            .variant(Variant::Outline)
-            .on_press(open(true)),
+        iced::Element::from(
+            button("Show Small Dialog")
+                .variant(Variant::Outline)
+                .on_press(open(true)),
+        ),
         store.bool("open"),
     )
     .size(alert_dialog::Size::Sm)

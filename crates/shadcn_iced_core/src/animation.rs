@@ -257,7 +257,7 @@ pub fn draw<Message, Theme, Renderer>(
     renderer: &mut Renderer,
     theme: &Theme,
     style: &iced::advanced::renderer::Style,
-    layout: iced::advanced::Layout<'_>,
+    layout: iced::advanced::Layout,
     cursor: iced::mouse::Cursor,
     viewport: &iced::Rectangle,
     appearance: Appearance,
@@ -298,9 +298,9 @@ pub fn draw<Message, Theme, Renderer>(
             );
         }
 
-        element
-            .as_widget()
-            .draw(tree, renderer, theme, &style, layout, cursor, viewport);
+        iced::advanced::Widget::draw(
+            element, tree, renderer, theme, &style, layout, cursor, viewport,
+        );
     };
 
     match appearance.transformation(layout.bounds()) {

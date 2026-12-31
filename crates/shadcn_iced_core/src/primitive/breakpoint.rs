@@ -8,6 +8,7 @@
 //! in it then show their wide or their narrow variant.
 //!
 //! ```no_run
+//! # use iced::advanced::Widget as _;
 //! # use shadcn_iced_core::primitive::Breakpoint;
 //! # use iced::widget::{column, row, text};
 //! # fn view<'a>() -> iced::Element<'a, ()> {
@@ -17,7 +18,7 @@
 //! let buttons = sm.either(row![text("Cancel"), text("OK")], column![text("OK"), text("Cancel")]);
 //!
 //! // The content of an overlay placed with a padding of 16.
-//! sm.measure(buttons, 32.0).max_width(384.0, f32::INFINITY).into()
+//! sm.measure(buttons, 32.0).max_width(384.0, f32::INFINITY)._boxed()
 //! # }
 //! ```
 use std::cell::Cell;
@@ -25,8 +26,8 @@ use std::rc::Rc;
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{Operation, Tree, Widget};
-use iced::advanced::{Clipboard, Shell, overlay};
+use iced::advanced::widget::{Meta, Operation, Tree, Widget};
+use iced::advanced::{Shell, overlay};
 use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse};
 
 /// The `sm` breakpoint of Tailwind CSS (40rem).
@@ -68,12 +69,12 @@ impl Breakpoint {
     /// to measure the window.
     pub fn measure<'a, Message, Theme, Renderer>(
         &self,
-        content: impl Into<Element<'a, Message, Theme, Renderer>>,
+        content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
         inset: f32,
     ) -> Measure<'a, Message, Theme, Renderer> {
         Measure {
             breakpoint: self.clone(),
-            content: content.into(),
+            content: content._boxed(),
             inset,
             max_width: (f32::INFINITY, f32::INFINITY),
         }
@@ -84,13 +85,13 @@ impl Breakpoint {
     /// [`Breakpoint::measure`] of the same breakpoint.
     pub fn either<'a, Message, Theme, Renderer>(
         &self,
-        wide: impl Into<Element<'a, Message, Theme, Renderer>>,
-        narrow: impl Into<Element<'a, Message, Theme, Renderer>>,
+        wide: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+        narrow: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     ) -> Either<'a, Message, Theme, Renderer> {
         Either {
             breakpoint: self.clone(),
-            wide: wide.into(),
-            narrow: narrow.into(),
+            wide: wide._boxed(),
+            narrow: narrow._boxed(),
         }
     }
 }
@@ -112,42 +113,35 @@ impl<Message, Theme, Renderer> Measure<'_, Message, Theme, Renderer> {
     }
 }
 
+impl<Message, Theme, Renderer> Meta for Measure<'_, Message, Theme, Renderer> {
+    fn is_void(&self) -> bool {
+        self.content.is_void()
+    }
+}
+
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Measure<'_, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
     fn tag(&self) -> iced::advanced::widget::tree::Tag {
-        self.content.as_widget().tag()
+        self.content.tag()
     }
 
     fn state(&self) -> iced::advanced::widget::tree::State {
-        self.content.as_widget().state()
+        self.content.state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.content.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.content.as_widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.content.diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
-        self.content.as_widget().size()
+        self.content.size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let window = limits.max().width + self.inset;
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        let window = limits.max.width + self.inset;
         WINDOW_WIDTH.set(Some(window));
 
         let wide = window >= self.breakpoint.min_width;
@@ -159,37 +153,41 @@ where
             self.max_width.1
         };
 
-        self.content
-            .as_widget_mut()
-            .layout(tree, renderer, &limits.max_width(max_width))
+        // The old `Limits::max_width`: cap `max.width` (made a hard cap
+        // only when it actually binds below the previous maximum).
+        let mut limited = *limits;
+        limited.max.width = limited.max.width.min(max_width).max(limited.min.width);
+        if max_width < limits.max.width {
+            limited.infinite.width = false;
+        }
+
+        self.content.layout(tree, renderer, &limited)
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        self.content.as_widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.content
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -198,39 +196,37 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
         self.content
-            .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
         self.content
-            .as_widget()
             .mouse_interaction(tree, layout, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         self.content
-            .as_widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
@@ -242,7 +238,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(measure: Measure<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(measure)
+        measure._boxed()
     }
 }
 
@@ -276,54 +272,50 @@ impl<'a, Message, Theme, Renderer> Either<'a, Message, Theme, Renderer> {
     }
 }
 
+impl<Message, Theme, Renderer> Meta for Either<'_, Message, Theme, Renderer> {
+    fn is_void(&self) -> bool {
+        self.active().is_void()
+    }
+}
+
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Either<'_, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
 {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.wide), Tree::new(&self.narrow)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&[&self.wide, &self.narrow]);
+    fn diff(&mut self, tree: &mut Tree) {
+        tree.diff_children(&mut [&mut self.wide, &mut self.narrow]);
     }
 
     fn size(&self) -> Size<Length> {
-        self.active().as_widget().size()
+        self.active().size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.active().as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let index = self.index();
-        let child =
-            self.active_mut()
-                .as_widget_mut()
-                .layout(&mut tree.children[index], renderer, limits);
 
-        layout::Node::with_children(child.size(), vec![child])
+        self.active_mut()
+            .layout(&mut tree.children[index], renderer, limits);
+
+        tree.size = tree.children[index].size;
+        tree.children[index].translation = Vector::ZERO;
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         let index = self.index();
+        let child = layout.iter(&tree.children).nth(index).unwrap().0;
 
-        self.active_mut().as_widget_mut().operate(
+        self.active_mut().operate(
             &mut tree.children[index],
-            layout.children().next().unwrap(),
+            child,
+            viewport,
             renderer,
             operation,
         );
@@ -333,22 +325,21 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
         let index = self.index();
+        let child = layout.iter(&tree.children).nth(index).unwrap().0;
 
-        self.active_mut().as_widget_mut().update(
+        self.active_mut().update(
             &mut tree.children[index],
             event,
-            layout.children().next().unwrap(),
+            child,
             cursor,
             renderer,
-            clipboard,
             shell,
             viewport,
         );
@@ -360,16 +351,19 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        self.active().as_widget().draw(
-            &tree.children[self.index()],
+        let index = self.index();
+        let child = layout.iter(&tree.children).nth(index).unwrap().0;
+
+        self.active().draw(
+            &tree.children[index],
             renderer,
             theme,
             style,
-            layout.children().next().unwrap(),
+            child,
             cursor,
             viewport,
         );
@@ -378,36 +372,37 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        self.active().as_widget().mouse_interaction(
-            &tree.children[self.index()],
-            layout.children().next().unwrap(),
-            cursor,
-            viewport,
-            renderer,
-        )
+        let index = self.index();
+        let child = layout.iter(&tree.children).nth(index).unwrap().0;
+
+        self.active()
+            .mouse_interaction(&tree.children[index], child, cursor, viewport, renderer)
     }
 
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let index = self.index();
+        let child = layout.iter(&tree.children).nth(index).unwrap().0;
 
-        self.active_mut().as_widget_mut().overlay(
+        self.active_mut().overlay(
             &mut tree.children[index],
-            layout.children().next().unwrap(),
+            child,
             renderer,
             viewport,
             translation,
+            window,
         )
     }
 }
@@ -420,7 +415,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(either: Either<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(either)
+        either._boxed()
     }
 }
 
@@ -475,6 +470,7 @@ pub struct Adaptive<W> {
 /// the breakpoint.
 ///
 /// ```no_run
+/// # use iced::advanced::Widget as _;
 /// # use shadcn_iced_core::primitive::breakpoint::{self, adaptive};
 /// # use iced::widget::text_input;
 /// # fn view<'a>() -> iced::Element<'a, String> {
@@ -482,7 +478,7 @@ pub struct Adaptive<W> {
 /// adaptive(text_input("Email", ""), breakpoint::MD, |input, wide| {
 ///     input.size(if wide { 14 } else { 16 })
 /// })
-/// .into()
+/// ._boxed()
 /// # }
 /// ```
 pub fn adaptive<W>(widget: W, min_width: f32, adapt: fn(W, bool) -> W) -> Adaptive<W> {
@@ -504,6 +500,15 @@ impl<W> Adaptive<W> {
     }
 }
 
+impl<W> Meta for Adaptive<W>
+where
+    W: Meta,
+{
+    fn is_void(&self) -> bool {
+        self.widget().is_void()
+    }
+}
+
 impl<W, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Adaptive<W>
 where
     W: Widget<Message, Theme, Renderer>,
@@ -517,28 +522,15 @@ where
         self.widget().state()
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.widget().diff(tree);
+    fn diff(&mut self, tree: &mut Tree) {
+        self.widget_mut().diff(tree);
     }
 
     fn size(&self) -> Size<Length> {
         self.widget().size()
     }
 
-    fn size_hint(&self) -> Size<Length> {
-        self.widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let wide = is_window_wide(self.min_width);
 
         if self.wide != Some(wide) {
@@ -553,21 +545,22 @@ where
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.widget_mut().operate(tree, layout, renderer, operation);
+        self.widget_mut()
+            .operate(tree, layout, viewport, renderer, operation);
     }
 
     fn update(
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -581,9 +574,8 @@ where
             shell.request_redraw();
         }
 
-        self.widget_mut().update(
-            tree, event, layout, cursor, renderer, clipboard, shell, viewport,
-        );
+        self.widget_mut()
+            .update(tree, event, layout, cursor, renderer, shell, viewport);
     }
 
     fn draw(
@@ -592,7 +584,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -603,7 +595,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -615,13 +607,14 @@ where
     fn overlay<'b>(
         &'b mut self,
         tree: &'b mut Tree,
-        layout: Layout<'b>,
+        layout: Layout,
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        window: Size,
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         self.widget_mut()
-            .overlay(tree, layout, renderer, viewport, translation)
+            .overlay(tree, layout, renderer, viewport, translation, window)
     }
 }
 
@@ -633,7 +626,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(adaptive: Adaptive<W>) -> Self {
-        Element::new(adaptive)
+        adaptive._boxed()
     }
 }
 
@@ -648,6 +641,7 @@ mod tests {
         assert!(observe(&Event::Window(iced::window::Event::Opened {
             position: None,
             size: Size::new(500.0, 600.0),
+            scale_factor: 1.0,
         })));
         assert_eq!(window_width(), Some(500.0));
         assert!(!is_window_wide(MD));

@@ -1,6 +1,7 @@
 //! Pages of the chat components, mirroring the examples of the docs.
 use super::{DemoMessage, Page};
 use crate::{Message, example};
+use iced::advanced::Widget as _;
 
 use shadcn_iced::attachment::{self, State};
 use shadcn_iced::bubble::{Align, Side, Variant, bubble_group};
@@ -14,7 +15,10 @@ use iced::{Element, Fill};
 
 /// `w-full max-w-sm`
 fn sm<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    container(content).width(Fill).max_width(384).into()
+    container(content.into())
+        .width(Fill)
+        .width(iced::Length::Fit.max(384))
+        ._boxed()
 }
 
 pub const BUBBLE: Page = Page {
@@ -26,7 +30,7 @@ pub const BUBBLE: Page = Page {
             example(
                 "Demo",
                 sm(column![
-                    bubble("Hey there! what's up?").align(Align::End),
+                    iced::Element::from(bubble("Hey there! what's up?").align(Align::End)),
                     bubble_group([
                         bubble("Hey! Want to see chat bubbles?")
                             .variant(Variant::Muted)
@@ -38,58 +42,58 @@ pub const BUBBLE: Page = Page {
                         .reactions("👍")
                         .into(),
                     ]),
-                    bubble("Sure. Hit me with your best demo.").align(Align::End),
-                    bubble(
+                    iced::Element::from(bubble("Sure. Hit me with your best demo.").align(Align::End)),
+                    iced::Element::from(bubble(
                         "Yes. You are reading a demo that is demoing itself. Very meta. Very on-brand."
                     )
                     .variant(Variant::Muted)
-                    .reactions("👍 🔥 👀 +2"),
+                    .reactions("👍 🔥 👀 +2")),
                 ]
-                .spacing(32))
+                .spacing(32)._boxed())
             ),
             example(
                 "Variants",
                 sm(column![
-                    bubble("This is the default primary bubble."),
-                    bubble("This is the secondary variant.")
+                    iced::Element::from(bubble("This is the default primary bubble.")),
+                    iced::Element::from(bubble("This is the secondary variant.")
                         .variant(Variant::Secondary)
-                        .align(Align::End),
-                    bubble(
+                        .align(Align::End)),
+                    iced::Element::from(bubble(
                         "This one is muted. It uses a lower emphasis color for the chat bubble."
                     )
                     .variant(Variant::Muted)
-                    .reactions("👍"),
-                    bubble(
+                    .reactions("👍")),
+                    iced::Element::from(bubble(
                         "This one is tinted. The tint is a softer color derived from the primary color."
                     )
                     .variant(Variant::Tinted)
-                    .align(Align::End),
-                    bubble("We can also use an outlined variant.").variant(Variant::Outline),
-                    bubble("Or a destructive variant with a reaction.")
+                    .align(Align::End)),
+                    iced::Element::from(bubble("We can also use an outlined variant.").variant(Variant::Outline)),
+                    iced::Element::from(bubble("Or a destructive variant with a reaction.")
                         .variant(Variant::Destructive)
                         .align(Align::End)
-                        .reactions("🔥"),
-                    bubble(
+                        .reactions("🔥")),
+                    iced::Element::from(bubble(
                         "Ghost bubbles work for assistant text, markdown, and other content that should not be framed.\n\nThis is perfect for assistant messages that should not have a frame and can take the full width of the container."
                     )
-                    .variant(Variant::Ghost),
+                    .variant(Variant::Ghost)),
                 ]
-                .spacing(48))
+                .spacing(48)._boxed())
             ),
             example(
                 "Alignment",
                 sm(column![
-                    bubble("This bubble is aligned to the start. This is the default alignment.")
-                        .variant(Variant::Muted),
-                    bubble("This bubble is aligned to the end. Use this for user messages.")
-                        .align(Align::End),
+                    iced::Element::from(bubble("This bubble is aligned to the start. This is the default alignment.")
+                        .variant(Variant::Muted)),
+                    iced::Element::from(bubble("This bubble is aligned to the end. Use this for user messages.")
+                        .align(Align::End)),
                 ]
-                .spacing(32))
+                .spacing(32)._boxed())
             ),
             example(
                 "Bubble Group",
                 sm(column![
-                    bubble("Can you tell me what's the issue?").variant(Variant::Muted),
+                    iced::Element::from(bubble("Can you tell me what's the issue?").variant(Variant::Muted)),
                     bubble_group([
                         bubble("You tell me!").align(Align::End).into(),
                         bubble("It worked yesterday. You broke it!")
@@ -101,15 +105,15 @@ pub const BUBBLE: Page = Page {
                             .reactions_align(Align::Start)
                             .into(),
                     ]),
-                    bubble("Want me to diff yesterday's you against today's you? It's a bit embarrassing.")
-                        .variant(Variant::Muted),
+                    iced::Element::from(bubble("Want me to diff yesterday's you against today's you? It's a bit embarrassing.")
+                        .variant(Variant::Muted)),
                 ]
-                .spacing(32))
+                .spacing(32)._boxed())
             ),
             example(
                 "Links and Buttons",
                 sm(column![
-                    bubble("How can I help you today?").variant(Variant::Muted),
+                    iced::Element::from(bubble("How can I help you today?").variant(Variant::Muted)),
                     bubble_group([
                         bubble("I forgot my password")
                             .variant(Variant::Tinted)
@@ -128,39 +132,39 @@ pub const BUBBLE: Page = Page {
                             .into(),
                     ]),
                 ]
-                .spacing(32))
+                .spacing(32)._boxed())
             ),
             example(
                 "Reactions",
                 sm(column![
-                    bubble("I don't need tests, I know my code works.")
+                    iced::Element::from(bubble("I don't need tests, I know my code works.")
                         .variant(Variant::Muted)
                         .align(Align::End)
                         .reactions("👍 😮")
-                        .reactions_align(Align::Start),
-                    bubble(
+                        .reactions_align(Align::Start)),
+                    iced::Element::from(bubble(
                         "Bold. Fine I'll add some tests. I'll let you know when they're done."
                     )
                     .variant(Variant::Muted)
-                    .reactions("👀 🚀 +2"),
-                    bubble("Tests passed on the first try. All 142 of them. Looking good!")
+                    .reactions("👀 🚀 +2")),
+                    iced::Element::from(bubble("Tests passed on the first try. All 142 of them. Looking good!")
                         .align(Align::End)
                         .reactions("🎉 👏")
                         .reactions_side(Side::Top)
-                        .reactions_align(Align::Start),
-                    bubble("Are you sure I can run this command?")
+                        .reactions_align(Align::Start)),
+                    iced::Element::from(bubble("Are you sure I can run this command?")
                         .variant(Variant::Destructive)
                         .reactions_content(
-                            button("Yes, run it")
+                            iced::Element::from(button("Yes, run it")
                                 .variant(ButtonVariant::Ghost)
                                 .size(Size::Xs)
-                                .on_press(Message::Noop)
-                        ),
+                                .on_press(Message::Noop))
+                        )),
                 ]
-                .spacing(48))
+                .spacing(48)._boxed())
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -173,80 +177,107 @@ pub const MESSAGE: Page = Page {
             example(
                 "Demo",
                 sm(column![
-                    message()
-                        .align(Align::End)
-                        .avatar(avatar("ME"))
-                        .bubble(bubble("Deploying to prod real quick.")),
-                    message()
-                        .avatar(avatar("R"))
-                        .bubble(bubble("It's 4:55 PM. On a Friday.").variant(Variant::Muted)),
-                    message()
-                        .align(Align::End)
-                        .avatar(avatar("ME"))
-                        .bubble(bubble("It's a one-line change."))
-                        .footer("Delivered"),
-                    message().avatar(avatar("R")).push(bubble_group([
-                        bubble("It's always a one-line change 😭.")
-                            .variant(Variant::Muted)
-                            .into(),
-                        bubble("Alright, let me take a look.")
-                            .variant(Variant::Muted)
-                            .reactions("👍")
-                            .into(),
-                    ])),
-                    marker("Oliver is typing..."),
+                    iced::Element::from(
+                        message()
+                            .align(Align::End)
+                            .avatar(avatar("ME"))
+                            .bubble(bubble("Deploying to prod real quick."))
+                    ),
+                    iced::Element::from(
+                        message()
+                            .avatar(avatar("R"))
+                            .bubble(bubble("It's 4:55 PM. On a Friday.").variant(Variant::Muted))
+                    ),
+                    iced::Element::from(
+                        message()
+                            .align(Align::End)
+                            .avatar(avatar("ME"))
+                            .bubble(bubble("It's a one-line change."))
+                            .footer("Delivered")
+                    ),
+                    iced::Element::from(
+                        message().avatar(avatar("R")).push(
+                            bubble_group([
+                                bubble("It's always a one-line change 😭.")
+                                    .variant(Variant::Muted)
+                                    .into(),
+                                bubble("Alright, let me take a look.")
+                                    .variant(Variant::Muted)
+                                    .reactions("👍")
+                                    .into(),
+                            ])
+                            ._boxed()
+                        )
+                    ),
+                    iced::Element::from(marker("Oliver is typing...")),
                 ]
-                .spacing(24))
+                .spacing(24)
+                ._boxed())
             ),
             example(
                 "Header and Footer",
                 sm(column![
-                    message()
-                        .header("Olivia")
-                        .bubble(bubble("I already checked the logs.").variant(Variant::Muted)),
-                    message()
-                        .align(Align::End)
-                        .bubble(bubble(
-                            "Send the report to the team. Ping @shadcn if you need help."
-                        ))
-                        .footer("Read Yesterday"),
+                    iced::Element::from(
+                        message()
+                            .header("Olivia")
+                            .bubble(bubble("I already checked the logs.").variant(Variant::Muted))
+                    ),
+                    iced::Element::from(
+                        message()
+                            .align(Align::End)
+                            .bubble(bubble(
+                                "Send the report to the team. Ping @shadcn if you need help."
+                            ))
+                            .footer("Read Yesterday")
+                    ),
                 ]
-                .spacing(32))
+                .spacing(32)
+                ._boxed())
             ),
             example(
                 "Actions",
                 sm(column![
-                    message()
-                        .bubble(
-                            bubble("The install failure is coming from the workspace package.")
-                                .variant(Variant::Muted)
-                        )
-                        .footer_content(row![
-                            ghost_icon(lucide::COPY, Size::Icon),
-                            ghost_icon(lucide::THUMBS_UP, Size::Icon),
-                            ghost_icon(lucide::THUMBS_DOWN, Size::Icon),
-                        ]),
-                    message()
-                        .align(Align::End)
-                        .bubble(bubble("Okay drop me a link. Taking a look..."))
-                        .footer_content(
-                            row![
-                                text("Failed to send")
-                                    .size(12)
-                                    .style(|theme: &iced::Theme| {
-                                        text::Style {
-                                            color: Some(
-                                                shadcn_iced::tokens(theme).palette.destructive,
-                                            ),
-                                        }
-                                    }),
-                                ghost_icon(lucide::REFRESH_CCW, Size::IconXs),
-                            ]
-                            .spacing(8)
-                            .align_y(iced::Center)
-                        ),
+                    iced::Element::from(
+                        message()
+                            .bubble(
+                                bubble("The install failure is coming from the workspace package.")
+                                    .variant(Variant::Muted)
+                            )
+                            .footer_content(
+                                row![
+                                    ghost_icon(lucide::COPY, Size::Icon),
+                                    ghost_icon(lucide::THUMBS_UP, Size::Icon),
+                                    ghost_icon(lucide::THUMBS_DOWN, Size::Icon),
+                                ]
+                                ._boxed()
+                            )
+                    ),
+                    iced::Element::from(
+                        message()
+                            .align(Align::End)
+                            .bubble(bubble("Okay drop me a link. Taking a look..."))
+                            .footer_content(
+                                row![
+                                    text("Failed to send")
+                                        .size(12)
+                                        .style(|theme: &iced::Theme| {
+                                            text::Style {
+                                                selection: None,
+                                                color: Some(
+                                                    shadcn_iced::tokens(theme).palette.destructive,
+                                                ),
+                                            }
+                                        }),
+                                    ghost_icon(lucide::REFRESH_CCW, Size::IconXs),
+                                ]
+                                .spacing(8)
+                                .align_y(iced::Center)
+                                ._boxed()
+                            )
+                    ),
                 ]
-                .spacing(32))
+                .spacing(32)
+                ._boxed())
             ),
             example(
                 "Attachment",
@@ -260,7 +291,7 @@ pub const MESSAGE: Page = Page {
                     .bubble(bubble("Here is the report you asked for."))),
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -281,47 +312,68 @@ pub const MARKER: Page = Page {
             example(
                 "Demo",
                 sm(column![
-                    marker("Switched to a new branch").icon(lucide::GIT_BRANCH),
-                    marker("Thinking...").spinner(),
-                    marker("Conversation compacted").variant(MarkerVariant::Separator),
-                    marker("Explored 4 files").icon(lucide::SEARCH),
+                    iced::Element::from(
+                        marker("Switched to a new branch").icon(lucide::GIT_BRANCH)
+                    ),
+                    iced::Element::from(marker("Thinking...").spinner()),
+                    iced::Element::from(
+                        marker("Conversation compacted").variant(MarkerVariant::Separator)
+                    ),
+                    iced::Element::from(marker("Explored 4 files").icon(lucide::SEARCH)),
                 ]
-                .spacing(32))
+                .spacing(32)
+                ._boxed())
             ),
             example(
                 "Variants",
                 sm(column![
-                    marker("A default marker for inline notes."),
-                    marker("A separator marker").variant(MarkerVariant::Separator),
-                    marker("A border marker for row boundaries.").variant(MarkerVariant::Border),
+                    iced::Element::from(marker("A default marker for inline notes.")),
+                    iced::Element::from(
+                        marker("A separator marker").variant(MarkerVariant::Separator)
+                    ),
+                    iced::Element::from(
+                        marker("A border marker for row boundaries.")
+                            .variant(MarkerVariant::Border)
+                    ),
                 ]
-                .spacing(32))
+                .spacing(32)
+                ._boxed())
             ),
             example(
                 "Status",
                 sm(column![
-                    marker("Compacting conversation").spinner(),
-                    marker("Running tests")
-                        .spinner()
-                        .variant(MarkerVariant::Separator),
+                    iced::Element::from(marker("Compacting conversation").spinner()),
+                    iced::Element::from(
+                        marker("Running tests")
+                            .spinner()
+                            .variant(MarkerVariant::Separator)
+                    ),
                 ]
-                .spacing(32))
+                .spacing(32)
+                ._boxed())
             ),
             example(
                 "With Icon",
                 sm(column![
-                    marker("Switched to a new branch").icon(lucide::GIT_BRANCH),
-                    marker("Explored 4 files")
-                        .icon(lucide::SEARCH)
-                        .variant(MarkerVariant::Separator),
-                    marker("Syncing completed")
-                        .icon(lucide::BOOK_OPEN_CHECK)
-                        .vertical(true),
+                    iced::Element::from(
+                        marker("Switched to a new branch").icon(lucide::GIT_BRANCH)
+                    ),
+                    iced::Element::from(
+                        marker("Explored 4 files")
+                            .icon(lucide::SEARCH)
+                            .variant(MarkerVariant::Separator)
+                    ),
+                    iced::Element::from(
+                        marker("Syncing completed")
+                            .icon(lucide::BOOK_OPEN_CHECK)
+                            .vertical(true)
+                    ),
                 ]
-                .spacing(48))
+                .spacing(48)
+                ._boxed())
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -347,74 +399,97 @@ pub const ATTACHMENT: Page = Page {
                         tile("desk-reference.jpg", "JPG · 1.1 MB"),
                         tile("office-reference.jpg", "JPG · 940 KB"),
                     ]),
-                    attachment("sales-dashboard.pdf")
-                        .spinner()
-                        .description("Uploading · 64%")
-                        .state(State::Uploading)
-                        .width(Fill)
-                        .action(attachment::remove_action(Message::Noop)),
-                    attachment("message-renderer.tsx")
-                        .icon(lucide::FILE_CODE)
-                        .description("TypeScript · 12 KB")
-                        .width(Fill)
-                        .action(attachment::remove_action(Message::Noop)),
+                    iced::Element::from(
+                        attachment("sales-dashboard.pdf")
+                            .spinner()
+                            .description("Uploading · 64%")
+                            .state(State::Uploading)
+                            .width(Fill)
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
+                    iced::Element::from(
+                        attachment("message-renderer.tsx")
+                            .icon(lucide::FILE_CODE)
+                            .description("TypeScript · 12 KB")
+                            .width(Fill)
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
                 ]
-                .spacing(12))
+                .spacing(12)
+                ._boxed())
             ),
             example(
                 "States",
                 sm(column![
-                    attachment("selected-file.pdf")
-                        .icon(lucide::CLOCK)
-                        .description("Ready to upload")
-                        .state(State::Idle)
-                        .width(Fill)
-                        .action(attachment::remove_action(Message::Noop)),
-                    attachment("design-system.zip")
-                        .spinner()
-                        .description("Uploading · 64%")
-                        .state(State::Uploading)
-                        .width(Fill)
-                        .action(attachment::remove_action(Message::Noop)),
-                    attachment("market-research.pdf")
-                        .icon(lucide::FILE_TEXT)
-                        .description("Processing document")
-                        .state(State::Processing)
-                        .width(Fill)
-                        .action(attachment::remove_action(Message::Noop)),
-                    attachment("financial-model.xlsx")
-                        .icon(lucide::FILE_WARNING)
-                        .description("Upload failed. Try again.")
-                        .state(State::Error)
-                        .width(Fill)
-                        .action(attachment::action(lucide::REFRESH_CW, Message::Noop))
-                        .action(attachment::remove_action(Message::Noop)),
-                    attachment("uploaded-report.pdf")
-                        .icon(lucide::CHECK)
-                        .description("Uploaded · 1.8 MB")
-                        .width(Fill)
-                        .action(attachment::remove_action(Message::Noop)),
+                    iced::Element::from(
+                        attachment("selected-file.pdf")
+                            .icon(lucide::CLOCK)
+                            .description("Ready to upload")
+                            .state(State::Idle)
+                            .width(Fill)
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
+                    iced::Element::from(
+                        attachment("design-system.zip")
+                            .spinner()
+                            .description("Uploading · 64%")
+                            .state(State::Uploading)
+                            .width(Fill)
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
+                    iced::Element::from(
+                        attachment("market-research.pdf")
+                            .icon(lucide::FILE_TEXT)
+                            .description("Processing document")
+                            .state(State::Processing)
+                            .width(Fill)
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
+                    iced::Element::from(
+                        attachment("financial-model.xlsx")
+                            .icon(lucide::FILE_WARNING)
+                            .description("Upload failed. Try again.")
+                            .state(State::Error)
+                            .width(Fill)
+                            .action(attachment::action(lucide::REFRESH_CW, Message::Noop))
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
+                    iced::Element::from(
+                        attachment("uploaded-report.pdf")
+                            .icon(lucide::CHECK)
+                            .description("Uploaded · 1.8 MB")
+                            .width(Fill)
+                            .action(attachment::remove_action(Message::Noop))
+                    ),
                 ]
-                .spacing(8))
+                .spacing(8)
+                ._boxed())
             ),
             example(
                 "Sizes",
                 sm(column![
-                    attachment::<Message>("Default attachment")
-                        .icon(lucide::FILE_TEXT)
-                        .description("PDF · 2.4 MB")
-                        .width(Fill),
-                    attachment::<Message>("Small attachment")
-                        .icon(lucide::FILE_TEXT)
-                        .description("PDF · 2.4 MB")
-                        .size(attachment::Size::Sm)
-                        .width(Fill),
-                    attachment::<Message>("Extra small attachment")
-                        .icon(lucide::FILE_TEXT)
-                        .size(attachment::Size::Xs)
-                        .width(Fill),
+                    iced::Element::from(
+                        attachment::<Message>("Default attachment")
+                            .icon(lucide::FILE_TEXT)
+                            .description("PDF · 2.4 MB")
+                            .width(Fill)
+                    ),
+                    iced::Element::from(
+                        attachment::<Message>("Small attachment")
+                            .icon(lucide::FILE_TEXT)
+                            .description("PDF · 2.4 MB")
+                            .size(attachment::Size::Sm)
+                            .width(Fill)
+                    ),
+                    iced::Element::from(
+                        attachment::<Message>("Extra small attachment")
+                            .icon(lucide::FILE_TEXT)
+                            .size(attachment::Size::Xs)
+                            .width(Fill)
+                    ),
                 ]
-                .spacing(12))
+                .spacing(12)
+                ._boxed())
             ),
             example(
                 "Group",
@@ -445,7 +520,7 @@ pub const ATTACHMENT: Page = Page {
                     .on_press(Message::Noop)),
             ),
         ]
-        .into()
+        ._boxed()
     },
 };
 
@@ -518,7 +593,9 @@ pub const MESSAGE_SCROLLER: Page = Page {
             sm(container(column![
                 header,
                 shadcn_iced::separator::separator(),
-                container(scroller).height(Fill),
+                container(iced::Element::from(scroller))
+                    .height(Fill)
+                    ._boxed(),
             ])
             .height(480)
             .style(|theme: &iced::Theme| {
@@ -529,7 +606,8 @@ pub const MESSAGE_SCROLLER: Page = Page {
                     border: shadcn_iced::style::ring_border(&t, t.radius_xl()),
                     ..Default::default()
                 }
-            })),
+            })
+            ._boxed()),
         )
     },
 };

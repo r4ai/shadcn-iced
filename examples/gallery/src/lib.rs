@@ -6,6 +6,7 @@ use shadcn_iced::prelude::*;
 use shadcn_iced::theme::{Accent, BaseColor, MenuAccent, MenuColor, Radius, ThemeColor};
 use shadcn_iced::{font, style, tokens};
 
+use iced::advanced::Widget as _;
 use iced::widget::{column, container, row, rule, space, text};
 use iced::{Element, Fill, Length, Task, Theme};
 use shadcn_iced::scroll_area::scroll_area as scrollable;
@@ -145,7 +146,7 @@ impl Gallery {
             Message::Customize(open) => self.customize = open,
             Message::CopyTheme => {
                 self.copied = true;
-                return iced::clipboard::write(customizer::code(self));
+                return iced::clipboard::write(customizer::code(self)).map(|_| Message::Noop);
             }
             Message::ResetTheme => {
                 let customize = self.customize;
@@ -215,18 +216,22 @@ impl Gallery {
         let header = row![
             text(page.title).size(style::text::SM).font(font::medium()),
             space::horizontal(),
-            shadcn_iced::button::button("Customize")
-                .icon(lucide::PALETTE)
+            iced::Element::from(
+                shadcn_iced::button::button("Customize")
+                    .icon(lucide::PALETTE)
+                    .variant(shadcn_iced::button::Variant::Outline)
+                    .size(shadcn_iced::button::Size::Sm)
+                    .on_press(Message::Customize(true))
+            ),
+            iced::Element::from(
+                shadcn_iced::button::icon_button(match self.mode {
+                    Mode::Light => lucide::MOON,
+                    Mode::Dark => lucide::SUN,
+                })
                 .variant(shadcn_iced::button::Variant::Outline)
-                .size(shadcn_iced::button::Size::Sm)
-                .on_press(Message::Customize(true)),
-            shadcn_iced::button::icon_button(match self.mode {
-                Mode::Light => lucide::MOON,
-                Mode::Dark => lucide::SUN,
-            })
-            .variant(shadcn_iced::button::Variant::Outline)
-            .size(shadcn_iced::button::Size::IconSm)
-            .on_press(Message::ToggleMode),
+                .size(shadcn_iced::button::Size::IconSm)
+                .on_press(Message::ToggleMode)
+            ),
         ]
         .spacing(8)
         .align_y(iced::Center)
@@ -242,24 +247,33 @@ impl Gallery {
             ]
             .spacing(8)
             .padding([32, 40])
-            .max_width(860),
+            .width(iced::Length::Fit.max(860)),
         )
         .width(Fill)
         .height(Fill);
 
         let main = shadcn_iced::sheet::sheet(
-            column![header, rule::horizontal(1).style(separator), content],
+            column![
+                header,
+                rule::horizontal(1).style(separator),
+                iced::Element::from(content)
+            ],
             self.customize,
         )
         .title("Customize")
         .description("Pick a style and color for your components.")
-        .content(scrollable(customizer::view(self)).height(Fill))
+        .content(iced::Element::from(
+            scrollable(customizer::view(self)).height(Fill),
+        ))
         .on_close(Message::Customize(false));
 
         // Smooth wheel scrolling (opted in), horizontal with `Shift`.
-        shadcn_iced::primitive::wheel(self.toasters(shadcn_iced::sidebar::layout(nav, main), true))
-            .smooth(true)
-            .into()
+        shadcn_iced::primitive::wheel(self.toasters(
+            shadcn_iced::sidebar::layout(nav, iced::Element::from(main)),
+            true,
+        ))
+        .smooth(true)
+        .into()
     }
 
     /// Shows the toasts of the Sonner and Toast pages on top of `content`,
@@ -278,11 +292,11 @@ impl Gallery {
             (&[][..], &[][..])
         };
 
-        let content = shadcn_iced::toast::toaster(content, base_toasts, |id| {
+        let content = shadcn_iced::toast::toaster(content.into(), base_toasts, |id| {
             Message::Demo(DemoMessage::CloseBaseToast(id))
         });
 
-        shadcn_iced::sonner::toaster(content, toasts, |id| {
+        shadcn_iced::sonner::toaster(iced::Element::from(content), toasts, |id| {
             Message::Demo(DemoMessage::DismissToast(id))
         })
         .into()
@@ -291,6 +305,7 @@ impl Gallery {
 
 pub fn muted(theme: &Theme) -> text::Style {
     text::Style {
+        selection: None,
         color: Some(tokens(theme).palette.muted_foreground),
     }
 }
@@ -352,9 +367,9 @@ pub fn example<'a>(
         // its examples to the left, which shows when one fills its width
         // up to a maximum (e.g. `w-full max-w-sm`).
         return if index == focus {
-            container(content.into()).center_x(Fill).into()
+            container(content.into()).center_x(Fill)._boxed()
         } else {
-            space().width(0).height(0).into()
+            space().width(0).height(0)._boxed()
         };
     }
 
@@ -385,14 +400,14 @@ pub fn example<'a>(
     ]
     .spacing(12)
     .padding([12, 0])
-    .into()
+    ._boxed()
 }
 
 /// Settings shared by the app and the snapshot renderer.
 pub fn settings() -> iced::Settings {
     iced::Settings {
         fonts: shadcn_iced::font::all(),
-        default_font: {
+        font: {
             shadcn_iced::font::set_sans(customizer::body_font());
             shadcn_iced::font::sans()
         },

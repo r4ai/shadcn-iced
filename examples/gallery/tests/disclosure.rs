@@ -2,8 +2,6 @@
 //! (`shadcn_iced::collapsible`), across rebuilds of the view.
 use iced::keyboard::{self, Key, key::Named};
 use iced::{Element, Event, Size, mouse, window};
-use iced_test::core::clipboard;
-use iced_test::core::renderer::Headless;
 use iced_test::core::widget::operation::{self, Operation};
 use iced_test::renderer::Renderer;
 use iced_test::runtime::user_interface::{Cache, UserInterface};
@@ -30,12 +28,11 @@ impl App {
     fn new(accept: bool) -> Self {
         shadcn_iced::animation::set_enabled(false);
 
-        let renderer = iced::futures::executor::block_on(Renderer::new(
-            shadcn_iced::font::sans(),
-            iced::Pixels(16.0),
-            Some("tiny-skia"),
-        ))
-        .expect("a headless renderer");
+        let renderer = Renderer::new(iced::advanced::renderer::Settings {
+            font: shadcn_iced::font::sans(),
+            text_size: iced::Pixels(16.0),
+            ..Default::default()
+        });
 
         Self {
             open: false,
@@ -66,13 +63,18 @@ impl App {
             event,
             Event::Window(window::Event::RedrawRequested(iced::time::Instant::now())),
         ] {
+            let mut bus = iced::advanced::shell::Bus::new();
             let _ = interface.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &[event],
                 mouse::Cursor::Unavailable,
                 &mut self.renderer,
-                &mut clipboard::Null,
-                &mut messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                messages.push(message);
+            }
         }
 
         self.cache = Some(interface.into_cache());

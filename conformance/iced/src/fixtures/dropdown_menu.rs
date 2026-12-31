@@ -19,7 +19,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         }),
         "destructive" => Fixture::new(|_| {
             dropdown_menu(
-                button("Destructive").variant(Variant::Outline),
+                iced::Element::from(button("Destructive").variant(Variant::Outline)),
                 menu()
                     .item(item("Edit").icon(lucide::PENCIL).on_select(Msg::Noop))
                     .item(item("Share").icon(lucide::SHARE).on_select(Msg::Noop))
@@ -41,7 +41,7 @@ fn basic(_: &Store) -> Element<'_, Msg> {
     let noop = |label| item(label).on_select(Msg::Noop);
 
     dropdown_menu(
-        button("Open").variant(Variant::Outline),
+        iced::Element::from(button("Open").variant(Variant::Outline)),
         menu()
             .label("My Account")
             .item(noop("Profile").shortcut("⇧⌘P"))
@@ -83,7 +83,11 @@ fn checkboxes(s: &Store) -> Element<'_, Msg> {
         // `w-40`
         .width(160.0);
 
-    dropdown_menu(button("Checkboxes").variant(Variant::Outline), menu).into()
+    dropdown_menu(
+        iced::Element::from(button("Checkboxes").variant(Variant::Outline)),
+        menu,
+    )
+    .into()
 }
 
 fn radio_group(s: &Store) -> Element<'_, Msg> {
@@ -102,7 +106,7 @@ fn radio_group(s: &Store) -> Element<'_, Msg> {
 
     // `w-32`
     dropdown_menu(
-        button("Radio Group").variant(Variant::Outline),
+        iced::Element::from(button("Radio Group").variant(Variant::Outline)),
         menu.width(128.0),
     )
     .into()

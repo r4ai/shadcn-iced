@@ -14,6 +14,9 @@ use shadcn_iced_core::icon::lucide;
 use shadcn_iced_core::primitive::Disclosure;
 use shadcn_iced_core::{Element, font, style};
 
+use iced::Renderer;
+use iced::Theme;
+use iced::advanced::Widget as _;
 use iced::widget::{Row, text};
 use iced::{Alignment, Length};
 
@@ -22,24 +25,24 @@ use iced::{Alignment, Length};
 /// shadcn/ui example. The content is shown `gap-2` below. For custom triggers, use [`custom`].
 pub fn collapsible<'a, Message: Clone + 'a>(
     title: impl Into<String>,
-    content: impl Into<Element<'a, Message>>,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Disclosure<'a, Message> {
     let title = title.into();
 
     let header = |title: String, expanded: bool| -> Element<'a, Message> {
-        Row::new()
-            .push(
-                text(title)
-                    .size(style::text::SM)
-                    .line_height(style::text::leading(style::text::SM))
-                    .font(font::semibold())
-                    .width(Length::Fill),
-            )
-            .push(trigger::<Message>(expanded))
-            .spacing(16)
-            .padding([0, 16])
-            .align_y(Alignment::Center)
-            .into()
+        Row::with_children([
+            text(title)
+                .size(style::text::SM)
+                .line_height(style::text::leading(style::text::SM))
+                .font(font::semibold())
+                .width(Length::Fill)
+                ._boxed(),
+            trigger::<Message>(expanded),
+        ])
+        .spacing(16)
+        .padding([0, 16])
+        .align_y(Alignment::Center)
+        ._boxed()
     };
 
     Disclosure::new(header(title.clone(), false), header(title, true), content).spacing(8.0)
@@ -58,9 +61,9 @@ fn trigger<'a, Message: Clone + 'a>(expanded: bool) -> Element<'a, Message> {
 
 /// Creates a collapsible with custom triggers for the closed and open states.
 pub fn custom<'a, Message: 'a>(
-    closed: impl Into<Element<'a, Message>>,
-    opened: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
+    closed: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    opened: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
+    content: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
 ) -> Disclosure<'a, Message> {
     Disclosure::new(closed, opened, content)
 }

@@ -15,6 +15,7 @@ use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::Renderer as _;
+use iced::advanced::Widget as _;
 use iced::advanced::renderer;
 use iced::advanced::text::{self as advanced_text, Renderer as _};
 use iced::{Background, Border, Color, Pixels, Point, Rectangle, Size, Theme, alignment, border};
@@ -151,7 +152,7 @@ impl<'a, Message: Clone + 'a> From<InputOtp<'a, Message>> for Element<'a, Messag
                     disabled,
                 );
             })
-            .into()
+            ._boxed()
     }
 }
 
@@ -308,6 +309,8 @@ fn draw(
                     align_y: alignment::Vertical::Center,
                     shaping: advanced_text::Shaping::Basic,
                     wrapping: advanced_text::Wrapping::None,
+                    ellipsis: advanced_text::Ellipsis::None,
+                    hint_factor: None,
                 },
                 content.center(),
                 p.foreground,

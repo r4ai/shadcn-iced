@@ -8,7 +8,6 @@ use iced::advanced::widget::{Id, Operation};
 use iced::keyboard::{self, key::Named};
 use iced::widget::column;
 use iced::{Element, Event, Font, Pixels, Point, Rectangle, Size, mouse, touch, window};
-use iced_test::core::renderer::Headless;
 use iced_test::runtime::user_interface::{Cache, UserInterface};
 use shadcn_iced::button::button;
 use shadcn_iced::primitive::{Focus, tab_order};
@@ -45,8 +44,8 @@ struct App {
 impl App {
     fn view(&self) -> Element<'static, Message> {
         let page = column![
-            button("Open").on_press(Message::Open),
-            button("Page").on_press(Message::Page),
+            iced::Element::from(button("Open").on_press(Message::Open)),
+            iced::Element::from(button("Page").on_press(Message::Page)),
         ]
         .spacing(8)
         .padding(20);
@@ -55,10 +54,10 @@ impl App {
             Kind::PopoverAlertDialog => {
                 let page = column![
                     shadcn_iced::popover::popover(
-                        button("Menu").on_press(Message::Page),
-                        button("Delete…").on_press(Message::Open),
+                        iced::Element::from(button("Menu").on_press(Message::Page)),
+                        iced::Element::from(button("Delete…").on_press(Message::Open)),
                     ),
-                    button("Page").on_press(Message::Page),
+                    iced::Element::from(button("Page").on_press(Message::Page)),
                 ]
                 .spacing(8)
                 .padding(20);
@@ -70,25 +69,36 @@ impl App {
                     .into()
             }
             Kind::Rows => {
-                let mut page = column![].spacing(8).padding(20);
+                let mut page: iced::widget::Column<iced::Element<'static, Message>> =
+                    column![].spacing(8).padding(20);
 
                 if self.first_row {
-                    page = page.push(button("Delete row 1").on_press(Message::Open));
+                    page = page.push(iced::Element::from(
+                        button("Delete row 1").on_press(Message::Open),
+                    ));
                 }
 
-                let page = page.push(button("Delete row 2").on_press(Message::Open));
+                let page = page.push(iced::Element::from(
+                    button("Delete row 2").on_press(Message::Open),
+                ));
 
                 shadcn_iced::dialog::dialog(page, self.open)
                     .title("Delete the row?")
-                    .content(button("Keep").on_press(Message::Close))
-                    .footer(button("Delete").on_press(Message::Remove))
+                    .content(iced::Element::from(button("Keep").on_press(Message::Close)))
+                    .footer(iced::Element::from(
+                        button("Delete").on_press(Message::Remove),
+                    ))
                     .on_close(Message::Close)
                     .into()
             }
             Kind::Dialog => shadcn_iced::dialog::dialog(page, self.open)
                 .title("Edit profile")
-                .content(button("First").on_press(Message::Action))
-                .footer(button("Save").on_press(Message::Action))
+                .content(iced::Element::from(
+                    button("First").on_press(Message::Action),
+                ))
+                .footer(iced::Element::from(
+                    button("Save").on_press(Message::Action),
+                ))
                 .on_close(Message::Close)
                 .into(),
             Kind::AlertDialog => shadcn_iced::alert_dialog::alert_dialog(page, self.open)
@@ -99,7 +109,9 @@ impl App {
             Kind::Drawer => shadcn_iced::drawer::drawer(page, self.open)
                 .title("Move Goal")
                 .description("Set your daily activity goal.")
-                .content(button("Submit").on_press(Message::Action))
+                .content(iced::Element::from(
+                    button("Submit").on_press(Message::Action),
+                ))
                 .on_close(Message::Close)
                 .into(),
         };
@@ -135,12 +147,11 @@ impl Harness {
     fn new(kind: Kind, open: bool) -> Self {
         shadcn_iced::animation::set_enabled(false);
 
-        let renderer = iced_test::futures::futures::executor::block_on(iced::Renderer::new(
-            Font::with_name("Fira Sans"),
-            Pixels(16.0),
-            None,
-        ))
-        .expect("a headless renderer");
+        let renderer = iced::Renderer::new(iced::advanced::renderer::Settings {
+            font: Font::new("Fira Sans"),
+            text_size: Pixels(16.0),
+            ..Default::default()
+        });
 
         let mut harness = Self {
             app: App {
@@ -181,13 +192,18 @@ impl Harness {
         let mut messages = Vec::new();
 
         self.with_ui(|ui, harness| {
+            let mut bus = iced::advanced::shell::Bus::new();
             let _ = ui.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &events,
                 harness.cursor,
                 &mut harness.renderer,
-                &mut iced::advanced::clipboard::Null,
-                &mut messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                messages.push(message);
+            }
         });
 
         for message in &messages {
@@ -202,15 +218,20 @@ impl Harness {
         let mut messages = Vec::new();
 
         self.with_ui(|ui, harness| {
+            let mut bus = iced::advanced::shell::Bus::new();
             let _ = ui.update(
+                &iced::window::Headless,
+                &iced::advanced::shell::Waker::noop(),
                 &[Event::Window(
                     window::Event::RedrawRequested(Instant::now()),
                 )],
                 harness.cursor,
                 &mut harness.renderer,
-                &mut iced::advanced::clipboard::Null,
-                &mut messages,
+                &mut bus,
             );
+            for (message, _) in bus.drain() {
+                messages.push(message);
+            }
         });
 
         self.messages.extend(messages);
@@ -342,8 +363,13 @@ impl Operation for FindText {
         operate(self);
     }
 
-    fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &str) {
-        if text == self.label && self.bounds.is_none() {
+    fn text(
+        &mut self,
+        _id: Option<&Id>,
+        bounds: Rectangle,
+        text: &mut dyn iced::advanced::widget::operation::Text,
+    ) {
+        if text.text() == self.label && self.bounds.is_none() {
             self.bounds = Some(bounds);
         }
     }

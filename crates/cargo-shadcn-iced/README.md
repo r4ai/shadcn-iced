@@ -58,7 +58,7 @@ enum Message {
 }
 
 fn view(_state: &()) -> iced::Element<'_, Message> {
-    iced::widget::center(button("Save").on_press(Message::Save)).into()
+    iced::widget::center(button("Save").on_press(Message::Save))._boxed()
 }
 
 fn main() -> iced::Result {

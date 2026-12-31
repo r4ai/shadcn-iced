@@ -12,7 +12,7 @@
 //! # #[derive(Clone)] enum Message { Profile }
 //! # fn view<'a>() -> iced::Element<'a, Message> {
 //! dropdown_menu(
-//!     button("Open").variant(Variant::Outline),
+//!     iced::Element::from(button("Open").variant(Variant::Outline)),
 //!     menu().label("My Account").separator().item(item("Profile").on_select(Message::Profile)),
 //! )
 //! .into()
@@ -20,6 +20,7 @@
 //! ```
 use super::menu::{Kind, Menu};
 
+use iced::{Renderer, Theme};
 use shadcn_iced_core::primitive::{Align, Anchored, Side};
 use shadcn_iced_core::{Element, style, tokens};
 
@@ -35,13 +36,13 @@ use shadcn_iced_core::{Element, style, tokens};
 /// focus ring of a button (`rounded-lg`) is drawn around the trigger; use
 /// [`Anchored::focus_ring`] to change it.
 pub fn dropdown_menu<'a, Message: Clone + 'a>(
-    trigger: impl Into<Element<'a, Message>>,
+    trigger: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     menu: Menu<'a, Message>,
 ) -> Anchored<'a, Message> {
     let menu = menu.kind(Kind::Dropdown);
     let anchor_width = menu.anchor_min_width();
 
-    let anchored = Anchored::new(trigger, menu)
+    let anchored = Anchored::new(trigger, Element::from(menu))
         .side(Side::Bottom)
         .align(Align::Start)
         .offset(4.0)

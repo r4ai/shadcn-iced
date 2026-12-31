@@ -1,5 +1,6 @@
 //! The keyboard and touch of the calendar, like react-day-picker: the days
 //! are one tab stop, and the keys move the focus between them.
+use iced::advanced::Widget as _;
 use iced::keyboard::{self, Key, key::Named};
 use iced::widget::container;
 use iced::{Element, Event, touch};
@@ -37,7 +38,7 @@ fn simulator(view: impl Into<Element<'static, Message>>) -> Simulator<'static, M
     Simulator::with_size(
         iced::Settings::default(),
         (700.0, 500.0),
-        shadcn_iced::primitive::tab_order(container(view).padding(20)),
+        shadcn_iced::primitive::tab_order(container(view.into()).padding(20)._boxed()),
     )
 }
 

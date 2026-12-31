@@ -37,11 +37,12 @@ use super::pointer::{self, Pointer};
 use super::tab;
 use crate::animation::{self, Easing, Fade, Transition};
 
+use iced::advanced::Shell;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
+use iced::advanced::shell::Invalidation;
 use iced::advanced::widget::operation::{Focusable, focusable};
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
-use iced::advanced::{Clipboard, Shell};
 use iced::time::{Duration, Instant};
 use iced::widget::container;
 use iced::{
@@ -754,10 +755,15 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
 
     /// The area that expands the toasts when hovered: the visible toasts
     /// (leaving ones included) and, when expanded, the gaps between them.
+    ///
+    /// `children` is the toasts' `tree.children`: HEAD derives each
+    /// toast's layout from its stored size/translation, so the tree is
+    /// needed alongside the (owned) `layout`.
     fn is_hovered(
         &self,
         state: &State,
-        layout: Layout<'_>,
+        layout: Layout,
+        children: &[Tree],
         cursor: mouse::Cursor,
         now: Instant,
     ) -> bool {
@@ -771,8 +777,8 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
 
         self.toasts
             .iter()
-            .zip(layout.children())
-            .any(|(toast, layout)| {
+            .zip(layout.iter(children))
+            .any(|(toast, (layout, _))| {
                 let entry = &state.entries[&toast.id];
                 let Some(index) = live.iter().position(|id| *id == toast.id) else {
                     return false;
@@ -805,12 +811,13 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     fn hover(
         &self,
         state: &mut State,
-        layout: Layout<'_>,
+        layout: Layout,
+        children: &[Tree],
         cursor: mouse::Cursor,
         now: Instant,
         shell: &mut Shell<'_, Message>,
     ) {
-        let hovered = self.is_hovered(state, layout, cursor, now);
+        let hovered = self.is_hovered(state, layout, children, cursor, now);
         let expanded = hovered
             // Swiping a toast out of the stack, or moving the focus through
             // it, keeps it expanded.
@@ -967,28 +974,28 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     }
 
     /// Runs `operation` over the content of the toasts `ids`, newest first.
+    ///
+    /// HEAD's `operate` needs a viewport and this helper has none to give,
+    /// so the toaster's own bounds (`layout.bounds()`) are passed inside.
     fn operate_on(
         &mut self,
         children: &mut [Tree],
-        layout: Layout<'_>,
+        layout: Layout,
         renderer: &Renderer,
         ids: &[u64],
         operation: &mut dyn Operation,
     ) where
         Renderer: iced::advanced::Renderer,
     {
-        for ((toast, tree), layout) in self
-            .toasts
-            .iter_mut()
-            .zip(children)
-            .zip(layout.children())
-            .rev()
+        let viewport = layout.bounds();
+
+        for (toast, (child_layout, child_tree)) in
+            self.toasts.iter_mut().zip(layout.iter_mut(children)).rev()
         {
             if ids.contains(&toast.id) {
                 toast
                     .content
-                    .as_widget_mut()
-                    .operate(tree, layout, renderer, operation);
+                    .operate(child_tree, child_layout, &viewport, renderer, operation);
             }
         }
     }
@@ -997,7 +1004,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     fn focused(
         &mut self,
         children: &mut [Tree],
-        layout: Layout<'_>,
+        layout: Layout,
         renderer: &Renderer,
         ids: &[u64],
     ) -> Option<u64>
@@ -1018,7 +1025,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
         now: Instant,
@@ -1077,7 +1084,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 && (key == &keyboard::Key::Named(keyboard::key::Named::Escape)
                     || tab::tab_pressed(event).is_some())
             {
-                self.hover(state, layout, pointer::hover(cursor), now, shell);
+                self.hover(state, layout, children, pointer::hover(cursor), now, shell);
             }
 
             return;
@@ -1104,7 +1111,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 state.tick(now);
                 state.focused = false;
                 self.remove(state, id, false, now, shell);
-                self.hover(state, layout, pointer::hover(cursor), now, shell);
+                self.hover(state, layout, children, pointer::hover(cursor), now, shell);
                 shell.capture_event();
             }
             // Tab moves through the toasts, newest first; past the last
@@ -1150,7 +1157,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
 
                         state.tick(now);
                         state.focused = false;
-                        self.hover(state, layout, pointer::hover(cursor), now, shell);
+                        self.hover(state, layout, children, pointer::hover(cursor), now, shell);
                     }
                 }
 
@@ -1239,6 +1246,10 @@ impl Operation for FocusAt {
     }
 }
 
+impl<'a, Message, Theme, Renderer> iced::advanced::widget::Meta
+    for Toaster<'a, Message, Theme, Renderer>
+{
+}
 impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Toaster<'a, Message, Theme, Renderer>
 where
@@ -1261,20 +1272,15 @@ where
         })
     }
 
-    fn children(&self) -> Vec<Tree> {
-        self.toasts
-            .iter()
-            .map(|toast| Tree::new(&toast.content))
-            .collect()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
+    fn diff(&mut self, tree: &mut Tree) {
         let state = tree.state.downcast_mut::<State>();
         let ids: Vec<u64> = self.toasts.iter().map(|toast| toast.id).collect();
 
         // The toasts are keyed by id, so that removing one keeps the state
-        // of the others.
-        if state.ids != ids {
+        // of the others. A fresh tree (whose state was seeded with the ids
+        // in `state()`) still has no children: HEAD's `Tree::new` does not
+        // diff, so rebuild then too.
+        if state.ids != ids || tree.children.len() != self.toasts.len() {
             let mut previous: HashMap<u64, Tree> =
                 state.ids.drain(..).zip(tree.children.drain(..)).collect();
 
@@ -1298,8 +1304,8 @@ where
             state.ids = ids;
         }
 
-        for (toast, tree) in self.toasts.iter().zip(&mut tree.children) {
-            tree.diff(&toast.content);
+        for (toast, child) in self.toasts.iter_mut().zip(&mut tree.children) {
+            child.diff(&mut toast.content);
         }
     }
 
@@ -1307,32 +1313,21 @@ where
         Size::new(Length::Shrink, Length::Shrink)
     }
 
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         let state = tree.state.downcast_mut::<State>();
-        let limits = layout::Limits::new(Size::ZERO, Size::new(limits.max().width, f32::INFINITY));
+        let limits = layout::Limits::new(Size::ZERO, Size::new(limits.max.width, f32::INFINITY));
 
-        let nodes: Vec<layout::Node> = self
-            .toasts
-            .iter_mut()
-            .zip(&mut tree.children)
-            .map(|(toast, tree)| {
-                toast
-                    .content
-                    .as_widget_mut()
-                    .layout(tree, renderer, &limits)
-            })
-            .collect();
+        let mut sizes: Vec<Size> = Vec::with_capacity(self.toasts.len());
+
+        for (toast, child) in self.toasts.iter_mut().zip(&mut tree.children) {
+            toast.content.layout(child, renderer, &limits);
+            sizes.push(child.size);
+        }
 
         let mut width: f32 = 0.0;
         let mut height = 0.0;
 
-        for (toast, node) in self.toasts.iter().zip(&nodes) {
-            let size = node.size();
+        for (toast, size) in self.toasts.iter().zip(&sizes) {
             let entry = state.entries.entry(toast.id).or_insert_with(Entry::new);
 
             entry.height = size.height;
@@ -1352,40 +1347,36 @@ where
 
         // Every toast is anchored to the edge (`position: absolute;
         // bottom: 0`) and moved by its transformation.
-        let nodes = nodes
-            .into_iter()
-            .map(|node| {
-                let y = match self.edge {
-                    Edge::Top => 0.0,
-                    Edge::Bottom => height - node.size().height,
-                };
+        for (child, size) in tree.children.iter_mut().zip(&sizes) {
+            let y = match self.edge {
+                Edge::Top => 0.0,
+                Edge::Bottom => height - size.height,
+            };
 
-                node.move_to(Point::new(0.0, y))
-            })
-            .collect();
+            child.translation = Vector::new(0.0, y);
+        }
 
-        layout::Node::with_children(Size::new(width, height), nodes)
+        tree.size = Size::new(width, height);
     }
 
     fn operate(
         &mut self,
         tree: &mut Tree,
-        layout: Layout<'_>,
+        layout: Layout,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
         // Newest first, the order of sonner's list and of the focus.
-        for ((toast, tree), layout) in self
+        for (toast, (child_layout, child_tree)) in self
             .toasts
             .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
+            .zip(layout.iter_mut(&mut tree.children))
             .rev()
         {
             toast
                 .content
-                .as_widget_mut()
-                .operate(tree, layout, renderer, operation);
+                .operate(child_tree, child_layout, viewport, renderer, operation);
         }
     }
 
@@ -1393,10 +1384,9 @@ where
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
@@ -1416,8 +1406,8 @@ where
         let cursors: Vec<mouse::Cursor> = self
             .toasts
             .iter()
-            .zip(layout.children())
-            .map(|(toast, child_layout)| {
+            .zip(layout.iter(&tree.children))
+            .map(|(toast, (child_layout, _))| {
                 let interactive = state.drag.is_none()
                     && state.entries.get(&toast.id).is_some_and(|entry| {
                         live.iter()
@@ -1439,23 +1429,30 @@ where
         let mut actions = Vec::new();
         let mut captured = false;
 
-        for (((toast, child), child_layout), cursor) in self
+        for ((toast, (child_layout, child)), cursor) in self
             .toasts
             .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
+            .zip(layout.iter_mut(&mut tree.children))
             .zip(cursors)
         {
-            let mut messages = Vec::new();
-            let mut inner = Shell::new(&mut messages);
+            let toast_id = toast.id;
 
-            toast.content.as_widget_mut().update(
+            // TODO(port): HEAD shells are built from a `Bus` (via
+            // `shell.local`) and expose invalidation as one `Invalidation`
+            // value instead of `is_layout_invalid`/`are_widgets_invalid`;
+            // clipboard requests now travel through the shell instead of a
+            // shared `clipboard` parameter, so they are merged here too.
+            // Messages are drained from the bus (receipts dropped, as no
+            // tracking was kept before).
+            let mut bus = iced::advanced::shell::Bus::<Action<Message>>::new();
+            let mut inner = shell.local(&mut bus);
+
+            toast.content.update(
                 child,
                 event,
                 child_layout,
                 cursor,
                 renderer,
-                clipboard,
                 &mut inner,
                 viewport,
             );
@@ -1464,16 +1461,19 @@ where
                 captured = true;
                 shell.capture_event();
             }
-            if inner.is_layout_invalid() {
-                shell.invalidate_layout();
-            }
-            if inner.are_widgets_invalid() {
-                shell.invalidate_widgets();
+            match inner.invalidation() {
+                Invalidation::Widgets => shell.invalidate_widgets(),
+                Invalidation::Layout(_) => shell.invalidate_layout(),
+                Invalidation::Overlay => shell.invalidate_overlay(),
+                Invalidation::None => {}
             }
             shell.request_redraw_at(inner.redraw_request());
             shell.input_method_mut().merge(inner.input_method());
+            shell.clipboard_mut().merge(inner.clipboard_mut());
 
-            actions.extend(messages.into_iter().map(|action| (toast.id, action)));
+            drop(inner);
+
+            actions.extend(bus.drain().map(|(action, _receipt)| (toast_id, action)));
         }
 
         for (id, action) in actions {
@@ -1504,7 +1504,14 @@ where
                 state.focused = focused;
 
                 if !focused {
-                    self.hover(state, layout, pointer::hover(cursor), now, shell);
+                    self.hover(
+                        state,
+                        layout,
+                        &tree.children,
+                        pointer::hover(cursor),
+                        now,
+                        shell,
+                    );
                 }
 
                 shell.request_redraw();
@@ -1527,14 +1534,21 @@ where
                 // A finger moving over the toasts swipes them, or scrolls:
                 // like touch events on the web, it does not hover them.
                 if moved == Pointer::Mouse {
-                    self.hover(state, layout, cursor, now, shell);
+                    self.hover(state, layout, &tree.children, cursor, now, shell);
                 }
             }
-            Some(Input::Left) => self.hover(state, layout, mouse::Cursor::Unavailable, now, shell),
+            Some(Input::Left) => self.hover(
+                state,
+                layout,
+                &tree.children,
+                mouse::Cursor::Unavailable,
+                now,
+                shell,
+            ),
             Some(Input::Pressed(pressed, position)) => {
                 if state.press.is_some() {
                     // Another finger, while the first one swipes.
-                } else if self.is_hovered(state, layout, cursor, now) {
+                } else if self.is_hovered(state, layout, &tree.children, cursor, now) {
                     state.tick(now);
                     state.press = Some(pressed);
 
@@ -1543,9 +1557,9 @@ where
                         let target = self
                             .toasts
                             .iter()
-                            .zip(layout.children())
+                            .zip(layout.iter(&tree.children))
                             .rev()
-                            .find(|(toast, child_layout)| {
+                            .find(|(toast, (child_layout, _))| {
                                 let entry = &state.entries[&toast.id];
                                 let Some(index) = live.iter().position(|id| *id == toast.id) else {
                                     return false;
@@ -1574,7 +1588,14 @@ where
                 } else if pressed != Pointer::Mouse {
                     // A tap elsewhere is how a finger leaves the toasts
                     // (the `mouseleave` mobile browsers emulate).
-                    self.hover(state, layout, mouse::Cursor::Unavailable, now, shell);
+                    self.hover(
+                        state,
+                        layout,
+                        &tree.children,
+                        mouse::Cursor::Unavailable,
+                        now,
+                        shell,
+                    );
                 }
             }
             Some(Input::Released(released)) if state.press == Some(released) => {
@@ -1585,7 +1606,7 @@ where
                 // A finger lifted over the toasts tapped them: they expand,
                 // as a tap emulates `mouseenter` on mobile browsers; lifted
                 // elsewhere, after a swipe, it left them.
-                self.hover(state, layout, cursor, now, shell);
+                self.hover(state, layout, &tree.children, cursor, now, shell);
             }
             _ => {}
         }
@@ -1656,7 +1677,7 @@ where
         renderer: &mut Renderer,
         theme: &Theme,
         style: &renderer::Style,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
@@ -1667,12 +1688,7 @@ where
         let live = self.live(state);
 
         // Oldest first, so that the newest toast is on top (`--z-index`).
-        for ((toast, child), child_layout) in self
-            .toasts
-            .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
-        {
+        for (toast, (child_layout, child)) in self.toasts.iter().zip(layout.iter(&tree.children)) {
             let Some(entry) = state.entries.get(&toast.id) else {
                 continue;
             };
@@ -1763,7 +1779,7 @@ where
             };
 
             renderer.with_transformation(placement.content, |renderer| {
-                toast.content.as_widget().draw(
+                toast.content.draw(
                     child,
                     renderer,
                     theme,
@@ -1779,7 +1795,7 @@ where
     fn mouse_interaction(
         &self,
         tree: &Tree,
-        layout: Layout<'_>,
+        layout: Layout,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
         renderer: &Renderer,
@@ -1796,9 +1812,8 @@ where
 
         self.toasts
             .iter()
-            .zip(&tree.children)
-            .zip(layout.children())
-            .filter_map(|((toast, child), child_layout)| {
+            .zip(layout.iter(&tree.children))
+            .filter_map(|(toast, (child_layout, child))| {
                 let entry = state.entries.get(&toast.id)?;
                 let index = live.iter().position(|id| *id == toast.id)?;
 
@@ -1808,7 +1823,7 @@ where
 
                 let placement = self.placement(entry, child_layout.bounds(), anchor, now);
 
-                Some(toast.content.as_widget().mouse_interaction(
+                Some(toast.content.mouse_interaction(
                     child,
                     child_layout,
                     cursor * placement.content.inverse(),
@@ -1829,7 +1844,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     fn from(toaster: Toaster<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(toaster)
+        toaster._boxed()
     }
 }
 
@@ -1888,34 +1903,34 @@ mod tests {
     #[cfg(debug_assertions)]
     #[test]
     fn the_hotkey_without_controls_lets_the_keyboard_collapse_the_toasts() {
-        use iced::advanced::clipboard;
         use iced::widget::Space;
 
         type Toasts = Toaster<'static, (), iced::Theme, ()>;
 
         let toasts = (1..=2)
-            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)))
+            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)._boxed()))
             .collect();
         let mut toaster: Toasts = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
             keyboard::Key::Character("t".into()),
             keyboard::Modifiers::ALT,
         ));
-        let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
+        let mut tree = Tree::new(&toaster);
         let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
         let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
 
         let send = |toaster: &mut Toasts, tree: &mut Tree, event: Event| {
-            let node = toaster.layout(tree, &(), &limits);
-            let mut messages = Vec::new();
-            let mut shell = Shell::new(&mut messages);
+            toaster.layout(tree, &(), &limits);
+
+            let window = iced::window::Headless;
+            let mut bus = iced::advanced::shell::Bus::<()>::new();
+            let mut shell = Shell::new(&window, iced::advanced::shell::Waker::noop(), &mut bus);
 
             toaster.update(
                 tree,
                 &event,
-                Layout::new(&node),
+                Layout::new(tree.size),
                 mouse::Cursor::Unavailable,
                 &(),
-                &mut clipboard::Null,
                 &mut shell,
                 &viewport,
             );

@@ -1,5 +1,6 @@
 use super::Fixture;
 use crate::store::Msg;
+use iced::advanced::Widget as _;
 
 use shadcn_iced::button::{Variant, icon_button};
 use shadcn_iced::prelude::lucide;
@@ -80,5 +81,5 @@ fn medium(value: &'static str) -> Element<'static, Msg> {
         .line_height(iced::Pixels(20.0))
         .wrapping(text::Wrapping::None)
         .font(shadcn_iced::font::medium())
-        .into()
+        ._boxed()
 }

@@ -23,6 +23,8 @@ use shadcn_iced_core::primitive::Layer;
 use shadcn_iced_core::primitive::toaster::{self as stack, Action, Direction, Edge, Hotkey};
 use shadcn_iced_core::{Element, font, style, tokens};
 
+use iced::Renderer;
+use iced::advanced::Widget as _;
 use iced::keyboard::{Key, Modifiers};
 use iced::time::Duration;
 use iced::widget::{Column, Row, container, text};
@@ -158,12 +160,12 @@ pub struct Toaster<'a, Message> {
 
 /// Displays `toasts` over `base`, which is usually the root of your view.
 pub fn toaster<'a, Message: Clone + 'a>(
-    base: impl Into<Element<'a, Message>>,
+    base: impl iced::advanced::widget::Widget<Message, Theme, Renderer> + 'a,
     toasts: &[Toast<Message>],
     on_dismiss: impl Fn(u64) -> Message + 'a,
 ) -> Toaster<'a, Message> {
     Toaster {
-        base: base.into(),
+        base: base._boxed(),
         toasts: toasts.to_vec(),
         on_dismiss: Box::new(on_dismiss),
         position: Position::BottomRight,
@@ -219,25 +221,31 @@ fn view<'a, Message: Clone + 'a>(
     let icon = toast.kind.icon().map(|icon| {
         container(icon.sized(16).style(|theme: &Theme| text::Style {
             color: Some(tokens(theme).palette.popover_foreground),
+            selection: None,
         }))
         .padding(Padding::ZERO.left(-3.0).right(4))
     });
 
-    let body = Column::new()
-        .push(
-            text(toast.title.clone())
-                .size(13)
-                .font(font::medium())
-                .line_height(1.5),
-        )
-        .push(toast.description.clone().map(|description| {
+    let mut body_children: Vec<Element<'a, Action<Message>>> = vec![
+        text(toast.title.clone())
+            .size(13)
+            .font(font::medium())
+            .line_height(1.5)
+            ._boxed(),
+    ];
+    if let Some(description) = toast.description.clone() {
+        body_children.push(
             text(description)
                 .size(13)
                 .line_height(1.4)
                 .style(|theme: &Theme| text::Style {
                     color: Some(tokens(theme).palette.muted_foreground),
+                    selection: None,
                 })
-        }))
+                ._boxed(),
+        );
+    }
+    let body = Column::with_children(body_children)
         .spacing(2)
         .width(Length::Fill);
 
@@ -254,19 +262,26 @@ fn view<'a, Message: Clone + 'a>(
             .on_press(Action::Dismiss)
     });
 
+    let mut row_children: Vec<Element<'a, Action<Message>>> = Vec::new();
+    if let Some(icon) = icon {
+        row_children.push(icon._boxed());
+    }
+    row_children.push(body._boxed());
+    if let Some(action) = action {
+        row_children.push(Element::from(action));
+    }
+    if let Some(close) = close {
+        row_children.push(Element::from(close));
+    }
     container(
-        Row::new()
-            .push(icon)
-            .push(body)
-            .push(action)
-            .push(close)
+        Row::with_children(row_children)
             .spacing(6)
             .align_y(Alignment::Center),
     )
     .padding(16)
     // `--width`
     .width(356)
-    .into()
+    ._boxed()
 }
 
 /// The style of a toast.
@@ -290,6 +305,7 @@ fn toast_style(theme: &Theme) -> container::Style {
 
 impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message> {
     fn from(toaster: Toaster<'a, Message>) -> Self {
+        use iced::advanced::Widget as _;
         use iced::alignment::{Horizontal, Vertical};
 
         let open = !toaster.toasts.is_empty();
@@ -342,6 +358,6 @@ impl<'a, Message: Clone + 'a> From<Toaster<'a, Message>> for Element<'a, Message
             .align_y(align_y)
             // sonner's `--offset: 24px`
             .padding(24)
-            .into()
+            ._boxed()
     }
 }
