@@ -1,8 +1,10 @@
 //! The leading icon of an input: next to the text, and part of the field for
 //! the pointer.
 use iced::advanced::Widget as _;
+use iced::advanced::shell::{Bus, Waker};
 use iced::widget::container;
-use iced::{Element, Point, Rectangle, Size};
+use iced::{Element, Event, Point, Rectangle, Size, mouse, window};
+use iced_test::runtime::{UserInterface, user_interface};
 use iced_test::simulator::{self, Simulator};
 use shadcn_iced::icon::lucide;
 use shadcn_iced::input::{Input, input};
@@ -83,4 +85,47 @@ fn a_press_on_the_icon_focuses_the_input() {
     let _ = ui.typewrite("9");
 
     assert_eq!(ui.into_messages().collect::<Vec<_>>(), ["9"]);
+}
+
+#[test]
+fn an_input_stays_focused_when_its_icon_comes_and_goes() {
+    shadcn_iced::animation::set_enabled(false);
+
+    let field = |icon: bool| -> Element<'static, String> {
+        let input = input("Start time", "").on_input(|value| value);
+
+        if icon {
+            input.icon(lucide::CLOCK_2).into()
+        } else {
+            input.into()
+        }
+    };
+
+    for icon in [false, true] {
+        let mut renderer = iced::Renderer::new(iced::advanced::renderer::Settings::default());
+        let mut cache = user_interface::Cache::default();
+        let mut messages = Vec::new();
+
+        // Focus the input, then type in the view built next.
+        let press: Vec<Event> = simulator::click().collect();
+        let key: Vec<Event> = simulator::typewrite("9").collect();
+
+        for (icon, events) in [(icon, press), (!icon, key)] {
+            let mut ui = UserInterface::build(field(icon), SIZE, cache, &mut renderer);
+            let mut bus = Bus::new();
+
+            let _ = ui.update(
+                &window::Headless,
+                &Waker::noop(),
+                &events,
+                mouse::Cursor::Available(Point::new(100.0, 16.0)),
+                &mut renderer,
+                &mut bus,
+            );
+            messages.extend(bus);
+            cache = ui.into_cache();
+        }
+
+        assert_eq!(messages, ["9"], "with the icon first: {icon}");
+    }
 }

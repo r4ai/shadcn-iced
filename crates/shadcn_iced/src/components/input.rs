@@ -158,10 +158,6 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
     /// The keys pressed while a text is composed with an IME (the Japanese
     /// one, for example) are left to the IME (see [`composition`]).
     pub fn into_adaptive(mut self) -> Element<'a, Message> {
-        let Some(icon) = self.icon.take() else {
-            return self.into_field();
-        };
-
         let padding = self.padding;
         let opacity = if self.enabled {
             1.0
@@ -169,26 +165,32 @@ impl<'a, Message: Clone + 'a> Input<'a, Message> {
             style::DISABLED_OPACITY
         };
 
-        let icon = container(
-            icon.sized(ICON_SIZE)
-                .style(move |theme: &Theme| text::Style {
-                    color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
-                    selection: None,
-                }),
-        )
-        .padding(padding)
-        .center_y(Length::Fill);
+        let icon = self.icon.take().map(|icon| {
+            container(
+                icon.sized(ICON_SIZE)
+                    .style(move |theme: &Theme| text::Style {
+                        color: Some(alpha(tokens(theme).palette.muted_foreground, opacity)),
+                        selection: None,
+                    }),
+            )
+            .padding(padding)
+            .center_y(Length::Fill)
+            ._boxed()
+        });
 
         // The text input of iced has no icon: it leaves room for this one,
         // drawn over it, which lets the pointer through.
-        let field = self
-            .padding(padding.left(padding.left + ICON_SIZE + ICON_SPACING))
-            .into_field();
+        if icon.is_some() {
+            self = self.padding(padding.left(padding.left + ICON_SIZE + ICON_SPACING));
+        }
 
+        let field = self.into_field();
         // A stack does not fill the available width as its content does.
         let width = field.size().width;
 
-        Stack::with_children([field, icon._boxed()])
+        // A stack without an icon too: the input keeps its state (its focus,
+        // its caret...) when the icon comes and goes.
+        Stack::with_children([field].into_iter().chain(icon))
             .width(width)
             ._boxed()
     }
