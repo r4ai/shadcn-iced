@@ -171,6 +171,67 @@ fn a_scroll_area_is_a_tab_stop_only_if_it_overflows() {
     assert_eq!(ui.messages, [1]);
 }
 
+/// The control clicked has the focus, rather than the area around it.
+#[test]
+fn tab_moves_on_from_a_control_clicked_in_a_scroll_area() {
+    let mut ui = Ui::new((), |()| {
+        let labels = ["A", "B", "C"];
+        let buttons = column(labels.map(|label| button(label).on_press(label).into()));
+
+        scroll_area(buttons).height(40).into()
+    });
+
+    ui.click("A");
+    // The arrows still scroll the area, which does not take the focus.
+    ui.tap(Named::ArrowDown);
+    ui.focused();
+    ui.tab();
+    ui.focused();
+    ui.tap(Named::Enter);
+    ui.shift_tab();
+    ui.focused();
+    ui.tap(Named::Enter);
+    assert_eq!(ui.messages, ["A", "B", "A"]);
+}
+
+#[test]
+fn a_scroll_area_that_fits_is_no_tab_stop_whatever_it_contains() {
+    let mut ui: Ui<(), ()> = Ui::new((), |()| {
+        let lines = column((0..40).map(|line| text(format!("Line {line}")).into()));
+
+        scroll_area(column![text("Log"), scroll_area(lines).height(120)])
+            .height(300)
+            .into()
+    });
+
+    ui.tab();
+    assert_eq!(ui.focused().height, 120.0, "the inner one");
+}
+
+#[test]
+fn the_press_of_a_floating_action_is_not_one_of_the_code_under_it() {
+    let mut ui = Ui::new((), |()| {
+        column![
+            code_block("pnpm add ai")
+                .copy_button("copy", false)
+                .floating_actions(true),
+            button("After").on_press("after"),
+        ]
+        .into()
+    });
+
+    ui.tab();
+    let copy = ui.focused();
+    ui.move_to(copy.center());
+    ui.send(iced_test::simulator::click());
+    assert_eq!(ui.focused(), copy);
+    ui.tab();
+    assert!(ui.focused().width > 400.0, "the content");
+    ui.tab();
+    ui.tap(Named::Enter);
+    assert_eq!(ui.messages, ["copy", "after"]);
+}
+
 /// A button, a roving group whose first control is its stop (like the
 /// triggers of a menubar) and whose last two are disabled, the first one
 /// focusable all the same (like a Base UI tab), and another button.

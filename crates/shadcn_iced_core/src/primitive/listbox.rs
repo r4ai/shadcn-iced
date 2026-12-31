@@ -77,6 +77,7 @@ pub struct Listbox<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> 
     highlight_disabled: bool,
     type_to_disabled: bool,
     vim_bindings: bool,
+    before_select: Option<Message>,
     key: u64,
     style: Box<dyn Fn(&Theme) -> Style + 'a>,
 }
@@ -101,6 +102,7 @@ where
             highlight_disabled: false,
             type_to_disabled: false,
             vim_bindings: false,
+            before_select: None,
             key: 0,
             style: Box::new(style),
         }
@@ -279,6 +281,13 @@ where
         self
     }
 
+    /// Sets a message produced before the one of an item selected, e.g. to
+    /// drop the query filtering the items.
+    pub fn before_select(mut self, message: Message) -> Self {
+        self.before_select = Some(message);
+        self
+    }
+
     /// Identifies the items, e.g. by the query filtering them. When it
     /// changes, or when the items do (their number, or which ones are
     /// selectable), the highlight goes back to where it starts: the
@@ -452,14 +461,23 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
 impl<Message: Clone, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
     /// Selects the `active` item with the keyboard.
     fn select(&self, active: Option<usize>, shell: &mut Shell<'_, Message>) {
-        if let Some(message) = active.and_then(|index| self.children[index].on_select.clone()) {
-            shell.publish(message);
-            shell.capture_event();
-            super::anchored::report_selected();
+        if let Some(message) = active.and_then(|index| self.children[index].on_select.as_ref()) {
+            self.publish(message, shell);
         } else if active.is_some_and(|index| self.children[index].disabled) {
             // Nothing else acts on the key of a disabled item either.
             shell.capture_event();
         }
+    }
+
+    /// Produces the `message` of an item selected.
+    fn publish(&self, message: &Message, shell: &mut Shell<'_, Message>) {
+        if let Some(before) = &self.before_select {
+            shell.publish(before.clone());
+        }
+
+        shell.publish(message.clone());
+        shell.capture_event();
+        super::anchored::report_selected();
     }
 }
 
@@ -826,9 +844,7 @@ where
                     && pointed == Some(pressed)
                     && let Some(message) = &self.children[pressed].on_select
                 {
-                    shell.publish(message.clone());
-                    shell.capture_event();
-                    super::anchored::report_selected();
+                    self.publish(message, shell);
                 }
             }
             // A finger highlights the item it presses (like `:active`), but
@@ -871,9 +887,7 @@ where
                             if pointed == Some(press.item)
                                 && let Some(message) = &self.children[press.item].on_select
                             {
-                                shell.publish(message.clone());
-                                shell.capture_event();
-                                super::anchored::report_selected();
+                                self.publish(message, shell);
                             }
                         }
                         Some(Gesture::Released) => {

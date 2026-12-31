@@ -803,6 +803,7 @@ struct Floating<'a, Message> {
 #[derive(Debug, Default)]
 struct FloatingState {
     focus_within: bool,
+    hovered: bool,
 }
 
 impl<Message> Widget<Message, Theme, iced::Renderer> for Floating<'_, Message> {
@@ -875,30 +876,36 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Floating<'_, Message> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        let hovered = cursor.is_over(layout.bounds());
+        let mut cursor = cursor;
+
         // The actions are over the content.
         for index in [1, 0] {
-            self.children[index].as_widget_mut().update(
-                &mut tree.children[index],
-                event,
-                layout.children().nth(index).unwrap(),
-                cursor,
-                renderer,
-                clipboard,
-                shell,
-                viewport,
+            let layout = layout.children().nth(index).unwrap();
+            let child = &mut self.children[index];
+            let tree = &mut tree.children[index];
+
+            child.as_widget_mut().update(
+                tree, event, layout, cursor, renderer, clipboard, shell, viewport,
             );
+
+            // The press of an action is not one of the content under it.
+            if child
+                .as_widget()
+                .mouse_interaction(tree, layout, cursor, viewport, renderer)
+                != mouse::Interaction::None
+            {
+                cursor = cursor.levitate();
+            }
         }
 
         let focus_within =
             tab::has_focus(|operation| self.operate(tree, layout, renderer, operation));
         let state = tree.state.downcast_mut::<FloatingState>();
 
-        if state.focus_within != focus_within {
+        if (state.focus_within, state.hovered) != (focus_within, hovered) {
             state.focus_within = focus_within;
-            shell.request_redraw();
-        }
-
-        if let iced::Event::Mouse(mouse::Event::CursorMoved { .. }) = event {
+            state.hovered = hovered;
             shell.request_redraw();
         }
     }

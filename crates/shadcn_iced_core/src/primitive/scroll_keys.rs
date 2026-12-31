@@ -145,7 +145,7 @@ where
     fn is_focusable(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer) -> bool {
         self.focusable
             && (!self.if_overflowing || {
-                let mut overflow = Overflow(false);
+                let mut overflow = Overflow::default();
 
                 self.content.as_widget_mut().operate(
                     &mut tree.children[0],
@@ -154,17 +154,43 @@ where
                     &mut overflow,
                 );
 
-                overflow.0
+                overflow.overflows
             })
+    }
+
+    /// Whether a control of the content has the focus, rather than the area
+    /// around it.
+    fn is_content_focused(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+    ) -> bool {
+        super::tab::has_focus(|operation| {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                layout.children().next().unwrap(),
+                renderer,
+                operation,
+            );
+        })
     }
 }
 
-/// Whether a scrollable of a widget overflows.
-struct Overflow(bool);
+/// Whether a scrollable of a widget overflows, not counting the ones within
+/// another scrollable.
+#[derive(Default)]
+struct Overflow {
+    overflows: bool,
+    /// Whether the content about to be traversed is that of a scrollable.
+    within: bool,
+}
 
 impl Operation for Overflow {
     fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-        operate(self);
+        if !std::mem::take(&mut self.within) {
+            operate(self);
+        }
     }
 
     fn scrollable(
@@ -175,7 +201,8 @@ impl Operation for Overflow {
         _translation: Vector,
         _state: &mut dyn operation::Scrollable,
     ) {
-        self.0 |= content_bounds.width > bounds.width + 0.5
+        self.within = true;
+        self.overflows |= content_bounds.width > bounds.width + 0.5
             || content_bounds.height > bounds.height + 0.5;
     }
 }
@@ -347,7 +374,9 @@ where
         // Tab moves the focus to a control: the keys are its own, no longer
         // those of the area clicked last. A focusable area is left to the
         // focus operation that follows instead, which needs to see it
-        // focused to move on from it (a key press makes the focus visible).
+        // focused to move on from it (a key press makes the focus visible),
+        // unless the click focused a control within, which the focus moves
+        // on from then.
         if let Event::Keyboard(keyboard::Event::KeyPressed {
             key: keyboard::Key::Named(key::Named::Tab),
             ..
@@ -356,10 +385,11 @@ where
             let status = *tree.state.downcast_ref::<Status>();
 
             if status.focused || status.focus_visible {
-                let focusable = self.is_focusable(tree, layout, renderer);
+                let keeps = self.is_focusable(tree, layout, renderer)
+                    && !self.is_content_focused(tree, layout, renderer);
                 let status = tree.state.downcast_mut::<Status>();
 
-                if focusable && status.focused {
+                if keeps && status.focused {
                     status.focus_visible = true;
                 } else {
                     status.focused = false;
@@ -444,7 +474,9 @@ where
             },
         );
 
-        tree.state.downcast_mut::<Status>().focus_visible = true;
+        // A control within that has the focus keeps it, and shows it.
+        let focus_visible = !self.is_content_focused(tree, layout, renderer);
+        tree.state.downcast_mut::<Status>().focus_visible = focus_visible;
         shell.capture_event();
         shell.request_redraw();
     }

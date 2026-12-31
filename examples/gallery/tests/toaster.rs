@@ -71,6 +71,33 @@ fn a_toast_past_the_limit_still_times_out() {
     assert!(ui.messages.contains(&Dismiss(1)), "{:?}", ui.messages);
 }
 
+#[test]
+fn the_controls_of_a_toast_past_the_limit_are_out_of_the_focus_order() {
+    let mut ui = Ui::new(1, |count| {
+        let toasts: Vec<_> = (1..=*count)
+            .map(|id| toast::Toast::new(id, "Saved"))
+            .collect();
+        toast::toaster(text("Outside"), &toasts, Dismiss)
+            .limit(1)
+            .into()
+    });
+
+    // The close button of the first toast loses the focus when the second
+    // one hides it.
+    ui.redraw();
+    ui.shift_tab();
+    ui.focused();
+    ui.state = 2;
+    ui.redraw();
+    ui.tap(Named::Enter);
+    assert_eq!(ui.messages, []);
+
+    ui.shift_tab();
+    ui.focused();
+    ui.tap(Named::Enter);
+    assert_eq!(ui.messages, [Dismiss(2)]);
+}
+
 /// The page gives the focus up, so that one control shows it.
 #[test]
 fn the_hotkey_takes_the_focus_from_the_page() {

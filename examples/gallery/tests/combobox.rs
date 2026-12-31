@@ -1,15 +1,18 @@
 //! The keys of `shadcn_iced::combobox`: emptying its input, `Escape`,
 //! `Tab`, and the item its list opens on.
+use iced::Element;
 use iced::keyboard::key::Named;
 use iced::widget::container;
 use iced_test::simulator::Simulator;
 use shadcn_iced::combobox::{Combobox, combobox};
+use shadcn_iced::primitive::layer;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Message {
     Select(&'static str),
     Query(String),
     Clear,
+    Dismiss,
 }
 
 fn frameworks(
@@ -25,7 +28,7 @@ fn frameworks(
 
 /// Clicks the input, which shows `text`, then presses `keys`.
 fn press(
-    combobox: Combobox<'static, &'static str, Message>,
+    content: impl Into<Element<'static, Message>>,
     text: &str,
     keys: impl IntoIterator<Item = Named>,
 ) -> Simulator<'static, Message> {
@@ -34,7 +37,7 @@ fn press(
     let mut ui = Simulator::with_size(
         iced::Settings::default(),
         (400.0, 300.0),
-        container(combobox).padding(20),
+        container(content).padding(20),
     );
     let _ = ui.click(text).expect("the input");
 
@@ -78,6 +81,40 @@ fn escape_on_the_closed_list_clears_and_keeps_the_focus() {
 
     assert!(ui.find("Remix").is_ok());
     assert!(messages(ui).contains(&Message::Clear));
+}
+
+#[test]
+fn escape_with_nothing_to_clear_dismisses_the_dialog_around() {
+    for (selected, text) in [(None, "Select a framework"), (Some("next"), "Next.js")] {
+        // Without `on_clear`, the selection cannot be cleared either.
+        let mut combobox = frameworks(selected, "");
+        if selected.is_none() {
+            combobox = combobox.on_clear(Message::Clear);
+        }
+        let dialog = layer("Page", combobox, true).on_dismiss(Message::Dismiss);
+
+        // Still focused, the input opens the list.
+        let mut ui = press(dialog, text, [Named::Escape, Named::ArrowDown]);
+        assert!(ui.find("Remix").is_ok());
+        assert_eq!(messages(ui), [Message::Dismiss]);
+    }
+}
+
+/// An empty query clears the selection of some applications: after it, it
+/// would lose the item just selected.
+#[test]
+fn the_query_is_dropped_before_an_item_is_selected() {
+    let expected = [Message::Query(String::new()), Message::Select("remix")];
+    let open = || press(frameworks(None, "re"), "re", [Named::ArrowDown]);
+
+    let mut ui = open();
+    let _ = ui.tap_key(Named::ArrowDown);
+    let _ = ui.tap_key(Named::Enter);
+    assert_eq!(messages(ui), expected);
+
+    let mut ui = open();
+    let _ = ui.click("Remix").expect("the item");
+    assert_eq!(messages(ui), expected);
 }
 
 #[test]

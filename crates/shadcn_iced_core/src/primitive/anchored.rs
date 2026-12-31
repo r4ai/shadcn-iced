@@ -329,7 +329,7 @@ where
     /// inside the anchor is pressed, or when the focused anchor receives
     /// text or <kbd>↓</kbd> / <kbd>↑</kbd> (which also highlight the first
     /// or last item). Pressing the rest of the anchor (the input) neither
-    /// opens nor closes it.
+    /// opens nor closes it. The anchor does not see <kbd>Escape</kbd>.
     pub fn combobox(mut self) -> Self {
         self.trigger = Trigger::Input;
         self
@@ -465,9 +465,9 @@ where
         self
     }
 
-    /// Sets the message produced whenever a self-managed [`Anchored`]
-    /// closes, however it closes (<kbd>Escape</kbd>, a press outside, an
-    /// item selected, its toggle), after the
+    /// Sets the message produced when a self-managed [`Anchored`] closes
+    /// without an item selected, which has a message of its own
+    /// (<kbd>Escape</kbd>, a press outside, its toggle), after the
     /// [`on_open_change`](Self::on_open_change) message.
     pub fn on_close(mut self, message: Message) -> Self {
         self.on_close = Some(message);
@@ -981,16 +981,29 @@ where
             _ => None,
         };
 
-        self.anchor.as_widget_mut().update(
-            &mut tree.children[0],
-            swallowed.as_ref().unwrap_or(event),
-            layout,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        // Escape only closes the list of a combobox: an iced input would
+        // lose its focus, and keep the key from a dialog around it.
+        let ignored = matches!(self.trigger, Trigger::Input)
+            && matches!(
+                event,
+                Event::Keyboard(keyboard::Event::KeyPressed {
+                    key: keyboard::Key::Named(key::Named::Escape),
+                    ..
+                })
+            );
+
+        if !ignored {
+            self.anchor.as_widget_mut().update(
+                &mut tree.children[0],
+                swallowed.as_ref().unwrap_or(event),
+                layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
 
         // Once the content is dismissed with the keyboard, the control of the
         // anchor that kept the focus shows it, as in a browser (the ring of
@@ -1846,7 +1859,18 @@ impl<Message, Theme, Renderer> Floating<'_, '_, Message, Theme, Renderer>
 where
     Message: Clone,
 {
+    /// Closes the content without an item selected.
     fn dismiss(&mut self, shell: &mut Shell<'_, Message>) {
+        let was_open = self.state.open;
+
+        self.close(shell);
+
+        if was_open && let Some(message) = self.on_close {
+            shell.publish(message.clone());
+        }
+    }
+
+    fn close(&mut self, shell: &mut Shell<'_, Message>) {
         match self.trigger {
             Trigger::Controlled { on_dismiss, .. } => {
                 if let Some(message) = on_dismiss {
@@ -1861,10 +1885,6 @@ where
 
                     if let Some(f) = self.on_open_change {
                         shell.publish(f(false));
-                    }
-
-                    if let Some(message) = self.on_close {
-                        shell.publish(message.clone());
                     }
                 }
             }
@@ -2592,14 +2612,14 @@ where
             {
                 bump_select_epoch();
                 self.state.epoch = select_epoch();
-                self.dismiss(shell);
+                self.close(shell);
             }
             // An item selected with the keyboard (`Enter`, or `Space` in a
             // list typed ahead).
             Event::Keyboard(_) if selected && self.close_on_select => {
                 bump_select_epoch();
                 self.state.epoch = select_epoch();
-                self.dismiss(shell);
+                self.close(shell);
                 self.state.focus_visible = true;
             }
             // A finger pressing the content, which its items leave alone

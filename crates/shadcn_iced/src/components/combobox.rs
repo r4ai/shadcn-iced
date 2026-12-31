@@ -172,11 +172,15 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 
         let on_query: std::rc::Rc<dyn Fn(String) -> Message + 'a> = combobox.on_query.into();
         // Escape on the closed list, like Base UI, empties the input and
-        // clears the selection: `on_clear`, or else the query.
-        let on_escape = combobox
-            .on_clear
-            .clone()
-            .unwrap_or_else(|| on_query(String::new()));
+        // clears the selection: `on_clear`, or else the query. With nothing
+        // to clear, it is left to a dialog around it.
+        let on_escape = if combobox.query.is_empty() {
+            let selected = combobox.selected.is_some();
+            combobox.on_clear.clone().filter(|_| selected)
+        } else {
+            let on_clear = combobox.on_clear.clone();
+            Some(on_clear.unwrap_or_else(|| on_query(String::new())))
+        };
 
         if !disabled {
             let on_query = on_query.clone();
@@ -263,6 +267,12 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             .highlighted(highlighted);
         let mut count = 0;
 
+        // The query is dropped before the item is selected: to some
+        // applications, an empty query clears the selection.
+        if !combobox.query.is_empty() {
+            list = list.before_select(on_query(String::new()));
+        }
+
         for (value, label) in combobox.options {
             if let Some(filter) = &filter
                 && !contains(&label, filter)
@@ -335,14 +345,6 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
             return field.into();
         }
 
-        // The open list takes the `Escape` that closes it; on the closed
-        // list, `Escape` empties the input and keeps its focus (an iced
-        // input would lose it).
-        let field = keys(field, move |key, modifiers| {
-            (*key == keyboard::Key::Named(key::Named::Escape) && modifiers.is_empty())
-                .then(|| on_escape.clone())
-        });
-
         // `side="bottom" align="start" sideOffset={6}`; the chevron, typing
         // or `ArrowDown` open the list, not a click on the input.
         let anchored = Anchored::new(field, popup)
@@ -361,12 +363,20 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 
         // Once the list closes, the input shows the selection again (or
         // nothing), like Base UI: the query typed is dropped, an item
-        // selected or not.
-        if combobox.query.is_empty() {
-            anchored.into()
+        // selected (see above) or not.
+        let anchored = if combobox.query.is_empty() {
+            anchored
         } else {
-            anchored.on_close(on_query(String::new())).into()
-        }
+            anchored.on_close(on_query(String::new()))
+        };
+
+        // The open list takes the `Escape` that closes it.
+        keys(anchored, move |key, modifiers| {
+            on_escape.clone().filter(|_| {
+                *key == keyboard::Key::Named(key::Named::Escape) && modifiers.is_empty()
+            })
+        })
+        .into()
     }
 }
 

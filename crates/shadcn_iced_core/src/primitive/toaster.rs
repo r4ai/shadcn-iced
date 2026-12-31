@@ -36,6 +36,7 @@
 //! how the toasts of Base UI are made from the same stack.
 use super::box_shadow;
 use super::focus;
+use super::layer::Inert;
 use super::pointer::{self, Pointer};
 use super::tab;
 use crate::animation::{self, Easing, Fade, Transition};
@@ -1005,6 +1006,12 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             .collect()
     }
 
+    /// The toasts past the limit, which are hidden: their controls are out
+    /// of the focus order.
+    fn limited(&self, state: &State) -> Vec<u64> {
+        self.live(state).into_iter().skip(self.visible).collect()
+    }
+
     /// Runs `operation` over the toasts `ids`, newest first: each toast
     /// itself, then its content.
     fn operate_on(
@@ -1515,6 +1522,7 @@ where
         // controls.
         let state = tree.state.downcast_mut::<State>();
         let ids = self.interactive(state);
+        let limited = self.limited(state);
 
         if state.stop == Some(Stop::List) {
             Stop::List.operate(&mut state.stop, layout.bounds(), operation);
@@ -1531,10 +1539,13 @@ where
                 Stop::Toast(toast.id).operate(&mut state.stop, layout.bounds(), operation);
             }
 
-            toast
-                .content
-                .as_widget_mut()
-                .operate(tree, layout, renderer, operation);
+            let content = toast.content.as_widget_mut();
+
+            if limited.contains(&toast.id) {
+                content.operate(tree, layout, renderer, &mut Inert::new(operation));
+            } else {
+                content.operate(tree, layout, renderer, operation);
+            }
         }
     }
 
@@ -1559,6 +1570,24 @@ where
         let state = tree.state.downcast_mut::<State>();
         let anchor = self.anchor(layout.bounds());
         let live = self.live(state);
+
+        // The controls of a toast pushed past the limit lose the focus.
+        let limited = self.limited(state);
+
+        for ((toast, tree), layout) in self
+            .toasts
+            .iter_mut()
+            .zip(&mut tree.children)
+            .zip(layout.children())
+            .filter(|((toast, _), _)| limited.contains(&toast.id))
+        {
+            toast.content.as_widget_mut().operate(
+                tree,
+                layout,
+                renderer,
+                &mut focusable::unfocus::<()>(),
+            );
+        }
 
         // The content of the toasts, with the cursor moved into their
         // transformed space.
@@ -2210,6 +2239,23 @@ mod tests {
         let state = screen.send(Input::Press);
         assert_eq!(state.stop, None);
         assert!(!state.focused);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_press_and_the_focus_end_with_the_last_toast() {
+        let mut screen = Screen::new(2, LIFETIME);
+
+        screen.send(Input::Hotkey);
+        screen.tree.state.downcast_mut::<State>().press = Some(Pointer::Mouse);
+
+        // The toaster sees no release anymore.
+        screen.toaster.toasts.clear();
+        Widget::diff(&screen.toaster, &mut screen.tree);
+
+        let state = screen.tree.state.downcast_ref::<State>();
+        assert!(!state.paused(), "the next toasts time out");
+        assert_eq!(state.stop, None);
     }
 
     #[cfg(debug_assertions)]
