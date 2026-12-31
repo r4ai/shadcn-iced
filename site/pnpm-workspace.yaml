@@ -33,3 +33,11 @@ allowBuilds:
   # (optional dependencies) already install.
   esbuild: false
   workerd: false
+
+overrides:
+  # Used by babel-preset-solid at build time, which asks for ^7.1.2, but the
+  # denial of service of GHSA-wp8c-jm64-5g84 is only fixed in 8.1.1. 8.x drops
+  # the CommonJS build, which `require` of Node.js 24 does not need, and
+  # compiles the site to the same code. Remove this once
+  # babel-plugin-jsx-dom-expressions asks for 8.1.1 or later itself.
+  babel-plugin-jsx-dom-expressions>parse5: ^8.1.1
