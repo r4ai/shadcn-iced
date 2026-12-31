@@ -121,10 +121,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-rust
       - run: ./scripts/prepare-publish.sh
-      # Not on `0.15.0-dev`, whatever the name of the source branch: crates.io
-      # does not have iced 0.15 yet, so the crates that depend on it cannot be
-      # packaged. Remove the condition once iced 0.15 is released.
-      - if: (github.base_ref || github.ref_name) != '0.15.0-dev'
+      # Only for `main`, which the releases are made from: `0.15.0-dev` and the
+      # branches made from it depend on iced 0.15, which crates.io does not
+      # have yet, so these crates cannot be packaged there.
+      - if: (github.base_ref || github.ref_name) == 'main'
         run: cargo package --locked -p shadcn_iced_core -p shadcn-iced --no-verify
       # `--allow-dirty`: the copy of the components is not committed.
       - run: cargo package --locked --allow-dirty -p cargo-shadcn-iced
