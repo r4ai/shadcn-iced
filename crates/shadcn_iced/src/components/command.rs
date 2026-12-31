@@ -100,7 +100,7 @@ pub struct Command<'a, Message> {
 
 /// Creates a [`Command`] with the current query.
 pub fn command<'a, Message: Clone + 'a>(
-    query: &'a str,
+    query: &str,
     on_query: impl Fn(String) -> Message + 'a,
 ) -> Command<'a, Message> {
     Command {
@@ -182,8 +182,8 @@ pub fn highlight(theme: &Theme) -> listbox::Style {
 /// The search field of a command: an input group with a search icon
 /// (`bg-input/30 border-input/30 h-8 rounded-lg`).
 pub fn search_field<'a, Message: Clone + 'a>(
-    placeholder: &'a str,
-    query: &'a str,
+    placeholder: impl text::IntoFragment<'a>,
+    query: impl text::IntoFragment<'a>,
     on_query: impl Fn(String) -> Message + 'a,
 ) -> Element<'a, Message> {
     let input: Element<'a, Message> = super::input::input(placeholder, query)
@@ -231,8 +231,8 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
 
         // `p-1 pb-0`
         let input = container(search_field(
-            Box::leak(command.placeholder.clone().into_boxed_str()) as &'a str,
-            Box::leak(command.query.clone().into_boxed_str()) as &'a str,
+            command.placeholder,
+            command.query,
             command.on_query,
         ))
         .padding(Padding::new(4.0).bottom(0))
