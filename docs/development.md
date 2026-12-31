@@ -104,7 +104,7 @@ cargo run -p dashboard
 cargo run -p settings
 
 # Render an app headlessly, like any gallery page
-ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot -- settings:dark --click Notifications --size 1280x1000
+ICED_TEST_BACKEND=vello-cpu cargo run -p gallery --bin snapshot -- settings:dark --click Notifications --size 1280x1000
 ```
 
 ---
@@ -115,10 +115,10 @@ Render any gallery page to PNG files without opening a window using `examples/ga
 
 ```sh
 # Render light and dark snapshots of specific pages to target/snapshots/
-ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot -- button card:dark dialog:light
+ICED_TEST_BACKEND=vello-cpu cargo run -p gallery --bin snapshot -- button card:dark dialog:light
 
 # Render every component page (not the chart pages or the apps) in both light and dark modes
-ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot
+ICED_TEST_BACKEND=vello-cpu cargo run -p gallery --bin snapshot
 ```
 
 ### Interaction & Theme Flags
@@ -131,14 +131,14 @@ ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot
 
 ```sh
 # Open a dropdown menu and hover a submenu item before capturing
-ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot -- \
+ICED_TEST_BACKEND=vello-cpu cargo run -p gallery --bin snapshot -- \
   dropdown-menu:dark --live --click "Open" --hover 450,310
 
 # Customize the theme and the chart colors
-ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot -- card:light --accent blue --chart rose
+ICED_TEST_BACKEND=vello-cpu cargo run -p gallery --bin snapshot -- card:light --accent blue --chart rose
 
 # Capture an in-progress animation frame
-ICED_TEST_BACKEND=tiny-skia cargo run -p gallery --bin snapshot --   dropdown-menu:light --animations --live --click "Open" --wait 70
+ICED_TEST_BACKEND=vello-cpu cargo run -p gallery --bin snapshot --   dropdown-menu:light --animations --live --click "Open" --wait 70
 ```
 
 Unknown `--base` and `--accent` names are ignored, and unknown `--radius` and `--menu-color` values fall back to the default.
@@ -147,7 +147,7 @@ Unknown `--base` and `--accent` names are ignored, and unknown `--radius` and `-
 | :--- | :--- |
 | `<page-id>[:light\|:dark]` | Page ID (e.g. `button`, `dialog:light`, `settings:dark`).<br/>Omit `:mode` to render both light and dark. |
 | `--size <WxH>` | Viewport size in logical pixels (default: `1100x820`). |
-| `--suffix <STR>` | Appends `<STR>` to the output filename<br/>(`target/snapshots/<id><suffix>-<mode>-tiny-skia.png`). |
+| `--suffix <STR>` | Appends `<STR>` to the output filename<br/>(`target/snapshots/<id><suffix>-<mode>-vello_cpu.png`). |
 | `--base <NAME>` | Base palette: `neutral`, `stone`, `zinc`,<br/>`mauve`, `olive`, `mist`, `taupe`. |
 | `--accent <NAME>` | Accent color: `amber`, `blue`, `cyan`, `emerald`, `fuchsia`,<br/>`green`, `indigo`, `lime`, `orange`, `pink`, `purple`,<br/>`red`, `rose`, `sky`, `teal`, `violet`, `yellow`. |
 | `--chart <NAME>` | Chart palette preset (any base or accent color name). |
