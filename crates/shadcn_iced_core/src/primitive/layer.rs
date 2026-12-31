@@ -208,9 +208,13 @@ struct State {
     restored: bool,
     /// Whether the content is shown, to start it over once hidden.
     mounted: bool,
-    /// Whether the content of a non-modal layer took the focus, which the
-    /// page has to give up: a window has one focused control.
+    /// Whether the content of a non-modal layer has the focus.
+    has_focus: bool,
+    /// Whether it just took it, which the page has to give up: a window has
+    /// one focused control.
     blur_base: bool,
+    /// Whether the focus just left it, and returns to the page.
+    restore_base: bool,
 }
 
 /// How far a swiped layer has to move, relative to its size, to be
@@ -540,13 +544,8 @@ where
         let (base_tree, content_tree) = children.split_at_mut(1);
         let now = iced::time::Instant::now();
 
-        // When a modal layer opens, its trigger loses the focus, which moves
-        // into the content on its first event. The trigger may be in an
-        // overlay of `base`, like a popover.
-        if self.open && self.modal && !state.was_open {
-            state.was_open = true;
-
-            let mut blur = Blur::default();
+        // Runs an operation on the page and its overlays, like a popover.
+        let mut page = |operation: &mut dyn Operation| {
             operate_page(
                 &mut self.base,
                 &mut base_tree[0],
@@ -554,8 +553,17 @@ where
                 renderer,
                 viewport,
                 translation,
-                &mut blur,
+                operation,
             );
+        };
+
+        // When a modal layer opens, its trigger loses the focus, which moves
+        // into the content on its first event.
+        if self.open && self.modal && !state.was_open {
+            state.was_open = true;
+
+            let mut blur = Blur::default();
+            page(&mut blur);
 
             state.auto_focus = Some(matches!(
                 blur.trigger,
@@ -571,54 +579,41 @@ where
             state.swiped_out = false;
         }
 
-        // Once closed, the focus returns to the trigger (`onCloseAutoFocus`),
-        // visible if the keyboard was used in the layer, as if the focus had
-        // come back to it from the layer.
-        if !self.open && std::mem::take(&mut state.was_open) {
-            if let Some(trigger) = state.trigger.take() {
-                let mut find = FindTrigger::new(&trigger);
-                operate_page(
-                    &mut self.base,
-                    &mut base_tree[0],
-                    layout,
-                    renderer,
-                    viewport,
-                    translation,
-                    &mut find,
-                );
+        if std::mem::take(&mut state.blur_base) {
+            let mut blur = Blur::default();
+            page(&mut blur);
 
-                if let Some((kind, index)) = find.result() {
-                    operate_page(
-                        &mut self.base,
-                        &mut base_tree[0],
-                        layout,
-                        renderer,
-                        viewport,
-                        translation,
-                        &mut Restore {
-                            kind,
-                            index,
-                            keyboard: state.keyboard,
-                            controls: 0,
-                            focusables: 0,
-                        },
-                    );
-                }
-            }
-
+            state.trigger = blur.trigger;
             state.restored = true;
         }
 
-        if std::mem::take(&mut state.blur_base) {
-            operate_page(
-                &mut self.base,
-                &mut base_tree[0],
-                layout,
-                renderer,
-                viewport,
-                translation,
-                &mut widget::operation::focusable::unfocus::<()>(),
-            );
+        // Once closed, the focus returns to the trigger (`onCloseAutoFocus`),
+        // visible if the keyboard was used in the layer, as if the focus had
+        // come back to it from the layer.
+        let closed = !self.open && std::mem::take(&mut state.was_open);
+        // The focus also returns to the page once it left a non-modal layer,
+        // unless something of the page took it. The next key shows it.
+        let left = std::mem::take(&mut state.restore_base)
+            || (!self.open && std::mem::take(&mut state.has_focus));
+
+        if closed || left {
+            if let Some(trigger) = state.trigger.take()
+                && (closed || !tab::has_focus(&mut page))
+            {
+                let mut find = FindTrigger::new(&trigger);
+                page(&mut find);
+
+                if let Some((kind, index)) = find.result() {
+                    page(&mut Restore {
+                        kind,
+                        index,
+                        keyboard: closed && state.keyboard,
+                        controls: 0,
+                        focusables: 0,
+                    });
+                }
+            }
+
             state.restored = true;
         }
 
@@ -1144,17 +1139,27 @@ where
             _ => {}
         }
 
-        // The content of a non-modal layer can take the focus (the hotkey of
-        // a toaster): the page loses it then.
-        let had_focus = !self.modal && self.has_focus(content, renderer);
-
         self.content.as_widget_mut().update(
             self.tree, event, content, cursor, renderer, clipboard, shell, &bounds,
         );
 
-        if !self.modal && !had_focus && self.has_focus(content, renderer) {
-            self.state.blur_base = true;
-            shell.request_redraw();
+        // The content of a non-modal layer can take the focus (the hotkey of
+        // a toaster): the page loses it then, and gets it back afterwards,
+        // unless a press moved it.
+        if !self.modal {
+            let had_focus = self.state.has_focus;
+            self.state.has_focus = self.has_focus(content, renderer);
+
+            if self.state.has_focus != had_focus {
+                self.state.blur_base = !had_focus;
+                self.state.restore_base = had_focus
+                    && !matches!(
+                        event,
+                        Event::Mouse(mouse::Event::ButtonPressed(_))
+                            | Event::Touch(touch::Event::FingerPressed { .. })
+                    );
+                shell.request_redraw();
+            }
         }
 
         let captured = !was_captured && shell.is_event_captured();

@@ -1448,7 +1448,7 @@ impl Chart {
         }
 
         if let Some(label) = &self.center_label {
-            let center = plot.center() + Vector::new(0.0, label.offset);
+            let center = self.polar(size, plot).center + Vector::new(0.0, label.offset);
             let p = t.palette;
 
             // `fill-foreground text-3xl font-bold`, and a muted caption 24

@@ -388,25 +388,20 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 /// matches `José`, `lodz` matches `Łódź`), nor do spaces and punctuation in
 /// the slice compared (`next js` matches `Next.js`, but `nextjs` does not).
 fn contains(label: &str, query: &str) -> bool {
-    let query: Vec<char> = query.chars().collect();
-
     if query.is_empty() {
         return true;
     }
 
-    let key = |chars: &[char]| -> Vec<char> {
-        chars
-            .iter()
-            .filter(|c| !is_ignorable(**c))
-            .map(|c| fold(*c))
+    let key = |text: &str| -> Vec<Option<char>> {
+        text.chars()
+            .map(|c| (!is_ignorable(c)).then(|| fold(c)))
             .collect()
     };
-    let query_key = key(&query);
-    let label: Vec<char> = label.chars().collect();
+    let (label, query) = (key(label), key(query));
 
     label
         .windows(query.len())
-        .any(|window| key(window) == query_key)
+        .any(|window| window.iter().flatten().eq(query.iter().flatten()))
 }
 
 /// The characters a collator ignoring punctuation skips: spaces,

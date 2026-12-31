@@ -250,7 +250,8 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
     /// The values of the thumbs when the thumb at `index` is dragged to
     /// `value`, snapped to the steps: it pushes the thumbs in its way, like
     /// Base UI's default `thumbCollisionBehavior` (`push`). Returns the
-    /// thumbs that changed, with their new values.
+    /// thumbs that changed, with their new values: the farthest first, so
+    /// that the thumbs stay in order after each of them.
     fn push_to(&self, index: usize, value: f32) -> Vec<(usize, f32)> {
         let mut values = self.values.clone();
         values[index] = self.snap(value);
@@ -263,11 +264,14 @@ impl<'a, Message: Clone + 'a> Slider<'a, Message> {
             values[previous] = values[previous].min(values[previous + 1]);
         }
 
-        values
+        let mut changes: Vec<_> = values
             .into_iter()
             .enumerate()
             .filter(|&(index, value)| (value - self.values[index]).abs() > f32::EPSILON)
-            .collect()
+            .collect();
+
+        changes.sort_by_key(|(changed, _)| std::cmp::Reverse(changed.abs_diff(index)));
+        changes
     }
 
     /// Moves the thumb at `index` itself towards `value`, kept in the range
@@ -870,10 +874,11 @@ mod tests {
     fn a_dragged_thumb_pushes_the_ones_in_its_way() {
         let slider = Slider::<()>::new(0.0..=100.0, vec![20.0, 50.0, 80.0]);
 
-        assert_eq!(slider.push_to(0, 60.0), vec![(0, 60.0), (1, 60.0)]);
+        // The farthest first, so that they never cross on the way.
+        assert_eq!(slider.push_to(0, 60.0), vec![(1, 60.0), (0, 60.0)]);
         assert_eq!(
             slider.push_to(0, 150.0),
-            vec![(0, 100.0), (1, 100.0), (2, 100.0)]
+            vec![(2, 100.0), (1, 100.0), (0, 100.0)]
         );
         assert_eq!(
             slider.push_to(2, 10.0),
@@ -885,7 +890,7 @@ mod tests {
         // Stacked thumbs move together.
         let slider = Slider::<()>::new(0.0..=100.0, vec![50.0, 50.0]);
         assert_eq!(slider.push_to(1, 30.0), vec![(0, 30.0), (1, 30.0)]);
-        assert_eq!(slider.push_to(0, 70.0), vec![(0, 70.0), (1, 70.0)]);
+        assert_eq!(slider.push_to(0, 70.0), vec![(1, 70.0), (0, 70.0)]);
     }
 
     #[test]

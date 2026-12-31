@@ -5,7 +5,7 @@ mod common;
 use common::Ui;
 use iced::keyboard::{Key, Modifiers, key::Named};
 use iced::time::{Duration, Instant};
-use iced::widget::text;
+use iced::widget::{column, text};
 use iced::{Event, Point, window};
 use iced_test::simulator;
 use shadcn_iced::button::button;
@@ -93,6 +93,75 @@ fn the_hotkey_takes_the_focus_of_a_dialog_of_the_page() {
     assert_ne!(ui.focused(), input, "the toasts");
     ui.send(simulator::typewrite("a"));
     assert_eq!(ui.messages, []);
+}
+
+/// The hidden toasts take no room, or they would push the others out of the
+/// window.
+#[test]
+fn the_newest_toast_stays_in_the_window_however_many_there_are() {
+    fn ids() -> std::ops::RangeInclusive<u64> {
+        1..=30
+    }
+
+    let mut ui = Ui::new((), |()| {
+        let toasts: Vec<_> = ids().map(|id| toast::Toast::new(id, "Saved")).collect();
+        toast::toaster(text("Outside"), &toasts, Dismiss).into()
+    });
+    ui.redraw();
+    let bottom = ui.center("Saved").map(|center| center.y);
+    assert!(bottom.is_some_and(|y| y < 600.0), "a toast: {bottom:?}");
+
+    let mut ui = Ui::new((), |()| {
+        let toasts: Vec<_> = ids().map(|id| sonner::Toast::new(id, "Saved")).collect();
+        sonner::toaster(text("Outside"), &toasts, Dismiss).into()
+    });
+    ui.redraw();
+    let bottom = ui.center("Saved").map(|center| center.y);
+    assert!(bottom.is_some_and(|y| y < 600.0), "of sonner: {bottom:?}");
+}
+
+#[test]
+fn the_page_gets_its_focus_back_from_the_toasts() {
+    // Whether the toast is shown.
+    let mut ui = Ui::new(true, |shown| {
+        let page = column![
+            button("Page").on_press("page"),
+            input("Name", "").on_input(|_| "typed"),
+        ];
+        let toast = sonner::Toast::new(1, "Saved").action("Undo", "undo");
+        let toasts = if *shown { vec![toast] } else { Vec::new() };
+
+        sonner::toaster(page, &toasts, |_| "dismiss").into()
+    })
+    .on_message(|shown, message| *shown &= *message != "undo");
+    let hotkey = || Key::Character("t".into());
+
+    ui.redraw();
+    ui.click("Name");
+    let input = ui.focused();
+
+    // From the list of the toasts.
+    ui.press(hotkey(), Modifiers::ALT);
+    assert_ne!(ui.focused(), input);
+    ui.tap(Named::Escape);
+    assert_eq!(ui.focused(), input);
+
+    // Once the toast that has it is removed.
+    ui.press(hotkey(), Modifiers::ALT);
+    ui.tap(Named::Tab);
+    ui.tap(Named::Tab);
+    ui.tap(Named::Enter);
+    assert!(!ui.state);
+    assert_eq!(ui.focused(), input);
+    ui.send(simulator::typewrite("a"));
+    assert_eq!(ui.messages.last(), Some(&"typed"));
+
+    // Not after a click elsewhere.
+    ui.state = true;
+    ui.redraw();
+    ui.press(hotkey(), Modifiers::ALT);
+    ui.click("Page");
+    assert_ne!(ui.focused(), input);
 }
 
 #[test]

@@ -1472,7 +1472,6 @@ where
             .collect();
 
         let mut width: f32 = 0.0;
-        let mut height = 0.0;
 
         for (toast, node) in self.toasts.iter().zip(&nodes) {
             let size = node.size();
@@ -1480,12 +1479,18 @@ where
 
             entry.height = size.height;
             width = width.max(size.width);
-
-            if !entry.unmounted && entry.removed.is_none() {
-                height += size.height + self.gap;
-            }
         }
 
+        // The hidden toasts take no room: past the window, the stack would
+        // leave it.
+        let height: f32 = self
+            .live(state)
+            .iter()
+            .take(self.visible)
+            .map(|id| &state.entries[id])
+            .filter(|entry| entry.removed.is_none())
+            .map(|entry| entry.height + self.gap)
+            .sum();
         let height = (height - self.gap).max(0.0);
         state.width = width;
 

@@ -1619,7 +1619,11 @@ where
 
         // The anchor may tell whether it is highlighted while drawn.
         let outer = HIGHLIGHTED.replace(Some(false));
-        let expanded = EXPANDED.replace(self.expands && state.is_open(&self.trigger));
+        // Around the same trigger, a tooltip keeps what its popover says.
+        let expanded = EXPANDED.get();
+        if self.expands {
+            EXPANDED.set(state.is_open(&self.trigger));
+        }
 
         self.anchor.as_widget().draw(
             &tree.children[0],
