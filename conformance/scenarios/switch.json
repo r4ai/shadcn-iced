@@ -116,6 +116,7 @@
     },
     {
       "id": "enter",
+      "fixture": "keyboard",
       "description": "Enter on a focused switch, then Space.",
       "viewport": [240, 96],
       "steps": [

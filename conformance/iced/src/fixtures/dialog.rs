@@ -8,9 +8,7 @@ use iced::{Element, Length};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "close-button" | "keyboard" | "footer" | "outside-click" | "narrow" => {
-            Fixture::new(profile)
-        }
+        "default" | "close-button" | "footer" | "outside-click" | "narrow" => Fixture::new(profile),
         _ => return None,
     })
 }

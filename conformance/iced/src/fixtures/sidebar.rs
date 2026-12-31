@@ -13,7 +13,7 @@ use iced::{Center, Element, Fill, Theme};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "collapse" | "keyboard" => Fixture::new(view).init(|s| {
+        "default" | "collapse" => Fixture::new(view).init(|s| {
             s.set("active", "Playground");
             s.set("collapsed", false);
         }),

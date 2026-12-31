@@ -100,7 +100,7 @@ fn view(store: &Store) -> Element<'_, Msg> {
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "flow" | "keyboard" | "skip" => Fixture::new(view),
+        "flow" | "skip" => Fixture::new(view),
         _ => return None,
     })
 }

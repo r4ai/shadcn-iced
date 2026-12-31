@@ -23,23 +23,13 @@
     },
     {
       "id": "keyboard",
-      "viewport": [
-        160,
-        56
-      ],
+      "fixture": "link",
+      "viewport": [160, 56],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-1"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" }
       ]
     }
   ]

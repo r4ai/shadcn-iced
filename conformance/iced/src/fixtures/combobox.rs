@@ -7,9 +7,7 @@ use iced::Element;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "basic" | "filter" | "empty" | "keyboard" | "collation" | "escape" | "reselect" => {
-            Fixture::new(basic)
-        }
+        "basic" | "filter" | "empty" | "keyboard" => Fixture::new(basic),
         _ => return None,
     })
 }

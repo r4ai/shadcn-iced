@@ -26,6 +26,7 @@
     { "id": "small", "viewport": [416, 210] },
     {
       "id": "login-keyboard",
+      "fixture": "login",
       "description": "Tab goes through the login card in the order of the page: Sign Up, the email, the link to the forgotten password, the password, and both buttons.",
       "viewport": [416, 460],
       "steps": [

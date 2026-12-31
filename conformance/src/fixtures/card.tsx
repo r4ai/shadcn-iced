@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { Fixtures } from "@/fixtures"
 
-const fixtures = {
+export default {
   login: () => (
     <Card className="w-full max-w-sm">
       <CardHeader>
@@ -82,9 +82,4 @@ const fixtures = {
       </CardFooter>
     </Card>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  "login-keyboard": fixtures.login,
 } satisfies Fixtures

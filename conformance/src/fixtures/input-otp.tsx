@@ -31,7 +31,7 @@ function Six({
   )
 }
 
-const fixtures = {
+export default {
   default: () => <Six />,
   value: () => (
     <InputOTP maxLength={4} defaultValue="12">
@@ -45,10 +45,4 @@ const fixtures = {
   ),
   invalid: () => <Six defaultValue="123" invalid />,
   disabled: () => <Six defaultValue="123" disabled />,
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  keyboard: fixtures["default"],
-  editing: fixtures["default"],
 } satisfies Fixtures

@@ -307,7 +307,7 @@ for (const file of readScenarios()) {
             // "Today" is fixed: iced fixtures use the same date.
             await page.clock.setFixedTime(NOW)
             await page.goto(
-              `/?component=${file.component}&scenario=${scenario.id}&theme=${theme}&static`
+              `/?component=${file.component}&scenario=${scenario.fixture ?? scenario.id}&theme=${theme}&static`
             )
             await expect(page.locator("#missing")).toHaveCount(0)
             await page.evaluate(() => document.fonts.ready)

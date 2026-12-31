@@ -41,6 +41,7 @@
     },
     {
       "id": "keyboard",
+      "fixture": "default",
       "description": "Enter on the focused trigger opens the calendar, Tab moves through its controls, and Escape closes it, the focus back on the trigger. The popover of Base UI focuses its first control (the previous month button); ours focuses the days, so that the arrows move between them right away (opened, tabbed).",
       "viewport": [320, 360],
       "steps": [

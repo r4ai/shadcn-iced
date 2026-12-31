@@ -103,6 +103,7 @@
     },
     {
       "id": "keyboard",
+      "fixture": "trigger",
       "description": "A context menu from the keyboard: ArrowDown highlights the first item, End the last, typing a letter the next item starting with it, ArrowRight opens a submenu, ArrowLeft closes it, Escape the menu.",
       "viewport": [480, 420],
       "steps": [

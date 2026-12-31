@@ -13,7 +13,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .page("Breadcrumb")
                 .into()
         }),
-        "ellipsis" | "keyboard" => Fixture::new(|_| {
+        "ellipsis" => Fixture::new(|_| {
             breadcrumb()
                 .link("Home", Msg::Noop)
                 .ellipsis()

@@ -85,47 +85,21 @@
     },
     {
       "id": "keyboard",
-      "viewport": [
-        640,
-        400
-      ],
+      "fixture": "default",
+      "viewport": [640, 400],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "press": "Enter"
-        },
-        {
-          "wait": 600
-        },
-        {
-          "snapshot": "opened"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab"
-        },
-        {
-          "press": "Shift+Tab"
-        },
-        {
-          "press": "Shift+Tab"
-        },
-        {
-          "snapshot": "shift-tab"
-        },
-        {
-          "press": "Escape"
-        },
-        {
-          "wait": 600
-        },
-        {
-          "snapshot": "closed"
-        }
+        { "press": "Tab" },
+        { "press": "Enter" },
+        { "wait": 600 },
+        { "snapshot": "opened" },
+        { "press": "Tab" },
+        { "snapshot": "tab" },
+        { "press": "Shift+Tab" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "shift-tab" },
+        { "press": "Escape" },
+        { "wait": 600 },
+        { "snapshot": "closed" }
       ]
     }
   ]

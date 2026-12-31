@@ -28,7 +28,23 @@
       ]
     },
     {
+      "id": "collapse",
+      "viewport": [800, 560],
+      "steps": [
+        { "snapshot": "expanded" },
+        { "click": { "at": [303, 41] } },
+        { "snapshot": "collapsed" },
+        { "hover": { "at": [40, 120] } },
+        { "wait": 800 },
+        { "snapshot": "collapsed-hover" },
+        { "click": { "at": [95, 41] } },
+        { "expect": { "visible": ["Platform", "Playground"] } },
+        { "snapshot": "expanded-again" }
+      ]
+    },
+    {
       "id": "keyboard",
+      "fixture": "default",
       "viewport": [800, 560],
       "steps": [
         { "press": "Control+b" },
@@ -43,21 +59,6 @@
         { "wait": 400 },
         { "expect": { "visible": ["Platform", "Playground"] } },
         { "snapshot": "expanded" }
-      ]
-    },
-    {
-      "id": "collapse",
-      "viewport": [800, 560],
-      "steps": [
-        { "snapshot": "expanded" },
-        { "click": { "at": [303, 41] } },
-        { "snapshot": "collapsed" },
-        { "hover": { "at": [40, 120] } },
-        { "wait": 800 },
-        { "snapshot": "collapsed-hover" },
-        { "click": { "at": [95, 41] } },
-        { "expect": { "visible": ["Platform", "Playground"] } },
-        { "snapshot": "expanded-again" }
       ]
     }
   ]

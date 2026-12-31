@@ -9,7 +9,7 @@ import type { Fixtures } from "@/fixtures"
 const theme = () =>
   document.documentElement.classList.contains("dark") ? "dark" : "light"
 
-const fixtures = {
+export default {
   default: () => (
     <>
       <Button
@@ -56,10 +56,4 @@ const fixtures = {
       <Toaster theme={theme()} />
     </>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  keyboard: fixtures["default"],
-  "tab-in": fixtures["default"],
 } satisfies Fixtures

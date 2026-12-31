@@ -8,29 +8,15 @@
     { "id": "attachment", "viewport": [416, 150] },
     {
       "id": "keyboard",
-      "viewport": [
-        416,
-        190
-      ],
+      "fixture": "actions",
+      "viewport": [416, 190],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-1"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-3"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "snapshot": "tab-3" }
       ]
     }
   ]

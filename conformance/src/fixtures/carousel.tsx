@@ -32,10 +32,9 @@ const demo = () => (
   </div>
 )
 
-const fixtures = {
+export default {
   default: demo,
   keyboard: demo,
-  tab: demo,
   sizes: () => (
     <div className="px-12">
       <Carousel opts={{ align: "start" }} className="w-full max-w-sm">
@@ -82,9 +81,4 @@ const fixtures = {
       </Carousel>
     </div>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  "vertical-keyboard": fixtures.vertical,
 } satisfies Fixtures

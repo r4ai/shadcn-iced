@@ -17,7 +17,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .into()
             })
         }),
-        "typing" | "editing" => Fixture::new(|store| {
+        "typing" => Fixture::new(|store| {
             narrow({
                 let value = store.str("email");
 

@@ -47,32 +47,16 @@
     },
     {
       "id": "keyboard",
-      "viewport": [
-        680,
-        72
-      ],
+      "fixture": "default",
+      "viewport": [680, 72],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        },
-        {
-          "press": "Shift+Tab"
-        },
-        {
-          "press": "Shift+Tab"
-        },
-        {
-          "snapshot": "shift-tab"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Shift+Tab" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "shift-tab" }
       ]
     }
   ]

@@ -54,7 +54,7 @@ const products = [
   { name: "USB-C Hub", price: "$49.99" },
 ]
 
-const fixtures = {
+export default {
   demo: () => (
     <Table>
       <TableCaption>A list of your recent invoices.</TableCaption>
@@ -108,9 +108,4 @@ const fixtures = {
       </TableBody>
     </Table>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  "actions-keyboard": fixtures.actions,
 } satisfies Fixtures

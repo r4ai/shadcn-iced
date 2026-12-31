@@ -60,7 +60,7 @@ fn outline(label: &'static str, on_press: Msg) -> Element<'static, Msg> {
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard" | "tab-in" => Fixture::new(|store| {
+        "default" => Fixture::new(|store| {
             toaster(
                 outline("Show Toast", show("default")),
                 &toasts(store),

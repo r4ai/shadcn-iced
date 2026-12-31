@@ -27,7 +27,7 @@ const PACKAGE = [
 const ERROR =
   "TypeError: Cannot read properties of undefined (reading 'map') at MessageList (components/message-list.tsx:18:22)"
 
-const fixtures = {
+export default {
   header: () => (
     <div className="w-full max-w-md">
       <CodeBlock>
@@ -111,9 +111,4 @@ const fixtures = {
       </CodeBlock>
     </div>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  keyboard: fixtures["floating-actions"],
 } satisfies Fixtures

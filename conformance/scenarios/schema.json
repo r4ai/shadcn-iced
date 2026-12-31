@@ -31,7 +31,12 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "The fixture id, unique within the component.",
+          "description": "Unique within the component, and the fixture id unless `fixture` is set.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "fixture": {
+          "description": "The fixture id, when it is not that of the scenario: several scenarios can share a fixture.",
           "type": "string",
           "pattern": "^[a-z0-9-]+$"
         },

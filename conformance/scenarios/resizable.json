@@ -58,6 +58,7 @@
     },
     {
       "id": "vertical-keyboard",
+      "fixture": "vertical",
       "description": "The handle of vertical panels from the keyboard: ArrowDown, ArrowRight, Home, End.",
       "viewport": [440, 240],
       "steps": [

@@ -76,6 +76,5 @@ export default {
   ),
   keyboard: () => <Controlled />,
   tab: () => <Controlled />,
-  enter: () => <Controlled />,
   disabled: () => <Controlled disabled />,
 } satisfies Fixtures

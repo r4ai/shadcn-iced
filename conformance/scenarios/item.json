@@ -28,35 +28,17 @@
     { "id": "group", "viewport": [416, 380] },
     {
       "id": "keyboard",
-      "viewport": [
-        480,
-        190
-      ],
+      "fixture": "demo",
+      "viewport": [480, 190],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-1"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-3"
-        },
-        {
-          "press": "Shift+Tab"
-        },
-        {
-          "snapshot": "shift-tab"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "snapshot": "tab-3" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "shift-tab" }
       ]
     }
   ]

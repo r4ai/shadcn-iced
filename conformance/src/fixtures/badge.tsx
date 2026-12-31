@@ -3,7 +3,7 @@ import { ArrowUpRightIcon, BadgeCheckIcon, BookmarkIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import type { Fixtures } from "@/fixtures"
 
-const fixtures = {
+export default {
   variants: () => (
     <div className="flex gap-2">
       <Badge>Default</Badge>
@@ -36,9 +36,4 @@ const fixtures = {
       </Badge>
     </div>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  keyboard: fixtures["link"],
 } satisfies Fixtures

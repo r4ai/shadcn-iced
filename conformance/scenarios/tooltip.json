@@ -60,6 +60,7 @@
     },
     {
       "id": "press",
+      "fixture": "default",
       "description": "Base UI's tooltip closes when its trigger is pressed, until the pointer comes back, and stays open while the pointer is on it.",
       "viewport": [240, 140],
       "steps": [
@@ -81,6 +82,5 @@
         { "snapshot": "on-popup" }
       ]
     }
-
   ]
 }

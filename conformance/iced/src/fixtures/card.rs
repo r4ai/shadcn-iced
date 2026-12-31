@@ -11,7 +11,7 @@ use iced::{Center, Fill, Pixels};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "login" | "login-keyboard" => Fixture::new(|store| {
+        "login" => Fixture::new(|store| {
             card::<Msg>()
                 .title("Login to your account")
                 .description("Enter your email below to login to your account")

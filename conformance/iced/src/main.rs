@@ -123,7 +123,8 @@ fn describe(outcome: &Outcome) -> String {
 }
 
 fn run(out: &Path, component: &str, scenario: &spec::Scenario, theme: spec::Theme) -> Outcome {
-    let Some(fixture) = fixtures::get(component, &scenario.id) else {
+    let id = scenario.fixture.as_ref().unwrap_or(&scenario.id);
+    let Some(fixture) = fixtures::get(component, id) else {
         return Outcome {
             status: "missing",
             ..Outcome::default()

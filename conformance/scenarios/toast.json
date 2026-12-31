@@ -53,46 +53,25 @@
     },
     {
       "id": "keyboard",
+      "fixture": "default",
       "description": "F6 focuses the viewport, without a ring; Escape there leaves the toast alone. Tab would then reach the toast itself, then its controls.",
-      "viewport": [
-        640,
-        260
-      ],
+      "viewport": [640, 260],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "press": "Enter"
-        },
-        {
-          "wait": 600
-        },
-        {
-          "snapshot": "shown"
-        },
-        {
-          "press": "F6"
-        },
-        {
-          "wait": 100
-        },
-        {
-          "snapshot": "hotkey"
-        },
-        {
-          "press": "Escape"
-        },
-        {
-          "wait": 600
-        },
-        {
-          "snapshot": "escaped"
-        }
+        { "press": "Tab" },
+        { "press": "Enter" },
+        { "wait": 600 },
+        { "snapshot": "shown" },
+        { "press": "F6" },
+        { "wait": 100 },
+        { "snapshot": "hotkey" },
+        { "press": "Escape" },
+        { "wait": 600 },
+        { "snapshot": "escaped" }
       ]
     },
     {
       "id": "tab-in",
+      "fixture": "default",
       "description": "Tab from the page reaches the toast itself, then its action.",
       "viewport": [640, 260],
       "steps": [

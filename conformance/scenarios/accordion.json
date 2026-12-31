@@ -106,6 +106,7 @@
     },
     {
       "id": "arrows",
+      "fixture": "default",
       "description": "Base UI's accordion triggers from the keyboard: ArrowDown, ArrowUp wrapping to the last, End, Home, Space.",
       "viewport": [560, 280],
       "steps": [
@@ -125,6 +126,7 @@
     },
     {
       "id": "disabled-arrows",
+      "fixture": "disabled",
       "description": "The arrow keys go around a disabled trigger.",
       "viewport": [560, 280],
       "steps": [
@@ -135,6 +137,5 @@
         { "snapshot": "up" }
       ]
     }
-
   ]
 }

@@ -137,6 +137,7 @@
     },
     {
       "id": "vertical-keys",
+      "fixture": "vertical",
       "description": "Vertical tabs from the keyboard: shadcn/ui keeps the orientation from Base UI, so ArrowDown does nothing and ArrowRight moves the focus; End, then Enter selects.",
       "viewport": [360, 140],
       "steps": [
@@ -153,6 +154,7 @@
     },
     {
       "id": "disabled-keys",
+      "fixture": "disabled",
       "description": "The arrow keys onto the disabled tab, which Base UI focuses, then Enter on it.",
       "viewport": [320, 100],
       "steps": [
@@ -160,7 +162,12 @@
         { "press": "ArrowRight" },
         { "snapshot": "arrow-onto-disabled" },
         { "press": "Enter" },
-        { "expect": { "visible": ["Home content."], "hidden": ["Disabled content."] } },
+        {
+          "expect": {
+            "visible": ["Home content."],
+            "hidden": ["Disabled content."]
+          }
+        },
         { "snapshot": "enter-on-disabled" },
         { "press": "ArrowRight" },
         { "snapshot": "wrapped" }

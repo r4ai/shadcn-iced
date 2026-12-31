@@ -28,7 +28,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(8)
             .into()
         }),
-        "link" | "keyboard" => Fixture::new(|_| {
+        "link" => Fixture::new(|_| {
             variant("Open Link", Variant::Default)
                 .trailing_icon(lucide::ARROW_UP_RIGHT)
                 .on_press(Msg::Noop)

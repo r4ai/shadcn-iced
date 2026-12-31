@@ -95,6 +95,7 @@ A scenario file covers a component:
 }
 ```
 
+- `fixture` is the id of the fixture to show, when it is not the `id` of the scenario, so that several scenarios can share one.
 - `viewport` is the logical size of the page (default `[320, 120]`); fixtures are placed at the top-left corner with a padding of 16. Like a browser page, content taller than the viewport overflows it and the snapshot shows its top part: the iced runner lays fixtures out with an unbounded height (`iced/src/page.rs`), unless they fill the page (`Length::Fill`).
 - `themes` defaults to `["light", "dark"]`.
 - Steps: `snapshot`, `hover` (with `"steps": n` to move the pointer in n moves instead of jumping), `click`, `rightClick`, `drag` (`{ "from": ..., "to": ... }`), `scroll` (`{ "at": [x, y], "delta": [dx, dy] }` scrolls the wheel by `delta` logical pixels, a positive `dy` scrolling down; `at` can be any object locator, e.g. `{ "text": "...", "delta": ... }`), `press` (Playwright key names: `Enter`, `Escape`, `Tab`, `Shift+Tab`, `ArrowDown`, `Space`, `a`, ...), `type`, `wait` (milliseconds) and `expect` (`visible` and `hidden` texts, matched exactly). Without steps, a scenario takes a single snapshot named `default`.

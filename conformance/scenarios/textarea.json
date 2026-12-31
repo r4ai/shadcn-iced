@@ -61,42 +61,23 @@
     },
     {
       "id": "keyboard",
-      "viewport": [
-        768,
-        360
-      ],
+      "fixture": "states",
+      "viewport": [768, 360],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab"
-        },
-        {
-          "press": "X"
-        },
-        {
-          "snapshot": "typed"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "press": "Y"
-        },
-        {
-          "snapshot": "typed-2"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab" },
+        { "press": "X" },
+        { "snapshot": "typed" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "press": "Y" },
+        { "snapshot": "typed-2" }
       ]
     },
     {
       "id": "editing",
+      "fixture": "typing",
       "description": "Editing keys in the typing textarea: Enter, ArrowUp, Home and End, Control+Backspace (the previous word), Control+A.",
       "viewport": [768, 200],
       "steps": [

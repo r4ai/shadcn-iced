@@ -8,7 +8,7 @@ use iced::widget::{row, text};
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard-open" => Fixture::new(|_| {
+        "default" => Fixture::new(|_| {
             popover(
                 button("Open Popover").variant(Variant::Outline),
                 header("Dimensions", "Set the dimensions for the layer."),
@@ -16,7 +16,7 @@ pub fn get(id: &str) -> Option<Fixture> {
             .align(Align::Start)
             .into()
         }),
-        "align" | "align-tab" => Fixture::new(|_| {
+        "align" => Fixture::new(|_| {
             let aligned = |label: &'static str, content: &'static str, align: Align| {
                 popover_with_width(
                     button(label).variant(Variant::Outline).size(Size::Sm),

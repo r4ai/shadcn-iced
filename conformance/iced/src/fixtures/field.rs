@@ -7,7 +7,7 @@ use shadcn_iced::switch::switch;
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "label-focus" => Fixture::new(|store| {
+        "default" => Fixture::new(|store| {
             narrow({
                 field(
                     "Username",
@@ -37,7 +37,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .into()
             })
         }),
-        "horizontal" | "label-click" => Fixture::new(|store| {
+        "horizontal" => Fixture::new(|store| {
             narrow({
                 field(
                     "Multi-factor authentication",

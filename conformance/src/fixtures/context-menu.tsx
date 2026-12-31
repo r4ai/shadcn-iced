@@ -88,7 +88,6 @@ function Example() {
 export default {
   trigger: () => <Example />,
   open: () => <Example />,
-  keyboard: () => <Example />,
   submenu: () => <Example />,
   checkboxes: () => <Example />,
   "radio-group": () => <Example />,

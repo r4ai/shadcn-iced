@@ -31,7 +31,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|s| {
             s.set("tab", "overview");
         }),
-        "vertical" | "vertical-keys" => Fixture::new(|s| {
+        "vertical" => Fixture::new(|s| {
             let content = match s.str("tab") {
                 "password" => "Change your password here.",
                 "notifications" => "Choose what you get notified about.",
@@ -49,7 +49,7 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|s| {
             s.set("tab", "account");
         }),
-        "disabled" | "disabled-keys" => Fixture::new(|s| {
+        "disabled" => Fixture::new(|s| {
             let content = match s.str("tab") {
                 "settings" => "Disabled content.",
                 _ => "Home content.",

@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Toaster, toast } from "@/components/ui/toast"
 import type { Fixtures } from "@/fixtures"
 
-const fixtures = {
+export default {
   default: () => (
     <Toaster>
       <Button
@@ -50,10 +50,4 @@ const fixtures = {
       </div>
     </Toaster>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  keyboard: fixtures["default"],
-  "tab-in": fixtures["default"],
 } satisfies Fixtures

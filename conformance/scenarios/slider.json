@@ -165,6 +165,7 @@
     },
     {
       "id": "range-keyboard",
+      "fixture": "range",
       "description": "The thumbs of a range slider from the keyboard: End on the first stops at the second, Home on the second stops at the first, then PageDown.",
       "viewport": [320, 56],
       "steps": [
@@ -185,6 +186,7 @@
     },
     {
       "id": "range-push",
+      "fixture": "range",
       "description": "Dragging a thumb of a range slider into the other pushes it (Base UI's default thumbCollisionBehavior), then dragging the stack back moves the last used thumb.",
       "viewport": [320, 56],
       "steps": [

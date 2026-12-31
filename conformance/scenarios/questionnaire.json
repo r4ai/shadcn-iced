@@ -55,7 +55,19 @@
       ]
     },
     {
+      "id": "skip",
+      "viewport": [656, 560],
+      "steps": [
+        { "click": "Sub-agent handoffs" },
+        { "click": "Next" },
+        { "click": "Skip" },
+        { "expect": { "visible": ["When should work begin?"] } },
+        { "snapshot": "skipped" }
+      ]
+    },
+    {
       "id": "keyboard",
+      "fixture": "flow",
       "viewport": [656, 560],
       "steps": [
         { "press": "Tab" },
@@ -71,17 +83,6 @@
         { "snapshot": "tab-out" },
         { "press": "Shift+Tab" },
         { "snapshot": "shift-tab" }
-      ]
-    },
-    {
-      "id": "skip",
-      "viewport": [656, 560],
-      "steps": [
-        { "click": "Sub-agent handoffs" },
-        { "click": "Next" },
-        { "click": "Skip" },
-        { "expect": { "visible": ["When should work begin?"] } },
-        { "snapshot": "skipped" }
       ]
     }
   ]

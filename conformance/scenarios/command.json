@@ -60,6 +60,7 @@
     },
     {
       "id": "ranked",
+      "fixture": "basic",
       "description": "Like cmdk, the items match the query fuzzily (command-score), the best ones first: Search Emoji, where E starts a word, before Calendar; \"sg\" matches Settings.",
       "viewport": [416, 360],
       "steps": [
@@ -77,7 +78,13 @@
         {
           "expect": {
             "visible": ["Settings"],
-            "hidden": ["Calendar", "Search Emoji", "Profile", "Billing", "No results found."]
+            "hidden": [
+              "Calendar",
+              "Search Emoji",
+              "Profile",
+              "Billing",
+              "No results found."
+            ]
           }
         },
         { "snapshot": "fuzzy" }
@@ -85,6 +92,7 @@
     },
     {
       "id": "jumps",
+      "fixture": "basic",
       "description": "cmdk's other keys: End and Home, Control+N / Control+P and Control+J / Control+K like the arrows, Alt+ArrowDown / Alt+ArrowUp to the next and previous groups.",
       "viewport": [416, 360],
       "steps": [

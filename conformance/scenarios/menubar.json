@@ -145,6 +145,7 @@
     },
     {
       "id": "disabled-keys",
+      "fixture": "basic",
       "description": "End and the arrows in the File menu stop on the disabled New Incognito Window, where Enter does nothing; typing its letter reaches it too.",
       "viewport": [480, 320],
       "steps": [
@@ -173,6 +174,7 @@
     },
     {
       "id": "tab",
+      "fixture": "basic",
       "description": "Tab closes an open menu of the menubar.",
       "viewport": [480, 320],
       "steps": [
@@ -184,6 +186,5 @@
         { "expect": { "hidden": ["New Incognito Window"] } }
       ]
     }
-
   ]
 }

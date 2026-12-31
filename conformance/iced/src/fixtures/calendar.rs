@@ -10,7 +10,7 @@ fn today() -> Date {
 
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
-        "default" | "keyboard" => Fixture::new(|s| {
+        "default" => Fixture::new(|s| {
             calendar(month(s), navigate)
                 .selected(selected(s, "date"))
                 .on_select(pick("date"))

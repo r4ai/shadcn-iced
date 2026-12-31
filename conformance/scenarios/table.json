@@ -33,6 +33,7 @@
     },
     {
       "id": "actions-keyboard",
+      "fixture": "actions",
       "description": "Tab goes through the buttons of the rows: the table itself is no Tab stop while it does not scroll.",
       "viewport": [480, 210],
       "steps": [

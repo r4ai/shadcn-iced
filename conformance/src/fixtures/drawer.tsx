@@ -33,7 +33,7 @@ const confirm = (
   </Drawer>
 )
 
-const fixtures = {
+export default {
   default: () => confirm(),
   footer: () => confirm(),
   "outside-click": () => confirm(),
@@ -45,9 +45,4 @@ const fixtures = {
       )}
     </div>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  keyboard: fixtures["default"],
 } satisfies Fixtures

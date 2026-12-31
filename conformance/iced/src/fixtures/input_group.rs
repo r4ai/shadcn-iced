@@ -26,7 +26,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                     .into()
             })
         }),
-        "button" | "keyboard" => Fixture::new(|store| {
+        "button" => Fixture::new(|store| {
             narrow({
                 input_group(input("Type to search...", store.str("query")).on_input(set("query")))
                     .trailing_button(

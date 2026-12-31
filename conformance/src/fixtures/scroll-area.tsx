@@ -29,7 +29,6 @@ function Tags() {
 export default {
   default: Tags,
   wheel: Tags,
-  keyboard: Tags,
   horizontal: () => (
     <ScrollArea className="w-96 rounded-md border whitespace-nowrap">
       <div className="flex w-max space-x-4 p-4">

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/empty"
 import type { Fixtures } from "@/fixtures"
 
-const fixtures = {
+export default {
   demo: () => (
     <Empty>
       <EmptyHeader>
@@ -103,9 +103,4 @@ const fixtures = {
       </EmptyContent>
     </Empty>
   ),
-} satisfies Fixtures
-
-export default {
-  ...fixtures,
-  "demo-keyboard": fixtures.demo,
 } satisfies Fixtures

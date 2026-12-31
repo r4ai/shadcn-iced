@@ -76,6 +76,7 @@
     },
     {
       "id": "collation",
+      "fixture": "basic",
       "description": "Like the filter of Base UI (an Intl.Collator ignoring case, accents and punctuation), \"NEXT JS\" matches Next.js.",
       "viewport": [360, 300],
       "steps": [
@@ -92,6 +93,7 @@
     },
     {
       "id": "escape",
+      "fixture": "basic",
       "description": "Escape closes the list of a typed combobox; Escape again on the closed input; then a selection by Enter and Escape on it.",
       "viewport": [360, 300],
       "steps": [
@@ -117,6 +119,7 @@
     },
     {
       "id": "reselect",
+      "fixture": "basic",
       "description": "A selection by the keys; ArrowDown opens the list again on the selected item; Tab closes it (and, in shadcn, focuses the chevron, out of the Tab order here like in Base UI); the chevron opens it on the selected item too.",
       "viewport": [360, 300],
       "steps": [
@@ -141,6 +144,5 @@
         { "snapshot": "clicked-open" }
       ]
     }
-
   ]
 }

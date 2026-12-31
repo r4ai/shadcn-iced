@@ -34,29 +34,15 @@
     { "id": "text", "viewport": [260, 64] },
     {
       "id": "keyboard",
-      "viewport": [
-        420,
-        64
-      ],
+      "fixture": "default",
+      "viewport": [420, 64],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-3"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "snapshot": "tab-3" }
       ]
     }
   ]

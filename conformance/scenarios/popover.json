@@ -30,23 +30,6 @@
       ]
     },
     {
-      "id": "keyboard-open",
-      "description": "Opens with Enter on the focused trigger, whose ring shows again once Escape closes the content.",
-      "viewport": [360, 200],
-      "steps": [
-        { "click": "Open Popover" },
-        { "expect": { "visible": ["Dimensions"] } },
-        { "press": "Escape" },
-        { "expect": { "hidden": ["Dimensions"] } },
-        { "press": "Enter" },
-        { "expect": { "visible": ["Dimensions"] } },
-        { "snapshot": "opened-with-enter" },
-        { "press": "Escape" },
-        { "expect": { "hidden": ["Dimensions"] } },
-        { "snapshot": "closed-with-escape" }
-      ]
-    },
-    {
       "id": "align",
       "description": "Popovers aligned to the start, center and end of their trigger.",
       "viewport": [360, 120],
@@ -69,7 +52,26 @@
       ]
     },
     {
+      "id": "keyboard-open",
+      "fixture": "default",
+      "description": "Opens with Enter on the focused trigger, whose ring shows again once Escape closes the content.",
+      "viewport": [360, 200],
+      "steps": [
+        { "click": "Open Popover" },
+        { "expect": { "visible": ["Dimensions"] } },
+        { "press": "Escape" },
+        { "expect": { "hidden": ["Dimensions"] } },
+        { "press": "Enter" },
+        { "expect": { "visible": ["Dimensions"] } },
+        { "snapshot": "opened-with-enter" },
+        { "press": "Escape" },
+        { "expect": { "hidden": ["Dimensions"] } },
+        { "snapshot": "closed-with-escape" }
+      ]
+    },
+    {
       "id": "align-tab",
+      "fixture": "align",
       "description": "Tab from a popover opened with a click closes it and moves on from its trigger.",
       "viewport": [360, 120],
       "steps": [
@@ -81,7 +83,5 @@
         { "snapshot": "start-tabbed" }
       ]
     }
-
-
   ]
 }

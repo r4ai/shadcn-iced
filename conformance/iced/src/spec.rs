@@ -16,6 +16,8 @@ pub struct File {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Scenario {
     pub id: String,
+    /// The id of the fixture, when it is not that of the scenario.
+    pub fixture: Option<String>,
     /// The logical size of the page, `[width, height]`.
     #[serde(default = "default_viewport")]
     pub viewport: [f32; 2],

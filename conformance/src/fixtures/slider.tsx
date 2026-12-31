@@ -24,8 +24,6 @@ export default {
   controlled: () => <Controlled />,
   keyboard: () => <Controlled />,
   steps: () => <Controlled step={3} />,
-  "range-push": () => <Slider defaultValue={[25, 75]} max={100} step={1} />,
-  "range-keyboard": () => <Slider defaultValue={[25, 75]} max={100} step={1} />,
   range: () => <Slider defaultValue={[25, 75]} max={100} step={1} />,
   vertical: () => (
     <div className="h-40">

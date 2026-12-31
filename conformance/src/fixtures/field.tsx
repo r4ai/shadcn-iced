@@ -79,12 +79,6 @@ const fixtures = {
       </Field>
     </FieldGroup>
   ),
-  get "label-click"() {
-    return this.horizontal
-  },
-  get "label-focus"() {
-    return this.default
-  },
 } satisfies Fixtures
 
 // The page is 768px wide so that `md:text-sm` applies, like on iced; the
@@ -96,8 +90,6 @@ const narrow = new Set([
   "horizontal",
   "fieldset",
   "separator",
-  "label-click",
-  "label-focus",
 ])
 
 export default Object.fromEntries(

@@ -19,7 +19,7 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .spacing(0.0)
                 .into()
         }),
-        "single" | "tab" | "keys" => Fixture::new(|store| {
+        "single" | "tab" => Fixture::new(|store| {
             let selected = store.opt("align");
             let on: Vec<&'static str> = ["left", "center", "right"]
                 .into_iter()
@@ -65,12 +65,21 @@ pub fn get(id: &str) -> Option<Fixture> {
                 .align_y(Center)
                 .into()
         }),
+        "disabled-item" => Fixture::new(|store| {
+            formatting(store)
+                .variant(Variant::Outline)
+                .spacing(0.0)
+                .into()
+        })
+        .init(|store| {
+            store.set("disabled-item", true);
+        }),
         "spacing" => {
             Fixture::new(|store| formatting(store).variant(Variant::Outline).into()).init(|store| {
                 store.set("bold", true);
             })
         }
-        "vertical" | "vertical-keys" => Fixture::new(|store| {
+        "vertical" => Fixture::new(|store| {
             formatting(store)
                 .variant(Variant::Outline)
                 .spacing(0.0)
@@ -79,21 +88,6 @@ pub fn get(id: &str) -> Option<Fixture> {
         })
         .init(|store| {
             store.set("italic", true);
-        }),
-        // `multiple variant="outline" spacing={0}`, italic disabled.
-        "disabled-item" => Fixture::new(|store| {
-            let on: Vec<&'static str> = FORMATS
-                .into_iter()
-                .filter(|format| store.bool(format))
-                .collect();
-
-            toggle_group(&on, Msg::Toggle)
-                .variant(Variant::Outline)
-                .spacing(0.0)
-                .icon("bold", lucide::BOLD)
-                .disabled_icon("italic", lucide::ITALIC)
-                .icon("underline", lucide::UNDERLINE)
-                .into()
         }),
         "disabled" => Fixture::new(|store| formatting(store).disabled(true).into()).init(|store| {
             store.set("bold", true);
@@ -109,8 +103,12 @@ fn formatting(store: &Store) -> ToggleGroup<'_, &'static str, Msg> {
         .filter(|format| store.bool(format))
         .collect();
 
-    toggle_group(&on, Msg::Toggle)
-        .icon("bold", lucide::BOLD)
-        .icon("italic", lucide::ITALIC)
-        .icon("underline", lucide::UNDERLINE)
+    let group = toggle_group(&on, Msg::Toggle).icon("bold", lucide::BOLD);
+
+    if store.bool("disabled-item") {
+        group.disabled_icon("italic", lucide::ITALIC)
+    } else {
+        group.icon("italic", lucide::ITALIC)
+    }
+    .icon("underline", lucide::UNDERLINE)
 }

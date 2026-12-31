@@ -20,29 +20,15 @@
     },
     {
       "id": "keyboard",
-      "viewport": [
-        416,
-        210
-      ],
+      "fixture": "group",
+      "viewport": [416, 210],
       "steps": [
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-1"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-2"
-        },
-        {
-          "press": "Tab"
-        },
-        {
-          "snapshot": "tab-3"
-        }
+        { "press": "Tab" },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Tab" },
+        { "snapshot": "tab-3" }
       ]
     }
   ]
