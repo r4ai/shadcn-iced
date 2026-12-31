@@ -207,15 +207,14 @@ impl<'a, Message: Clone + 'a> From<InputGroup<'a, Message>> for Element<'a, Mess
         // (a button) shows its own ring only.
         let addons = |items: Vec<Element<'a, Message>>, padding: Padding| {
             (!items.is_empty()).then(|| {
-                focus::outside(
-                    container(
-                        Row::with_children(items)
-                            .spacing(8)
-                            .align_y(Alignment::Center),
-                    )
-                    .padding(padding)
-                    .center_y(Length::Fill),
+                container(
+                    Row::with_children(items)
+                        .spacing(8)
+                        .align_y(Alignment::Center),
                 )
+                .id(focus::OUTSIDE)
+                .padding(padding)
+                .center_y(Length::Fill)
             })
         };
 

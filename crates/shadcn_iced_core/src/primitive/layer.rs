@@ -298,11 +298,8 @@ where
 
     /// Sets whether the first focusable control of the content takes the
     /// focus when the layer opens, if none is marked with [`auto_focus`].
-    ///
-    /// Without it, the content itself takes the focus, like the popup of a
-    /// Base UI drawer: no control is focused until <kbd>Tab</kbd> moves the
-    /// focus to the first one (or <kbd>Shift</kbd>+<kbd>Tab</kbd> to the
-    /// last one).
+    /// Without it, no control is focused until <kbd>Tab</kbd> moves the
+    /// focus to the first one, like in a Base UI drawer.
     pub fn focus_first(mut self, focus_first: bool) -> Self {
         self.focus_first = focus_first;
         self
@@ -452,7 +449,7 @@ where
                 &mut tree.children[0],
                 layout,
                 renderer,
-                &mut Inert { operation },
+                &mut Inert::new(operation),
             );
         } else {
             self.base
@@ -761,6 +758,15 @@ where
                 }
             });
         }
+    }
+
+    /// Whether a control of the content is focused.
+    fn has_focus(&mut self, content: Layout<'_>, renderer: &Renderer) -> bool {
+        tab::has_focus(|operation| {
+            self.content
+                .as_widget_mut()
+                .operate(self.tree, content, renderer, operation);
+        })
     }
 
     /// Starts following a press of the content that may swipe it away.
@@ -1138,14 +1144,13 @@ where
 
         // The content of a non-modal layer can take the focus (the hotkey of
         // a toaster): the page loses it then.
-        let had_focus = !self.modal && focus::has_focus(self.content, self.tree, content, renderer);
+        let had_focus = !self.modal && self.has_focus(content, renderer);
 
         self.content.as_widget_mut().update(
             self.tree, event, content, cursor, renderer, clipboard, shell, &bounds,
         );
 
-        if !self.modal && !had_focus && focus::has_focus(self.content, self.tree, content, renderer)
-        {
+        if !self.modal && !had_focus && self.has_focus(content, renderer) {
             self.state.blur_base = true;
             shell.request_redraw();
         }
@@ -1286,14 +1291,51 @@ where
 
 /// Passes an operation on to the page behind a modal layer, but for its
 /// focusable widgets: the page is `inert`.
-struct Inert<'a> {
+pub(super) struct Inert<'a> {
     operation: &'a mut dyn Operation,
+    /// Which controls are `inert`, if not every focusable widget.
+    only: Option<&'a OnlyFn<'a>>,
+    /// The bounds of the last control seen, if `only` matches it: it is
+    /// reported as focusable next.
+    skip: Option<Rectangle>,
+}
+
+type OnlyFn<'a> = dyn Fn(Option<&Id>, &focus::Focus) -> bool + Sync + 'a;
+
+impl<'a> Inert<'a> {
+    pub(super) fn new(operation: &'a mut dyn Operation) -> Self {
+        Self {
+            operation,
+            only: None,
+            skip: None,
+        }
+    }
+
+    /// Only leaves out the controls that `only` matches.
+    pub(super) fn only(mut self, only: &'a OnlyFn<'a>) -> Self {
+        self.only = Some(only);
+        self
+    }
 }
 
 impl Operation for Inert<'_> {
     fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-        self.operation
-            .traverse(&mut |operation| operate(&mut Inert { operation }));
+        let only = self.only;
+
+        self.skip = None;
+        self.operation.traverse(&mut |operation| {
+            operate(&mut Inert {
+                operation,
+                only,
+                skip: None,
+            });
+        });
+    }
+
+    fn focusable(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn Focusable) {
+        if self.only.is_some() && self.skip.take() != Some(bounds) {
+            self.operation.focusable(id, bounds, state);
+        }
     }
 
     fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
@@ -1321,6 +1363,11 @@ impl Operation for Inert<'_> {
     }
 
     fn custom(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+        self.skip = match (self.only, state.downcast_ref()) {
+            (Some(only), Some(focus)) if only(id, focus) => Some(bounds),
+            _ => None,
+        };
+
         self.operation.custom(id, bounds, state);
     }
 
@@ -1378,7 +1425,7 @@ where
         operation.traverse(&mut |operation| {
             self.base
                 .as_overlay_mut()
-                .operate(base, renderer, &mut Inert { operation });
+                .operate(base, renderer, &mut Inert::new(operation));
             self.layer
                 .as_overlay_mut()
                 .operate(layer, renderer, operation);

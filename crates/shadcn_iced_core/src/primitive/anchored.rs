@@ -952,20 +952,12 @@ where
         // The focus moved into hover content, or back to the anchor, which
         // kept it all along: only its ring shows it.
         if let Some(show) = tree.state.downcast_mut::<State>().anchor_ring.take() {
-            focus::for_each_control(
+            show_focus(
                 &mut self.anchor,
                 &mut tree.children[0],
                 layout,
                 renderer,
-                |_, focus| {
-                    if focus.is_focused() {
-                        if show {
-                            focus.focus_with_keyboard();
-                        } else {
-                            focus.focus_with_pointer();
-                        }
-                    }
-                },
+                show,
             );
             shell.request_redraw();
         }
@@ -1000,30 +992,21 @@ where
             viewport,
         );
 
-        // Dismissed with the keyboard, the content leaves the focus to the
-        // control of the anchor that kept it: its own `focus-visible` style
-        // shows, as in a browser (the ring of the anchor is for an anchor
-        // without one).
-        if self.focus_ring.is_some() && tree.state.downcast_ref::<State>().focus_visible {
-            let mut focused = false;
-
-            focus::for_each_control(
+        // Once the content is dismissed with the keyboard, the control of the
+        // anchor that kept the focus shows it, as in a browser (the ring of
+        // the anchor is for an anchor without one).
+        if self.focus_ring.is_some()
+            && tree.state.downcast_ref::<State>().focus_visible
+            && show_focus(
                 &mut self.anchor,
                 &mut tree.children[0],
                 layout,
                 renderer,
-                |_, focus| {
-                    if focus.is_focused() {
-                        focus.focus_with_keyboard();
-                        focused = true;
-                    }
-                },
-            );
-
-            if focused {
-                tree.state.downcast_mut::<State>().focus_visible = false;
-                shell.request_redraw();
-            }
+                true,
+            )
+        {
+            tree.state.downcast_mut::<State>().focus_visible = false;
+            shell.request_redraw();
         }
 
         // The keys of a text composed in the anchor are the IME's.
@@ -1181,20 +1164,9 @@ where
                     }
 
                     // The focus moves into the content, as in a browser: the
-                    // anchor shows no ring while it is open, and its focus
-                    // ring shows it again once dismissed with the keyboard.
+                    // anchor shows none until it is dismissed.
                     if self.focus_ring.is_some() {
-                        focus::for_each_control(
-                            anchor,
-                            anchor_tree,
-                            layout,
-                            renderer,
-                            |_, focus| {
-                                if focus.is_focused() {
-                                    focus.focus_with_pointer();
-                                }
-                            },
-                        );
+                        show_focus(anchor, anchor_tree, layout, renderer, false);
                     }
 
                     shell.capture_event();
@@ -2492,13 +2464,9 @@ where
         }
 
         if !captured_by_content && let Some(backwards) = tab::tab_pressed(event) {
-            if self.menu_keys {
-                // Like Radix, `Tab` closes a menu, and the focus moves on
-                // from its trigger.
-                self.dismiss(shell);
-            } else if matches!(self.trigger, Trigger::Input) {
-                // Like Base UI, `Tab` closes the list of a combobox, and the
-                // focus moves on from its input.
+            if self.menu_keys || matches!(self.trigger, Trigger::Input) {
+                // Like Radix, `Tab` closes a menu (or the list of a
+                // combobox), and the focus moves on from its trigger.
                 self.dismiss(shell);
             } else {
                 let content = self.content.as_widget_mut();
@@ -3146,107 +3114,33 @@ where
     }
 }
 
-/// Shows one of two elements, depending on whether the anchor it is in is
-/// [expanded](is_expanded): e.g. a chevron that points up while the
-/// content is open (`group-data-open:rotate-180`).
-///
-/// Both are laid out with the same limits; the size is that of `closed`.
-/// They only draw: events do not reach them.
-pub struct Expanded<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
-    closed: Element<'a, Message, Theme, Renderer>,
-    open: Element<'a, Message, Theme, Renderer>,
-}
-
-/// Creates an [`Expanded`].
-pub fn expanded<'a, Message, Theme, Renderer>(
-    closed: impl Into<Element<'a, Message, Theme, Renderer>>,
-    open: impl Into<Element<'a, Message, Theme, Renderer>>,
-) -> Expanded<'a, Message, Theme, Renderer> {
-    Expanded {
-        closed: closed.into(),
-        open: open.into(),
-    }
-}
-
-impl<'a, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
-    for Expanded<'a, Message, Theme, Renderer>
+/// Shows or hides the focus of the focused control of `anchor`, if any, which
+/// keeps it. Returns whether there is one.
+fn show_focus<Message, Theme, Renderer>(
+    anchor: &mut Element<'_, Message, Theme, Renderer>,
+    tree: &mut Tree,
+    layout: Layout<'_>,
+    renderer: &Renderer,
+    show: bool,
+) -> bool
 where
-    Renderer: iced::advanced::Renderer + 'a,
+    Renderer: iced::advanced::Renderer,
 {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.closed), Tree::new(&self.open)]
-    }
+    let mut focused = false;
 
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(&[&self.closed, &self.open]);
-    }
+    focus::for_each_control(anchor, tree, layout, renderer, |_, focus| {
+        if focus.is_focused() {
+            focused = true;
 
-    fn size(&self) -> Size<Length> {
-        self.closed.as_widget().size()
-    }
-
-    fn size_hint(&self) -> Size<Length> {
-        self.closed.as_widget().size_hint()
-    }
-
-    fn layout(
-        &mut self,
-        tree: &mut Tree,
-        renderer: &Renderer,
-        limits: &layout::Limits,
-    ) -> layout::Node {
-        let closed = self
-            .closed
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
-        let open = self
-            .open
-            .as_widget_mut()
-            .layout(&mut tree.children[1], renderer, limits);
-
-        layout::Node::with_children(closed.size(), vec![closed, open])
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-    ) {
-        let (index, element) = if is_expanded() {
-            (1, &self.open)
-        } else {
-            (0, &self.closed)
-        };
-
-        if let Some(child) = layout.children().nth(index) {
-            element.as_widget().draw(
-                &tree.children[index],
-                renderer,
-                theme,
-                style,
-                child,
-                cursor,
-                viewport,
-            );
+            if show {
+                focus.focus_with_keyboard();
+            } else {
+                focus.focus_with_pointer();
+            }
         }
-    }
-}
+    });
 
-impl<'a, Message, Theme, Renderer> From<Expanded<'a, Message, Theme, Renderer>>
-    for Element<'a, Message, Theme, Renderer>
-where
-    Message: 'a,
-    Theme: 'a,
-    Renderer: iced::advanced::Renderer + 'a,
-{
-    fn from(expanded: Expanded<'a, Message, Theme, Renderer>) -> Self {
-        Element::new(expanded)
-    }
+    focused
 }
 
 /// Collects the bounds of the [`Toggle`]s of a widget tree.

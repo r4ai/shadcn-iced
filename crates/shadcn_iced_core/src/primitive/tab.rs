@@ -49,22 +49,16 @@ pub fn cycle(mut operate: impl FnMut(&mut dyn Operation), backwards: bool) -> bo
     true
 }
 
-/// Moves the focus to the next focusable widget that `operate` visits, or
-/// to the previous one when `backwards`, without wrapping around: returns
-/// `false`, changing nothing, when the focused widget is the last one (or
-/// the first one). With nothing focused yet, it focuses the first (or the
-/// last) one.
-pub fn step(mut operate: impl FnMut(&mut dyn Operation), backwards: bool) -> bool {
+/// Moves the focus like [`cycle`], but without wrapping around: returns
+/// `false`, changing nothing, at the ends (or with nothing focused yet).
+pub(super) fn step(mut operate: impl FnMut(&mut dyn Operation), backwards: bool) -> bool {
     let mut count = Count::default();
     operate(&mut count);
 
     let target = match (count.focused, backwards) {
-        (_, _) if count.total == 0 => return false,
-        (None, false) => 0,
-        (None, true) => count.total - 1,
         (Some(focused), false) if focused + 1 < count.total => focused + 1,
         (Some(focused), true) if focused > 0 => focused - 1,
-        (Some(_), _) => return false,
+        _ => return false,
     };
 
     operate(&mut FocusAt { target, current: 0 });

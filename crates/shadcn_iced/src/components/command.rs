@@ -2,7 +2,7 @@
 //!
 //! Port of <https://ui.shadcn.com/docs/components/command>. The query lives
 //! in your state; the command filters its items like cmdk (a fuzzy match,
-//! the best items and groups first: see [`command_score`]) and supports the keyboard
+//! the best items and groups first) and supports the keyboard
 //! navigation of cmdk while its search field is focused: <kbd>↑</kbd> and
 //! <kbd>↓</kbd> (or <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd>
 //! and <kbd>Ctrl</kbd>+<kbd>P</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd>),
@@ -77,7 +77,7 @@ impl<Message> Item<Message> {
     /// `command-score` of cmdk on its label and keywords, a fuzzy match
     /// that ranks the start of words first. An empty query matches every
     /// item.
-    pub fn score(&self, query: &str) -> f64 {
+    fn score(&self, query: &str) -> f64 {
         if query.is_empty() {
             return 1.0;
         }
@@ -91,8 +91,7 @@ impl<Message> Item<Message> {
         command_score(&value, query)
     }
 
-    /// Whether the item matches the query (a [`score`](Self::score) above
-    /// 0).
+    /// Whether the item matches the query (a fuzzy match, like cmdk).
     pub fn matches(&self, query: &str) -> bool {
         self.score(query) > 0.0
     }
@@ -102,12 +101,12 @@ impl<Message> Item<Message> {
 /// well `abbreviation` abbreviates `string`, from 0 (it does not) to 1 (an
 /// exact match). Matching is case-insensitive, `-` matches a space, and
 /// letters at the start of words score higher than the others.
-pub fn command_score(string: &str, abbreviation: &str) -> f64 {
+fn command_score(string: &str, abbreviation: &str) -> f64 {
     // Lowercased char by char, keeping the indices of the original.
     let lower = |s: &str| -> Vec<char> {
         s.chars()
             .map(|c| {
-                if c == '-' || c.is_whitespace() {
+                if Scorer::is_space(c) {
                     ' '
                 } else {
                     c.to_lowercase().next().unwrap_or(c)
@@ -582,6 +581,7 @@ impl<'a, Message: Clone + 'a> From<Command<'a, Message>> for Element<'a, Message
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     /// Scores computed by the `commandScore` of cmdk 1.1.1.
     #[test]
@@ -679,5 +679,31 @@ mod tests {
         assert!(calendar.matches("clnd"));
         assert!(calendar.matches("sched"));
         assert!(!calendar.matches("x"));
+    }
+
+    proptest! {
+        #[test]
+        fn command_score_is_bounded_and_finds_subsequences(
+            string in "[a-cA-C _./-]{0,16}",
+            picks in proptest::collection::vec(any::<bool>(), 0..16),
+        ) {
+            let abbreviation: String = string
+                .chars()
+                .zip(picks.iter().chain(std::iter::repeat(&false)))
+                .filter(|(_, pick)| **pick)
+                .map(|(c, _)| c)
+                .collect();
+
+            let score = command_score(&string, &abbreviation);
+            prop_assert!((0.0..=1.0).contains(&score));
+
+            // Any subsequence of the string (in any case) matches it.
+            if !abbreviation.is_empty() {
+                prop_assert!(score > 0.0, "{:?} in {:?}", abbreviation, string);
+                prop_assert!(command_score(&string, &abbreviation.to_uppercase()) > 0.0);
+            }
+
+            prop_assert!(command_score(&string, "z") == 0.0);
+        }
     }
 }

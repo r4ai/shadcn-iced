@@ -1,4 +1,6 @@
 use iced::time::{Duration, Instant};
+use iced::widget::canvas::path::Builder;
+use iced::widget::canvas::path::lyon_path::{self, Event};
 use iced::{Color, Point, Rectangle, Size, Vector};
 use proptest::prelude::*;
 
@@ -1058,18 +1060,23 @@ fn plot_ticks_known_values() {
     assert_eq!(plot::ticks(0.0, 41.0, 5), [0.0, 15.0, 30.0, 45.0, 60.0]);
 }
 
+/// The events of the path of a curve through `points`.
+fn curve_events(points: &[Point], kind: plot::Curve) -> Vec<lyon_path::PathEvent> {
+    let mut builder = Builder::new();
+    plot::curve(&mut builder, points, kind, true);
+
+    builder.build().raw().iter().collect()
+}
+
+fn point(p: lyon_path::math::Point) -> Point {
+    Point::new(p.x, p.y)
+}
+
 /// The cubic segments of a curve through `points`: their two control points
 /// and their end.
 fn cubics(points: &[Point], kind: plot::Curve) -> Vec<(Point, Point, Point)> {
-    use iced::widget::canvas::path::{Builder, lyon_path::Event};
-
-    let mut builder = Builder::new();
-    plot::curve(&mut builder, points, kind, true);
-    let path = builder.build();
-    let point = |p: iced::widget::canvas::path::lyon_path::math::Point| Point::new(p.x, p.y);
-
-    path.raw()
-        .iter()
+    curve_events(points, kind)
+        .into_iter()
         .filter_map(|event| match event {
             Event::Cubic {
                 ctrl1, ctrl2, to, ..
@@ -1146,8 +1153,6 @@ fn assert_cubics(points: &[Point], kind: plot::Curve, expected: &[(Point, Point)
 /// Through two points, every curve is the line between them.
 #[test]
 fn plot_curves_through_two_points_are_lines() {
-    use iced::widget::canvas::path::{Builder, lyon_path::Event};
-
     let (from, to) = (Point::new(0.0, 0.0), Point::new(10.0, 5.0));
 
     for kind in [
@@ -1155,16 +1160,13 @@ fn plot_curves_through_two_points_are_lines() {
         plot::Curve::Monotone,
         plot::Curve::Linear,
     ] {
-        let mut builder = Builder::new();
-        plot::curve(&mut builder, &[from, to], kind, true);
-        let path = builder.build();
-        let events: Vec<_> = path.raw().iter().collect();
+        let events = curve_events(&[from, to], kind);
 
         assert!(
             matches!(
                 events[..],
                 [Event::Begin { .. }, Event::Line { to: end, .. }, Event::End { .. }]
-                    if Point::new(end.x, end.y) == to
+                    if point(end) == to
             ),
             "{kind:?}: {events:?}"
         );
@@ -1174,23 +1176,12 @@ fn plot_curves_through_two_points_are_lines() {
 /// A step curve goes across at the middle between two points.
 #[test]
 fn plot_steps_turn_halfway() {
-    use iced::widget::canvas::path::{Builder, lyon_path::Event};
-
     let p = Point::new;
-    let mut builder = Builder::new();
-    plot::curve(
-        &mut builder,
-        &[p(0.0, 0.0), p(10.0, 5.0), p(30.0, 1.0)],
-        plot::Curve::Step,
-        true,
-    );
-    let path = builder.build();
-    let ends: Vec<Point> = path
-        .raw()
-        .iter()
+    let points = [p(0.0, 0.0), p(10.0, 5.0), p(30.0, 1.0)];
+    let ends: Vec<Point> = curve_events(&points, plot::Curve::Step)
+        .into_iter()
         .filter_map(|event| match event {
-            Event::Begin { at } => Some(p(at.x, at.y)),
-            Event::Line { to, .. } => Some(p(to.x, to.y)),
+            Event::Begin { at: to } | Event::Line { to, .. } => Some(point(to)),
             _ => None,
         })
         .collect();

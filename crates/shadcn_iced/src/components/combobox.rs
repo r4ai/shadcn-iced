@@ -254,13 +254,10 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
         // Typing clears the highlight, like a Base UI combobox without
         // `autoHighlight`: the arrows then start from the first match. The
         // whole list opens on the selected item, if any.
-        let highlighted = filter.is_none().then(|| {
-            combobox
-                .options
-                .iter()
-                .position(|(value, _)| Some(value) == selected.as_ref())
-        });
-        let highlighted = highlighted.flatten();
+        let highlighted = combobox
+            .options
+            .iter()
+            .position(|(value, _)| filter.is_none() && Some(value) == selected.as_ref());
         let mut list = listbox::Listbox::new(menu::highlight)
             .key(&filter)
             .highlighted(highlighted);
@@ -379,7 +376,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
 /// length. Case and the accents of Latin letters do not count (`jose`
 /// matches `José`, `lodz` matches `Łódź`), nor do spaces and punctuation in
 /// the slice compared (`next js` matches `Next.js`, but `nextjs` does not).
-pub fn contains(label: &str, query: &str) -> bool {
+fn contains(label: &str, query: &str) -> bool {
     let query: Vec<char> = query.chars().collect();
 
     if query.is_empty() {
@@ -418,67 +415,40 @@ fn is_ignorable(c: char) -> bool {
 /// A letter at the base strength of a collator: lowercase, and without the
 /// accents of the Latin letters of Latin-1 and Latin Extended-A and -B.
 fn fold(c: char) -> char {
-    match c {
-        '\u{00c0}'..='\u{00c5}'
-        | '\u{00e0}'..='\u{00e5}'
-        | '\u{0100}'..='\u{0105}'
-        | '\u{01cd}'..='\u{01ce}'
-        | '\u{01de}'..='\u{01e1}'
-        | '\u{01fa}'..='\u{01fb}'
-        | '\u{0200}'..='\u{0203}'
-        | '\u{0226}'..='\u{0227}' => 'a',
-        '\u{00c7}' | '\u{00e7}' | '\u{0106}'..='\u{010d}' => 'c',
-        '\u{00d0}' | '\u{00f0}' | '\u{010e}'..='\u{0111}' => 'd',
-        '\u{00c8}'..='\u{00cb}'
-        | '\u{00e8}'..='\u{00eb}'
-        | '\u{0112}'..='\u{011b}'
-        | '\u{0204}'..='\u{0207}'
-        | '\u{0228}'..='\u{0229}' => 'e',
-        '\u{011c}'..='\u{0123}' | '\u{01e6}'..='\u{01e7}' | '\u{01f4}'..='\u{01f5}' => 'g',
-        '\u{0124}'..='\u{0127}' | '\u{021e}'..='\u{021f}' => 'h',
-        '\u{00cc}'..='\u{00cf}'
-        | '\u{00ec}'..='\u{00ef}'
-        | '\u{0128}'..='\u{0130}'
-        | '\u{01cf}'..='\u{01d0}'
-        | '\u{0208}'..='\u{020b}' => 'i',
-        '\u{0134}'..='\u{0135}' | '\u{01f0}' => 'j',
-        '\u{0136}'..='\u{0137}' | '\u{01e8}'..='\u{01e9}' => 'k',
-        '\u{0139}'..='\u{0142}' => 'l',
-        '\u{00d1}' | '\u{00f1}' | '\u{0143}'..='\u{0148}' | '\u{01f8}'..='\u{01f9}' => 'n',
-        '\u{00d2}'..='\u{00d6}'
-        | '\u{00d8}'
-        | '\u{00f2}'..='\u{00f6}'
-        | '\u{00f8}'
-        | '\u{014c}'..='\u{0151}'
-        | '\u{01a0}'..='\u{01a1}'
-        | '\u{01d1}'..='\u{01d2}'
-        | '\u{01ea}'..='\u{01ed}'
-        | '\u{01fe}'..='\u{01ff}'
-        | '\u{020c}'..='\u{020f}'
-        | '\u{022a}'..='\u{0231}' => 'o',
-        '\u{0154}'..='\u{0159}' | '\u{0210}'..='\u{0213}' => 'r',
-        '\u{015a}'..='\u{0161}' | '\u{017f}' | '\u{0218}'..='\u{0219}' => 's',
-        '\u{0162}'..='\u{0165}' | '\u{021a}'..='\u{021b}' => 't',
-        '\u{00d9}'..='\u{00dc}'
-        | '\u{00f9}'..='\u{00fc}'
-        | '\u{0168}'..='\u{0173}'
-        | '\u{01af}'..='\u{01b0}'
-        | '\u{01d3}'..='\u{01dc}'
-        | '\u{0214}'..='\u{0217}' => 'u',
-        '\u{0174}'..='\u{0175}' => 'w',
-        '\u{00dd}'
-        | '\u{00fd}'
-        | '\u{00ff}'
-        | '\u{0176}'..='\u{0178}'
-        | '\u{0232}'..='\u{0233}' => 'y',
-        '\u{0179}'..='\u{017e}' => 'z',
-        _ => c.to_lowercase().next().unwrap_or(c),
-    }
+    const ACCENTED: [(char, &str); 19] = [
+        ('a', "àáâãäåāăąǎǟǡǻȁȃȧ"),
+        ('c', "çćĉċč"),
+        ('d', "ðďđ"),
+        ('e', "èéêëēĕėęěȅȇȩ"),
+        ('g', "ĝğġģǧǵ"),
+        ('h', "ĥħȟ"),
+        ('i', "ìíîïĩīĭįǐȉȋ"),
+        ('j', "ĵǰ"),
+        ('k', "ķǩ"),
+        ('l', "ĺļľŀł"),
+        ('n', "ñńņňǹ"),
+        ('o', "òóôõöøōŏőơǒǫǭǿȍȏȫȭȯȱ"),
+        ('r', "ŕŗřȑȓ"),
+        ('s', "śŝşšſș"),
+        ('t', "ţťț"),
+        ('u', "ùúûüũūŭůűųưǔǖǘǚǜȕȗ"),
+        ('w', "ŵ"),
+        ('y', "ýÿŷȳ"),
+        ('z', "źżž"),
+    ];
+
+    let lower = c.to_lowercase().next().unwrap_or(c);
+
+    ACCENTED
+        .iter()
+        .find(|(_, letters)| ('\u{c0}'..'\u{250}').contains(&c) && letters.contains(lower))
+        .map_or(lower, |(base, _)| *base)
 }
 
 #[cfg(test)]
-mod filter_tests {
+mod tests {
     use super::contains;
+    use proptest::prelude::*;
 
     /// Results of the `contains` filter of Base UI 1.9 (`Intl.Collator` of
     /// Node 22).
@@ -528,6 +498,41 @@ mod filter_tests {
 
         for (label, query, expected) in cases {
             assert_eq!(contains(label, query), expected, "{query:?} in {label:?}");
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn combobox_contains_finds_slices_in_any_case_and_accent(
+            label in "[a-zA-Zéèñç .,-]{0,16}",
+            start in 0usize..16,
+            len in 1usize..6,
+        ) {
+            let chars: Vec<char> = label.chars().collect();
+            prop_assert!(contains(&label, ""));
+
+            if start < chars.len() {
+                let end = (start + len).min(chars.len());
+                let slice: String = chars[start..end].iter().collect();
+
+                prop_assert!(contains(&label, &slice), "{:?} in {:?}", slice, label);
+                prop_assert!(contains(&label, &slice.to_uppercase()));
+
+                let unaccented: String = slice
+                    .chars()
+                    .map(|c| match c {
+                        'é' | 'è' => 'e',
+                        'ñ' => 'n',
+                        'ç' => 'c',
+                        c => c,
+                    })
+                    .collect();
+                prop_assert!(contains(&label, &unaccented));
+            }
+
+            // A query longer than the label never matches.
+            let longer = format!("{label}x");
+            prop_assert!(!contains(&label, &longer));
         }
     }
 }

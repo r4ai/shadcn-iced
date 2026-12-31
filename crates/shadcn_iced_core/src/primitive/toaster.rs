@@ -35,6 +35,7 @@
 //! the toasts enter and leave and how the collapsed stack is drawn, which is
 //! how the toasts of Base UI are made from the same stack.
 use super::box_shadow;
+use super::focus;
 use super::pointer::{self, Pointer};
 use super::tab;
 use crate::animation::{self, Easing, Fade, Transition};
@@ -1005,9 +1006,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     }
 
     /// Runs `operation` over the toasts `ids`, newest first: each toast
-    /// itself (a [`Stop`]), then its content. With `list`, the list of the
-    /// toasts comes first while it has the focus.
-    #[allow(clippy::too_many_arguments)]
+    /// itself, then its content.
     fn operate_on(
         &mut self,
         stop: &mut Option<Stop>,
@@ -1015,20 +1014,12 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
         layout: Layout<'_>,
         renderer: &Renderer,
         ids: &[u64],
-        list: bool,
         operation: &mut dyn Operation,
     ) where
         Renderer: iced::advanced::Renderer,
     {
-        if list && *stop == Some(Stop::List) {
-            operation.focusable(
-                None,
-                layout.bounds(),
-                &mut Focus {
-                    stop,
-                    target: Stop::List,
-                },
-            );
+        if *stop == Some(Stop::List) {
+            Stop::List.operate(stop, layout.bounds(), operation);
         }
 
         for ((toast, tree), layout) in self
@@ -1039,15 +1030,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             .rev()
         {
             if ids.contains(&toast.id) {
-                operation.focusable(
-                    None,
-                    layout.bounds(),
-                    &mut Focus {
-                        stop,
-                        target: Stop::Toast(toast.id),
-                    },
-                );
-
+                Stop::Toast(toast.id).operate(stop, layout.bounds(), operation);
                 toast
                     .content
                     .as_widget_mut()
@@ -1070,7 +1053,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     {
         ids.iter().copied().find(|id| {
             tab::has_focus(|operation| {
-                self.operate_on(stop, children, layout, renderer, &[*id], false, operation);
+                self.operate_on(stop, children, layout, renderer, &[*id], operation);
             })
         })
     }
@@ -1131,7 +1114,6 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 layout,
                 renderer,
                 &ids,
-                true,
                 &mut focusable::unfocus::<()>(),
             );
             state.stop = Some(Stop::List);
@@ -1186,7 +1168,6 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                     layout,
                     renderer,
                     &ids,
-                    true,
                     &mut focusable::unfocus::<()>(),
                 );
 
@@ -1211,7 +1192,6 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                     layout,
                     renderer,
                     &ids,
-                    true,
                     &mut count,
                 );
 
@@ -1233,7 +1213,6 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                             layout,
                             renderer,
                             &ids,
-                            true,
                             &mut FocusAt { target, current: 0 },
                         );
                         shell.capture_event();
@@ -1245,7 +1224,6 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                             layout,
                             renderer,
                             &ids,
-                            true,
                             &mut focusable::unfocus::<()>(),
                         );
 
@@ -1303,6 +1281,14 @@ fn input(event: &Event, cursor: mouse::Cursor) -> Option<Input> {
 enum Stop {
     List,
     Toast(u64),
+}
+
+impl Stop {
+    /// Reports the stop as focusable, `stop` being the one that has the
+    /// focus.
+    fn operate(self, stop: &mut Option<Stop>, bounds: Rectangle, operation: &mut dyn Operation) {
+        operation.focusable(None, bounds, &mut Focus { stop, target: self });
+    }
 }
 
 /// A [`Stop`] for focus operations.
@@ -1435,16 +1421,13 @@ where
                 state.press = None;
                 state.drag = None;
                 state.focused = false;
+                state.stop = None;
             }
 
             // A toast that has the focus takes it along when it goes.
             if let Some(Stop::Toast(id)) = state.stop
                 && !ids.contains(&id)
             {
-                state.stop = None;
-            }
-
-            if ids.is_empty() {
                 state.stop = None;
             }
 
@@ -1534,14 +1517,7 @@ where
         let ids = self.interactive(state);
 
         if state.stop == Some(Stop::List) {
-            operation.focusable(
-                None,
-                layout.bounds(),
-                &mut Focus {
-                    stop: &mut state.stop,
-                    target: Stop::List,
-                },
-            );
+            Stop::List.operate(&mut state.stop, layout.bounds(), operation);
         }
 
         for ((toast, tree), layout) in self
@@ -1552,14 +1528,7 @@ where
             .rev()
         {
             if ids.contains(&toast.id) {
-                operation.focusable(
-                    None,
-                    layout.bounds(),
-                    &mut Focus {
-                        stop: &mut state.stop,
-                        target: Stop::Toast(toast.id),
-                    },
-                );
+                Stop::Toast(toast.id).operate(&mut state.stop, layout.bounds(), operation);
             }
 
             toast
@@ -1917,19 +1886,17 @@ where
                 let focused = state.stop == Some(Stop::Toast(toast.id));
 
                 if focused && ring.width > 0.0 {
+                    let outline = focus::Ring {
+                        color: ring.color,
+                        width: ring.width,
+                        radius: surface.border.radius,
+                    };
+
                     renderer.fill_quad(
                         renderer::Quad {
                             bounds: placement.bounds.expand(ring.width),
                             border: iced::Border {
-                                radius: {
-                                    let r = surface.border.radius;
-                                    iced::border::Radius {
-                                        top_left: r.top_left + ring.width,
-                                        top_right: r.top_right + ring.width,
-                                        bottom_right: r.bottom_right + ring.width,
-                                        bottom_left: r.bottom_left + ring.width,
-                                    }
-                                },
+                                radius: outline.border().radius,
                                 ..iced::Border::default()
                             },
                             snap: false,
@@ -2063,6 +2030,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use iced::keyboard::key::Named;
 
     #[test]
     fn new_toasts_start_their_timers_when_they_are_pushed() {
@@ -2111,140 +2079,16 @@ mod tests {
         assert_eq!(state.entries[&1].elapsed, Duration::from_millis(16));
     }
 
-    // The null renderer of iced (`()`) is only built with debug assertions.
+    /// A toaster in a window, with the null renderer of iced (`()`), which is
+    /// only built with debug assertions.
     #[cfg(debug_assertions)]
-    #[test]
-    fn the_hotkey_focuses_the_list_then_tab_each_toast() {
-        use iced::advanced::clipboard;
-        use iced::widget::Space;
-
-        type Toasts = Toaster<'static, (), iced::Theme, ()>;
-
-        let toasts = (1..=2)
-            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)))
-            .collect();
-        let mut toaster: Toasts = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
-            keyboard::Key::Character("t".into()),
-            keyboard::Modifiers::ALT,
-        ));
-        let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
-        let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
-        let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
-
-        let send = |toaster: &mut Toasts, tree: &mut Tree, event: Event| {
-            let node = toaster.layout(tree, &(), &limits);
-            let mut messages = Vec::new();
-            let mut shell = Shell::new(&mut messages);
-
-            toaster.update(
-                tree,
-                &event,
-                Layout::new(&node),
-                mouse::Cursor::Unavailable,
-                &(),
-                &mut clipboard::Null,
-                &mut shell,
-                &viewport,
-            );
-        };
-        let key = |key: keyboard::Key, modifiers| {
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                modified_key: key.clone(),
-                key,
-                physical_key: keyboard::key::Physical::Unidentified(
-                    keyboard::key::NativeCode::Unidentified,
-                ),
-                location: keyboard::Location::Standard,
-                modifiers,
-                text: None,
-                repeat: false,
-            })
-        };
-
-        let start = Instant::now();
-        for frame in 0..30 {
-            let now = start + Duration::from_millis(frame * 16);
-            send(
-                &mut toaster,
-                &mut tree,
-                Event::Window(window::Event::RedrawRequested(now)),
-            );
-        }
-
-        send(
-            &mut toaster,
-            &mut tree,
-            key(
-                keyboard::Key::Character("t".into()),
-                keyboard::Modifiers::ALT,
-            ),
-        );
-        let state = tree.state.downcast_ref::<State>();
-        assert!(state.expanded && state.paused());
-        assert_eq!(state.stop, Some(Stop::List), "sonner focuses its list");
-
-        // Escape on the list collapses the toasts, which stay.
-        let escape = key(
-            keyboard::Key::Named(keyboard::key::Named::Escape),
-            keyboard::Modifiers::empty(),
-        );
-        send(&mut toaster, &mut tree, escape);
-        let state = tree.state.downcast_ref::<State>();
-        assert!(!state.expanded && !state.paused());
-        assert_eq!(state.stop, None);
-        assert_eq!(state.ids, [1, 2]);
-
-        // Tab reaches the toasts themselves, newest first, then leaves.
-        let tab = |shift: bool| {
-            key(
-                keyboard::Key::Named(keyboard::key::Named::Tab),
-                if shift {
-                    keyboard::Modifiers::SHIFT
-                } else {
-                    keyboard::Modifiers::empty()
-                },
-            )
-        };
-        let alt_t = key(
-            keyboard::Key::Character("t".into()),
-            keyboard::Modifiers::ALT,
-        );
-        send(&mut toaster, &mut tree, alt_t.clone());
-        send(&mut toaster, &mut tree, tab(false));
-        assert_eq!(
-            tree.state.downcast_ref::<State>().stop,
-            Some(Stop::Toast(2))
-        );
-        send(&mut toaster, &mut tree, tab(false));
-        assert_eq!(
-            tree.state.downcast_ref::<State>().stop,
-            Some(Stop::Toast(1))
-        );
-        send(&mut toaster, &mut tree, tab(true));
-        assert_eq!(
-            tree.state.downcast_ref::<State>().stop,
-            Some(Stop::Toast(2))
-        );
-        // Before the first toast, the focus leaves them: the list is out of
-        // the order of Tab.
-        send(&mut toaster, &mut tree, tab(true));
-        let state = tree.state.downcast_ref::<State>();
-        assert_eq!(state.stop, None);
-        assert!(!state.focused && !state.expanded);
-
-        // A press takes the focus away from a toast.
-        send(&mut toaster, &mut tree, alt_t);
-        send(&mut toaster, &mut tree, tab(false));
-        send(
-            &mut toaster,
-            &mut tree,
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
-        );
-        let state = tree.state.downcast_ref::<State>();
-        assert_eq!(state.stop, None);
-        assert!(!state.focused);
+    struct Screen {
+        toaster: Toaster<'static, (), iced::Theme, ()>,
+        tree: Tree,
+        messages: Vec<()>,
     }
 
+    #[cfg(debug_assertions)]
     #[derive(Debug, Clone, Copy)]
     enum Input {
         Hotkey,
@@ -2254,7 +2098,120 @@ mod tests {
         Press,
     }
 
-    // The null renderer of iced (`()`) is only built with debug assertions.
+    #[cfg(debug_assertions)]
+    impl Screen {
+        /// Shows `count` toasts, until they have entered.
+        fn new(count: u64, duration: Duration) -> Self {
+            let toasts = (1..=count)
+                .map(|id| {
+                    Toast::new(id, iced::widget::Space::new().width(200.0).height(40.0))
+                        .duration(Some(duration))
+                })
+                .collect();
+            let toaster = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
+                keyboard::Key::Character("t".into()),
+                keyboard::Modifiers::ALT,
+            ));
+            let mut screen = Self {
+                tree: Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>),
+                toaster,
+                messages: Vec::new(),
+            };
+
+            let start = Instant::now();
+            for frame in 0..30 {
+                let now = start + Duration::from_millis(frame * 16);
+                screen.update(Event::Window(window::Event::RedrawRequested(now)));
+            }
+
+            screen
+        }
+
+        fn update(&mut self, event: Event) {
+            let size = Size::new(800.0, 600.0);
+            let limits = layout::Limits::new(Size::ZERO, size);
+            let node = self.toaster.layout(&mut self.tree, &(), &limits);
+
+            self.toaster.update(
+                &mut self.tree,
+                &event,
+                Layout::new(&node),
+                mouse::Cursor::Unavailable,
+                &(),
+                &mut iced::advanced::clipboard::Null,
+                &mut Shell::new(&mut self.messages),
+                &Rectangle::with_size(size),
+            );
+        }
+
+        /// Sends an input, and returns the state it leaves.
+        fn send(&mut self, input: Input) -> &State {
+            let (key, modifiers) = match input {
+                Input::Hotkey => (
+                    keyboard::Key::Character("t".into()),
+                    keyboard::Modifiers::ALT,
+                ),
+                Input::Tab => (Named::Tab.into(), keyboard::Modifiers::empty()),
+                Input::ShiftTab => (Named::Tab.into(), keyboard::Modifiers::SHIFT),
+                Input::Escape => (Named::Escape.into(), keyboard::Modifiers::empty()),
+                Input::Press => {
+                    self.update(Event::Mouse(mouse::Event::ButtonPressed(
+                        mouse::Button::Left,
+                    )));
+                    return self.tree.state.downcast_ref();
+                }
+            };
+
+            self.update(Event::Keyboard(keyboard::Event::KeyPressed {
+                modified_key: key.clone(),
+                key,
+                physical_key: keyboard::key::Physical::Unidentified(
+                    keyboard::key::NativeCode::Unidentified,
+                ),
+                location: keyboard::Location::Standard,
+                modifiers,
+                text: None,
+                repeat: false,
+            }));
+            self.tree.state.downcast_ref()
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_hotkey_focuses_the_list_then_tab_each_toast() {
+        let mut screen = Screen::new(2, LIFETIME);
+
+        let state = screen.send(Input::Hotkey);
+        assert!(state.expanded && state.paused());
+        assert_eq!(state.stop, Some(Stop::List), "sonner focuses its list");
+
+        // Escape on the list collapses the toasts, which stay.
+        let state = screen.send(Input::Escape);
+        assert!(!state.expanded && !state.paused());
+        assert_eq!(state.stop, None);
+        assert_eq!(state.ids, [1, 2]);
+
+        // Tab reaches the toasts themselves, newest first, then leaves.
+        screen.send(Input::Hotkey);
+        assert_eq!(screen.send(Input::Tab).stop, Some(Stop::Toast(2)));
+        assert_eq!(screen.send(Input::Tab).stop, Some(Stop::Toast(1)));
+        assert_eq!(screen.send(Input::ShiftTab).stop, Some(Stop::Toast(2)));
+
+        // Before the first toast, the focus leaves them: the list is out of
+        // the order of Tab.
+        let state = screen.send(Input::ShiftTab);
+        assert_eq!(state.stop, None);
+        assert!(!state.focused && !state.expanded);
+
+        // A press takes the focus away from a toast.
+        screen.send(Input::Hotkey);
+        screen.send(Input::Tab);
+        let state = screen.send(Input::Press);
+        assert_eq!(state.stop, None);
+        assert!(!state.focused);
+    }
+
     #[cfg(debug_assertions)]
     proptest::proptest! {
         // The focus moves through the list and the toasts like the model of
@@ -2264,109 +2221,39 @@ mod tests {
         fn the_focus_moves_through_the_toasts_like_sonner(
             count in 1..=3u64,
             inputs in proptest::collection::vec(
-                proptest::prop_oneof![
-                    proptest::strategy::Just(Input::Hotkey),
-                    proptest::strategy::Just(Input::Tab),
-                    proptest::strategy::Just(Input::ShiftTab),
-                    proptest::strategy::Just(Input::Escape),
-                    proptest::strategy::Just(Input::Press),
-                ],
+                proptest::sample::select(vec![
+                    Input::Hotkey,
+                    Input::Tab,
+                    Input::ShiftTab,
+                    Input::Escape,
+                    Input::Press,
+                ]),
                 0..24,
             ),
         ) {
-            use iced::advanced::clipboard;
-            use iced::widget::Space;
-
-            type Toasts = Toaster<'static, (), iced::Theme, ()>;
-
-            let toasts = (1..=count)
-                .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)))
-                .collect();
-            let mut toaster: Toasts = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
-                keyboard::Key::Character("t".into()),
-                keyboard::Modifiers::ALT,
-            ));
-            let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
-            let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
-            let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
-
-            let send = |toaster: &mut Toasts, tree: &mut Tree, event: Event| {
-                let node = toaster.layout(tree, &(), &limits);
-                let mut messages = Vec::new();
-                let mut shell = Shell::new(&mut messages);
-
-                toaster.update(
-                    tree,
-                    &event,
-                    Layout::new(&node),
-                    mouse::Cursor::Unavailable,
-                    &(),
-                    &mut clipboard::Null,
-                    &mut shell,
-                    &viewport,
-                );
-            };
-            let key = |key: keyboard::Key, modifiers| {
-                Event::Keyboard(keyboard::Event::KeyPressed {
-                    modified_key: key.clone(),
-                    key,
-                    physical_key: keyboard::key::Physical::Unidentified(
-                        keyboard::key::NativeCode::Unidentified,
-                    ),
-                    location: keyboard::Location::Standard,
-                    modifiers,
-                    text: None,
-                    repeat: false,
-                })
-            };
-
-            let start = Instant::now();
-            for frame in 0..30 {
-                let now = start + Duration::from_millis(frame * 16);
-                send(&mut toaster, &mut tree, Event::Window(window::Event::RedrawRequested(now)));
-            }
+            let mut screen = Screen::new(count, LIFETIME);
 
             // Newest first.
             let order: Vec<Stop> = (1..=count).rev().map(Stop::Toast).collect();
             let mut model: Option<Stop> = None;
 
             for input in inputs {
-                // Escape on a toast closes it: out of this model.
-                if matches!(input, Input::Escape) && matches!(model, Some(Stop::Toast(_))) {
-                    continue;
-                }
-
-                let event = match input {
-                    Input::Hotkey => key(keyboard::Key::Character("t".into()), keyboard::Modifiers::ALT),
-                    Input::Tab | Input::ShiftTab => key(
-                        keyboard::Key::Named(keyboard::key::Named::Tab),
-                        if matches!(input, Input::ShiftTab) {
-                            keyboard::Modifiers::SHIFT
-                        } else {
-                            keyboard::Modifiers::empty()
-                        },
-                    ),
-                    Input::Escape => key(keyboard::Key::Named(keyboard::key::Named::Escape), keyboard::Modifiers::empty()),
-                    Input::Press => Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
-                };
+                let index = order.iter().position(|stop| Some(*stop) == model);
 
                 model = match (input, model) {
+                    // Escape on a toast closes it: out of this model.
+                    (Input::Escape, Some(Stop::Toast(_))) => continue,
                     (Input::Hotkey, _) => Some(Stop::List),
-                    (Input::Tab, Some(Stop::List)) => order.first().copied(),
-                    (Input::Tab, Some(stop)) => {
-                        let index = order.iter().position(|s| *s == stop).unwrap();
-                        order.get(index + 1).copied()
+                    (Input::Tab, Some(_)) => {
+                        order.get(index.map_or(0, |index| index + 1)).copied()
                     }
-                    (Input::ShiftTab, Some(Stop::Toast(id))) => {
-                        let index = order.iter().position(|s| *s == Stop::Toast(id)).unwrap();
-                        index.checked_sub(1).map(|index| order[index])
+                    (Input::ShiftTab, Some(Stop::Toast(_))) => {
+                        index.and_then(|index| index.checked_sub(1)).map(|index| order[index])
                     }
                     (Input::Tab | Input::ShiftTab | Input::Escape | Input::Press, _) => None,
                 };
 
-                send(&mut toaster, &mut tree, event);
-
-                let state = tree.state.downcast_ref::<State>();
+                let state = screen.send(input);
                 proptest::prop_assert_eq!(state.stop, model, "after {:?}", input);
                 proptest::prop_assert_eq!(state.focused, model.is_some(), "after {:?}", input);
                 if model.is_some() {
@@ -2376,41 +2263,11 @@ mod tests {
         }
     }
 
-    // The null renderer of iced (`()`) is only built with debug assertions.
     #[cfg(debug_assertions)]
     #[test]
     fn a_toast_lasting_forever_does_not_overflow_its_timer() {
-        use iced::advanced::clipboard;
-        use iced::widget::Space;
+        let screen = Screen::new(1, Duration::MAX);
 
-        let toasts = vec![
-            Toast::new(1, Space::new().width(200.0).height(40.0)).duration(Some(Duration::MAX)),
-        ];
-        let mut toaster: Toaster<'static, (), iced::Theme, ()> = Toaster::new(toasts, |_| ());
-        let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
-        let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
-        let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
-
-        let start = Instant::now();
-        for frame in 0..30 {
-            let node = toaster.layout(&mut tree, &(), &limits);
-            let mut messages = Vec::new();
-            let mut shell = Shell::new(&mut messages);
-
-            toaster.update(
-                &mut tree,
-                &Event::Window(window::Event::RedrawRequested(
-                    start + Duration::from_millis(frame * 16),
-                )),
-                Layout::new(&node),
-                mouse::Cursor::Unavailable,
-                &(),
-                &mut clipboard::Null,
-                &mut shell,
-                &viewport,
-            );
-
-            assert!(messages.is_empty(), "the toast is never dismissed");
-        }
+        assert!(screen.messages.is_empty(), "the toast is never dismissed");
     }
 }

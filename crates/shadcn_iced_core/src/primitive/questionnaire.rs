@@ -206,7 +206,7 @@ impl State {
 
     /// Whether a question has a choice (one of its own) or a freeform
     /// answer.
-    fn is_answered(&self, index: usize, question: &Question) -> bool {
+    pub fn is_answered(&self, index: usize, question: &Question) -> bool {
         self.selected(index)
             .iter()
             .any(|choice| *choice < question.choices.len())

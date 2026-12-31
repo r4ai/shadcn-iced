@@ -1442,9 +1442,9 @@ impl Chart {
 
         match self.kind {
             Kind::Bar | Kind::Line | Kind::Area => self.draw_cartesian(frame, t, plot, hovered),
-            Kind::Pie => self.draw_pie(frame, t, size, plot),
-            Kind::Radar => self.draw_radar(frame, t, size, plot, hovered),
-            Kind::Radial => self.draw_radial(frame, t, size, plot),
+            Kind::Pie => self.draw_pie(frame, t, self.polar(size, plot)),
+            Kind::Radar => self.draw_radar(frame, t, self.polar(size, plot), hovered),
+            Kind::Radial => self.draw_radial(frame, t, self.polar(size, plot)),
         }
 
         if let Some(label) = &self.center_label {
@@ -1914,9 +1914,8 @@ impl Chart {
         }
     }
 
-    fn draw_pie(&self, frame: &mut Frame, t: &Tokens, size: Size, plot: Rectangle) {
+    fn draw_pie(&self, frame: &mut Frame, t: &Tokens, polar: Polar) {
         let p = t.palette;
-        let polar = self.polar(size, plot);
         let (start, end) = self.angles;
         let mut labels = Vec::new();
 
@@ -1990,14 +1989,7 @@ impl Chart {
         }
     }
 
-    fn draw_radar(
-        &self,
-        frame: &mut Frame,
-        t: &Tokens,
-        size: Size,
-        plot: Rectangle,
-        hovered: Option<usize>,
-    ) {
+    fn draw_radar(&self, frame: &mut Frame, t: &Tokens, polar: Polar, hovered: Option<usize>) {
         let p = t.palette;
         let count = self.count();
 
@@ -2005,7 +1997,6 @@ impl Chart {
             return;
         }
 
-        let polar = self.polar(size, plot);
         let domain = plot::ticks(
             0.0,
             plot::extent(self.values(), count, None).1,
@@ -2159,9 +2150,8 @@ impl Chart {
         }
     }
 
-    fn draw_radial(&self, frame: &mut Frame, t: &Tokens, size: Size, plot: Rectangle) {
+    fn draw_radial(&self, frame: &mut Frame, t: &Tokens, polar: Polar) {
         let p = t.palette;
-        let polar = self.polar(size, plot);
         let corner = self.corner_radius;
 
         if let Some((inner, outer)) = self.track {

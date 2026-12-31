@@ -219,33 +219,26 @@ impl<'a, Message: Clone + 'a> From<DatePicker<'a, Message>> for Element<'a, Mess
         // `justify-between text-left font-normal
         // data-[empty=true]:text-muted-foreground`: the chevron is muted too
         // while empty, even hovered or open.
-        let muted = move |theme: &Theme| empty.then(|| tokens(theme).palette.muted_foreground);
-        let label = text(label.unwrap_or_else(|| picker.placeholder.clone()))
-            .size(style::text::SM)
-            .font(font::sans())
-            .width(Length::Fill)
-            .wrapping(text::Wrapping::None)
-            .style(move |theme: &Theme| text::Style {
-                color: muted(theme),
-            });
-
-        // `data-icon="inline-end"`, `gap-1.5`.
-        let content: Element<'a, Message> = if picker.chevron {
-            Row::new()
-                .push(label)
-                .push(
-                    lucide::CHEVRON_DOWN
-                        .sized(16)
-                        .style(move |theme: &Theme| text::Style {
-                            color: muted(theme),
-                        }),
-                )
-                .spacing(6)
-                .align_y(Alignment::Center)
-                .into()
-        } else {
-            label.into()
+        let muted = move |theme: &Theme| text::Style {
+            color: empty.then(|| tokens(theme).palette.muted_foreground),
         };
+        let content = Row::new()
+            .push(
+                text(label.unwrap_or_else(|| picker.placeholder.clone()))
+                    .size(style::text::SM)
+                    .font(font::sans())
+                    .width(Length::Fill)
+                    .wrapping(text::Wrapping::None)
+                    .style(muted),
+            )
+            // `data-icon="inline-end"`, `gap-1.5`.
+            .push(
+                picker
+                    .chevron
+                    .then(|| lucide::CHEVRON_DOWN.sized(16).style(muted)),
+            )
+            .spacing(6)
+            .align_y(Alignment::Center);
 
         let mut trigger = Button::new(content)
             .variant(Variant::Outline)

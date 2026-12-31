@@ -56,23 +56,22 @@ pub use typeset::{Typeset, typeset};
 pub use underline::{Underline, underline};
 pub use wheel::{Wheel, smooth_scroll, wheel};
 
+use iced::advanced::Shell;
+use iced::time::{Duration, Instant};
+
 /// Whether `delay` has passed since `since` at `now`. A delay too long for
-/// an [`Instant`](iced::time::Instant) (`Duration::MAX`, for "never") never
-/// passes, where `since + delay` would panic.
-pub(crate) fn elapsed(
-    since: iced::time::Instant,
-    delay: iced::time::Duration,
-    now: iced::time::Instant,
-) -> bool {
+/// an [`Instant`] (`Duration::MAX`, for "never") never passes, where
+/// `since + delay` would panic.
+pub(crate) fn elapsed(since: Instant, delay: Duration, now: Instant) -> bool {
     since.checked_add(delay).is_some_and(|at| now >= at)
 }
 
-/// Asks for a redraw `delay` after `since`, or none for a delay too long for
-/// an [`Instant`](iced::time::Instant), which never passes.
+/// Asks for a redraw `delay` after `since`, unless it never passes (see
+/// [`elapsed`]).
 pub(crate) fn redraw_after<Message>(
-    shell: &mut iced::advanced::Shell<'_, Message>,
-    since: iced::time::Instant,
-    delay: iced::time::Duration,
+    shell: &mut Shell<'_, Message>,
+    since: Instant,
+    delay: Duration,
 ) {
     if let Some(at) = since.checked_add(delay) {
         shell.request_redraw_at(at);
@@ -81,24 +80,19 @@ pub(crate) fn redraw_after<Message>(
 
 #[cfg(test)]
 mod tests {
-    use iced::time::{Duration, Instant};
+    use super::*;
+    use iced::window::RedrawRequest;
+
+    const DELAY: Duration = Duration::from_millis(5);
 
     #[test]
     fn a_delay_too_long_for_an_instant_never_passes() {
         let now = Instant::now();
 
-        assert!(super::elapsed(now, Duration::ZERO, now));
-        assert!(super::elapsed(
-            now,
-            Duration::from_millis(5),
-            now + Duration::from_millis(5)
-        ));
-        assert!(!super::elapsed(
-            now,
-            Duration::from_millis(5),
-            now + Duration::from_millis(4)
-        ));
-        assert!(!super::elapsed(
+        assert!(elapsed(now, Duration::ZERO, now));
+        assert!(elapsed(now, DELAY, now + DELAY));
+        assert!(!elapsed(now, DELAY, now + Duration::from_millis(4)));
+        assert!(!elapsed(
             now,
             Duration::MAX,
             now + Duration::from_secs(1 << 40)
@@ -107,19 +101,14 @@ mod tests {
 
     #[test]
     fn a_delay_too_long_for_an_instant_asks_for_no_redraw() {
-        use iced::window::RedrawRequest;
-
         let now = Instant::now();
         let mut messages: Vec<()> = Vec::new();
-        let mut shell = iced::advanced::Shell::new(&mut messages);
+        let mut shell = Shell::new(&mut messages);
 
-        super::redraw_after(&mut shell, now, Duration::MAX);
+        redraw_after(&mut shell, now, Duration::MAX);
         assert_eq!(shell.redraw_request(), RedrawRequest::Wait);
 
-        super::redraw_after(&mut shell, now, Duration::from_millis(5));
-        assert_eq!(
-            shell.redraw_request(),
-            RedrawRequest::At(now + Duration::from_millis(5))
-        );
+        redraw_after(&mut shell, now, DELAY);
+        assert_eq!(shell.redraw_request(), RedrawRequest::At(now + DELAY));
     }
 }

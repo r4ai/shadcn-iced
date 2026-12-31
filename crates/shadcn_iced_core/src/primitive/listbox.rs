@@ -255,10 +255,8 @@ where
     }
 
     /// Lets the keys highlight the disabled items too, without selecting
-    /// them, like the menus and the select of Base UI: the arrows,
-    /// <kbd>Home</kbd> and <kbd>End</kbd> stop on them, and <kbd>Enter</kbd>
-    /// there does nothing. The pointer still passes over them. Defaults to
-    /// `false`.
+    /// them, like the menus and the select of Base UI. The pointer still
+    /// passes over them. Defaults to `false`.
     pub fn highlight_disabled(mut self, highlight: bool) -> Self {
         self.highlight_disabled = highlight;
         self
@@ -508,7 +506,7 @@ impl Typeahead {
     }
 
     /// Ends the search: the next key starts a new one.
-    pub fn clear(&mut self) {
+    fn clear(&mut self) {
         self.search.clear();
         self.last = None;
     }
@@ -528,7 +526,7 @@ impl Typeahead {
         let search = self.push(text, now);
         let found = next_match(search, items.iter().copied(), current);
 
-        if found.is_none() && !any_match(search, &items) {
+        if next_match(search, items, None).is_none() {
             self.clear();
         }
 
@@ -546,25 +544,6 @@ impl Typeahead {
         self.last = Some(now);
 
         &self.search
-    }
-}
-
-/// Whether any of the `items` starts with the `search`, a character
-/// repeated searching for itself as in [`next_match`].
-fn any_match(search: &str, items: &[(usize, &str)]) -> bool {
-    let search = effective_search(search);
-
-    !search.is_empty()
-        && items
-            .iter()
-            .any(|(_, text)| text.to_lowercase().starts_with(&search))
-}
-
-/// The lowercased search to match: a character repeated searches for itself.
-fn effective_search(search: &str) -> String {
-    match search.chars().next() {
-        Some(first) if search.chars().all(|c| c == first) => first.to_lowercase().collect(),
-        _ => search.to_lowercase(),
     }
 }
 

@@ -19,19 +19,18 @@
 //! # }
 //! ```
 //!
-//! While the focus is within it, the keys of `Questionnaire.Root` apply:
-//! the arrows move between the choices (and select radios), <kbd>↑</kbd>
-//! and <kbd>↓</kbd> around through the freeform answer while it is empty,
-//! <kbd>Enter</kbd> on a picked answer and <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
-//! go to the next question or submit, <kbd>←</kbd> and <kbd>→</kbd> (off
-//! the radios) go back and forth, and with
-//! [`shortcuts`](Questionnaire::shortcuts) the letters pick the choices.
+//! While the focus is within it, the arrows move between the choices (and
+//! select radios) and the empty freeform answer, <kbd>Enter</kbd> on a
+//! picked answer and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> go to the next question
+//! or submit, <kbd>←</kbd> and <kbd>→</kbd> (off the radios) go back and
+//! forth, and with [`shortcuts`](Questionnaire::shortcuts) the letters pick
+//! the choices.
 use super::button::{Variant as ButtonVariant, button};
 
 pub use shadcn_iced_core::primitive::questionnaire::{Choice, Event, Question, State};
 
 use shadcn_iced_core::icon::lucide;
-use shadcn_iced_core::primitive::focus::{self, Focus};
+use shadcn_iced_core::primitive::focus::Focus;
 use shadcn_iced_core::primitive::roving::Keys as RovingKeys;
 use shadcn_iced_core::primitive::typeset::{TABULAR_NUMS, typeset};
 use shadcn_iced_core::primitive::{Pressable, Roving, composition};
@@ -40,7 +39,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
-use iced::advanced::widget::{self, Operation, Tree, Widget, operation, tree};
+use iced::advanced::widget::operation::{Focusable, Operation, TextInput};
+use iced::advanced::widget::{Id, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell, overlay};
 use iced::keyboard::{self, key::Named};
 use iced::widget::button::Status;
@@ -423,24 +423,6 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
             .height(32)
             .align_y(Alignment::Center);
 
-        let shortcuts = Shortcuts {
-            choices: question.choices.len(),
-            checked: (0..question.choices.len())
-                .map(|choice| selected.contains(&choice))
-                .collect(),
-            multiple,
-            input: question.input.is_some(),
-            filled: !state.input(index).trim().is_empty(),
-            letters: questionnaire.shortcuts,
-            submit: on_event(Event::Submit),
-            previous: (!first).then(|| on_event(Event::Previous)),
-            next: (!last && state_answered(question, selected, state.input(index)))
-                .then(|| on_event(Event::Next)),
-            toggle: (0..question.choices.len())
-                .map(|choice| on_event(Event::Toggle(choice)))
-                .collect(),
-        };
-
         // `gap-4`
         Element::new(KeyHandler {
             content: Column::new()
@@ -450,181 +432,139 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
                 .spacing(16)
                 .width(Length::Fill)
                 .into(),
-            shortcuts,
+            choices: (0..question.choices.len())
+                .map(|choice| (selected.contains(&choice), on_event(Event::Toggle(choice))))
+                .collect(),
+            multiple,
+            input: question.input.is_some(),
+            filled: !state.input(index).trim().is_empty(),
+            letters: questionnaire.shortcuts,
+            submit: on_event(Event::Submit),
+            previous: (!first).then(|| on_event(Event::Previous)),
+            next: (!last && state.is_answered(index, question)).then(|| on_event(Event::Next)),
         })
     }
 }
 
-/// Focuses the text input of `content`, and unfocuses its other controls.
-fn focus_input<Message>(
-    content: &mut Element<'_, Message>,
-    tree: &mut Tree,
-    layout: Layout<'_>,
-    renderer: &iced::Renderer,
-) {
-    /// The bounds of the text input.
-    struct Find(Option<Rectangle>);
-
-    impl Operation for Find {
-        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-            operate(self);
-        }
-
-        fn text_input(
-            &mut self,
-            _id: Option<&widget::Id>,
-            bounds: Rectangle,
-            _state: &mut dyn operation::TextInput,
-        ) {
-            self.0.get_or_insert(bounds);
-        }
-    }
-
-    /// Focuses the focusable widget with the bounds of the input.
-    struct FocusBounds(Rectangle);
-
-    impl Operation for FocusBounds {
-        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-            operate(self);
-        }
-
-        fn focusable(
-            &mut self,
-            _id: Option<&widget::Id>,
-            bounds: Rectangle,
-            state: &mut dyn operation::Focusable,
-        ) {
-            if bounds == self.0 {
-                state.focus();
-            } else {
-                state.unfocus();
-            }
-        }
-    }
-
-    let mut find = Find(None);
-    content
-        .as_widget_mut()
-        .operate(tree, layout, renderer, &mut find);
-
-    if let Some(bounds) = find.0 {
-        content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, &mut FocusBounds(bounds));
+/// The index of the choice of a letter: `a` or `A` picks the first one.
+fn letter_index(key: &str) -> Option<usize> {
+    match key.to_ascii_uppercase().as_bytes() {
+        [letter @ b'A'..=b'Z'] => Some(usize::from(letter - b'A')),
+        _ => None,
     }
 }
 
-/// Whether a question has an answer (`status !== "unanswered"`).
-fn state_answered(question: &Question, selected: &[usize], input: &str) -> bool {
-    selected
-        .iter()
-        .any(|choice| *choice < question.choices.len())
-        || !input.trim().is_empty()
-}
-
-/// The messages of the keys of the root (`onKeyDown` of
-/// `Questionnaire.Root`).
-struct Shortcuts<Message> {
-    /// The number of choices: the first controls of the content.
-    choices: usize,
-    checked: Vec<bool>,
+/// Handles the keys of a questionnaire while the focus is within it
+/// (`onKeyDown` of `Questionnaire.Root`).
+struct KeyHandler<'a, Message> {
+    content: Element<'a, Message>,
+    /// Whether each choice is checked, and the message toggling it.
+    choices: Vec<(bool, Message)>,
     multiple: bool,
     /// Whether there is a freeform answer, after the choices.
     input: bool,
     /// Whether the freeform answer is filled.
     filled: bool,
     letters: bool,
-    /// <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, or <kbd>Enter</kbd> on an answer.
     submit: Message,
-    /// <kbd>←</kbd>.
     previous: Option<Message>,
-    /// <kbd>→</kbd>, once the question is answered.
+    /// Once the question is answered.
     next: Option<Message>,
-    /// The letters.
-    toggle: Vec<Message>,
 }
 
-/// Handles the keys of a questionnaire while the focus is within it.
-struct KeyHandler<'a, Message> {
-    content: Element<'a, Message>,
-    shortcuts: Shortcuts<Message>,
-}
-
-/// Where the focus is in a questionnaire.
+/// A control of a questionnaire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Focused {
-    None,
-    /// A control: a choice, then the buttons.
-    Control(usize),
+enum Control {
+    /// A choice, or a button after them.
+    Button(usize),
     /// The freeform answer.
     Input,
 }
 
 impl<Message> KeyHandler<'_, Message> {
-    fn focused(
+    /// Calls `f` with every control, in order.
+    fn for_each_control(
         &mut self,
         tree: &mut Tree,
         layout: Layout<'_>,
         renderer: &iced::Renderer,
-    ) -> Focused {
-        struct Query {
+        f: impl FnMut(Control, &mut dyn Focusable) + Send,
+    ) {
+        struct Controls<F> {
             index: usize,
+            /// The bounds of the text input about to be reported as focusable.
             input: Option<Rectangle>,
-            focused: Focused,
+            f: F,
         }
 
-        impl Operation for Query {
-            fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
+        impl<F: FnMut(Control, &mut dyn Focusable) + Send> Operation for Controls<F> {
+            fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
                 operate(self);
             }
 
-            fn text_input(
-                &mut self,
-                _id: Option<&widget::Id>,
-                bounds: Rectangle,
-                _state: &mut dyn operation::TextInput,
-            ) {
+            fn text_input(&mut self, _: Option<&Id>, bounds: Rectangle, _: &mut dyn TextInput) {
                 self.input = Some(bounds);
             }
 
-            fn focusable(
-                &mut self,
-                _id: Option<&widget::Id>,
-                bounds: Rectangle,
-                state: &mut dyn operation::Focusable,
-            ) {
-                if self.input.take() == Some(bounds) && state.is_focused() {
-                    self.focused = Focused::Input;
+            fn focusable(&mut self, _: Option<&Id>, bounds: Rectangle, state: &mut dyn Focusable) {
+                if self.input.take() == Some(bounds) {
+                    (self.f)(Control::Input, state);
                 }
             }
 
-            fn custom(
-                &mut self,
-                _id: Option<&widget::Id>,
-                _bounds: Rectangle,
-                state: &mut dyn std::any::Any,
-            ) {
-                if let Some(focus) = state.downcast_ref::<Focus>() {
-                    if focus.is_focused() {
-                        self.focused = Focused::Control(self.index);
-                    }
-
+            fn custom(&mut self, _: Option<&Id>, _: Rectangle, state: &mut dyn std::any::Any) {
+                if let Some(focus) = state.downcast_mut::<Focus>() {
+                    (self.f)(Control::Button(self.index), focus);
                     self.index += 1;
                 }
             }
         }
 
-        let mut query = Query {
-            index: 0,
-            input: None,
-            focused: Focused::None,
-        };
+        self.content.as_widget_mut().operate(
+            tree,
+            layout,
+            renderer,
+            &mut Controls {
+                index: 0,
+                input: None,
+                f,
+            },
+        );
+    }
 
-        self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, &mut query);
+    /// The focused control.
+    fn focused(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+    ) -> Option<Control> {
+        let mut focused = None;
 
-        query.focused
+        self.for_each_control(tree, layout, renderer, |control, state| {
+            if state.is_focused() {
+                focused = Some(control);
+            }
+        });
+
+        focused
+    }
+
+    /// Focuses `target`, and unfocuses the other controls.
+    fn focus(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &iced::Renderer,
+        target: Control,
+    ) {
+        self.for_each_control(tree, layout, renderer, |control, state| {
+            if control == target {
+                state.focus();
+            } else {
+                state.unfocus();
+            }
+        });
     }
 }
 
@@ -692,35 +632,33 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for KeyHandler<'_, M
                 repeat,
                 ..
             }) if !shell.is_event_captured() && !composition::is_composing() => {
-                Some((key.clone(), *modifiers, *repeat))
+                Some((key, *modifiers, *repeat))
             }
             _ => None,
         };
+        let choices = self.choices.len();
 
         // Before the controls see it, <kbd>Enter</kbd> goes to the next
         // question (or submits) from an answer instead of pressing it.
-        if let Some((keyboard::Key::Named(Named::Enter), modifiers, repeat)) = &key
+        if let Some((keyboard::Key::Named(Named::Enter), modifiers, repeat)) = key
             && !modifiers.alt()
             && !modifiers.shift()
         {
             let focused = self.focused(tree, layout, renderer);
-            let shortcuts = &self.shortcuts;
 
             let submit = if modifiers.control() || modifiers.logo() {
-                Some(focused != Focused::None)
+                Some(focused.is_some())
             } else {
                 match focused {
-                    Focused::Control(choice) if choice < shortcuts.choices => {
-                        Some(shortcuts.checked.get(choice).copied().unwrap_or(false))
-                    }
-                    Focused::Input => Some(shortcuts.filled),
-                    _ => None,
+                    Some(Control::Button(index)) => self.choices.get(index).map(|choice| choice.0),
+                    Some(Control::Input) => Some(self.filled),
+                    None => None,
                 }
             };
 
             if let Some(submit) = submit {
                 if submit && !repeat {
-                    shell.publish(shortcuts.submit.clone());
+                    shell.publish(self.submit.clone());
                 }
 
                 shell.capture_event();
@@ -737,58 +675,35 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for KeyHandler<'_, M
             keyboard::Key::Named(arrow @ (Named::ArrowUp | Named::ArrowDown)),
             modifiers,
             _,
-        )) = &key
-            && self.shortcuts.input
-            && self.shortcuts.choices > 0
+        )) = key
+            && self.input
+            && choices > 0
             && !modifiers.control()
             && !modifiers.alt()
             && !modifiers.logo()
         {
-            let down = *arrow == Named::ArrowDown;
-            let choices = self.shortcuts.choices;
+            let (first, last) = if *arrow == Named::ArrowDown {
+                (0, choices - 1)
+            } else {
+                (choices - 1, 0)
+            };
 
-            match self.focused(tree, layout, renderer) {
-                Focused::Control(choice)
-                    if choice < choices
-                        && ((down && choice == choices - 1) || (!down && choice == 0)) =>
-                {
-                    focus_input(&mut self.content, tree, layout, renderer);
-                    shell.capture_event();
-                    shell.request_redraw();
-                    return;
+            let target = match self.focused(tree, layout, renderer) {
+                Some(Control::Button(index)) if index == last => Some(Control::Input),
+                Some(Control::Input) if !self.filled => Some(Control::Button(first)),
+                _ => None,
+            };
+
+            if let Some(target) = target {
+                self.focus(tree, layout, renderer, target);
+
+                if target != Control::Input && !self.multiple {
+                    shell.publish(self.choices[first].1.clone());
                 }
-                Focused::Input if !self.shortcuts.filled => {
-                    let target = if down { 0 } else { choices - 1 };
 
-                    self.content.as_widget_mut().operate(
-                        tree,
-                        layout,
-                        renderer,
-                        &mut operation::focusable::unfocus::<()>(),
-                    );
-                    focus::for_each_control(
-                        &mut self.content,
-                        tree,
-                        layout,
-                        renderer,
-                        |index, focus| {
-                            if index == target {
-                                focus.focus_with_keyboard();
-                            }
-                        },
-                    );
-
-                    if !self.shortcuts.multiple
-                        && let Some(message) = self.shortcuts.toggle.get(target)
-                    {
-                        shell.publish(message.clone());
-                    }
-
-                    shell.capture_event();
-                    shell.request_redraw();
-                    return;
-                }
-                _ => {}
+                shell.capture_event();
+                shell.request_redraw();
+                return;
             }
         }
 
@@ -804,67 +719,37 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for KeyHandler<'_, M
             return;
         }
 
-        let focused = self.focused(tree, layout, renderer);
-
-        let Focused::Control(control) = focused else {
+        let Some(Control::Button(focused)) = self.focused(tree, layout, renderer) else {
             return;
         };
 
-        let shortcuts = &self.shortcuts;
-
         match key.as_ref() {
             // The arrows of a radio already moved the focus.
-            keyboard::Key::Named(Named::ArrowLeft | Named::ArrowRight)
-                if shortcuts.multiple || control >= shortcuts.choices =>
+            keyboard::Key::Named(arrow @ (Named::ArrowLeft | Named::ArrowRight))
+                if self.multiple || focused >= choices =>
             {
-                let message = if key == keyboard::Key::Named(Named::ArrowLeft) {
-                    shortcuts.previous.clone()
+                let message = if arrow == Named::ArrowLeft {
+                    &self.previous
                 } else {
-                    shortcuts.next.clone()
+                    &self.next
                 };
 
-                if let Some(message) = message.filter(|_| !repeat) {
-                    shell.publish(message);
+                if let Some(message) = message
+                    && !repeat
+                {
+                    shell.publish(message.clone());
                 }
 
                 shell.capture_event();
             }
-            keyboard::Key::Character(c) if shortcuts.letters => {
-                let mut chars = c.chars();
-                let (Some(letter), None) = (chars.next(), chars.next()) else {
+            keyboard::Key::Character(c) if self.letters => {
+                let Some(index) = letter_index(c).filter(|index| *index < choices) else {
                     return;
                 };
 
-                let letter = letter.to_ascii_uppercase();
-
-                if !letter.is_ascii_uppercase() {
-                    return;
-                }
-
-                let target = usize::from(letter as u8 - b'A');
-
-                if target >= shortcuts.choices.min(26) {
-                    return;
-                }
-
                 if !repeat {
-                    focus::for_each_control(
-                        &mut self.content,
-                        tree,
-                        layout,
-                        renderer,
-                        |index, focus| {
-                            if index == target {
-                                focus.focus_with_keyboard();
-                            } else {
-                                focus.blur();
-                            }
-                        },
-                    );
-
-                    if let Some(message) = shortcuts.toggle.get(target) {
-                        shell.publish(message.clone());
-                    }
+                    self.focus(tree, layout, renderer, Control::Button(index));
+                    shell.publish(self.choices[index].1.clone());
                 }
 
                 shell.capture_event();

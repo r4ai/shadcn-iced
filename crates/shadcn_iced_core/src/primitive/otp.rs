@@ -31,8 +31,6 @@
 //!     .into()
 //! # }
 //! ```
-use std::rc::Rc;
-
 use iced::advanced::InputMethod;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -67,7 +65,6 @@ pub struct Status<'a> {
 /// documentation](self).
 pub struct Otp<'a, Message> {
     input: TextInput<'a, Message>,
-    on_input: Rc<dyn Fn(String) -> Message + 'a>,
     disabled: bool,
     value: Vec<char>,
     length: usize,
@@ -85,15 +82,10 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
     pub fn new(length: usize, value: &str, on_input: impl Fn(String) -> Message + 'a) -> Self {
         // A value set by the application is kept like a typed one.
         let value = normalize(value, length);
-        let on_input: Rc<dyn Fn(String) -> Message + 'a> =
-            Rc::new(move |value| on_input(normalize(&value, length)));
 
         Self {
             input: TextInput::new("", &value)
-                .on_input({
-                    let on_input = on_input.clone();
-                    move |value| on_input(value)
-                })
+                .on_input(move |value| on_input(normalize(&value, length)))
                 .size(1)
                 .padding(0)
                 .style(|_, _| text_input::Style {
@@ -104,7 +96,6 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
                     value: Color::TRANSPARENT,
                     selection: Color::TRANSPARENT,
                 }),
-            on_input,
             disabled: false,
             value: value.chars().collect(),
             length,
@@ -150,13 +141,6 @@ impl<'a, Message: Clone + 'a> Otp<'a, Message> {
     /// anymore, and loses the focus if it had it.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
-        self.input = if disabled {
-            self.input.on_input_maybe(None::<fn(String) -> Message>)
-        } else {
-            let on_input = self.on_input.clone();
-            self.input.on_input(move |value| on_input(value))
-        };
-
         self
     }
 
@@ -196,24 +180,6 @@ impl Operation for FocusQuery {
         state: &mut dyn operation::Focusable,
     ) {
         self.0 |= state.is_focused();
-    }
-}
-
-/// Takes the focus away from the text input.
-struct Unfocus;
-
-impl Operation for Unfocus {
-    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
-        operate(self);
-    }
-
-    fn focusable(
-        &mut self,
-        _id: Option<&Id>,
-        _bounds: Rectangle,
-        state: &mut dyn operation::Focusable,
-    ) {
-        state.unfocus();
     }
 }
 
@@ -336,29 +302,15 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
         // Disabled while focused, the input lets go of the focus, like a
         // disabled `<input>`: it neither shows it nor submits with Enter.
         if self.disabled {
-            let mut query = FocusQuery(false);
             Widget::<Message, Theme, Renderer>::operate(
                 &mut self.input,
                 &mut tree.children[0],
                 input_layout,
                 renderer,
-                &mut query,
+                &mut operation::focusable::unfocus::<()>(),
             );
 
-            if query.0 {
-                Widget::<Message, Theme, Renderer>::operate(
-                    &mut self.input,
-                    &mut tree.children[0],
-                    input_layout,
-                    renderer,
-                    &mut Unfocus,
-                );
-            }
-
-            let state = tree.state.downcast_mut::<State>();
-
-            if query.0 || state.focused {
-                state.focused = false;
+            if std::mem::take(&mut tree.state.downcast_mut::<State>().focused) {
                 shell.request_redraw();
             }
 
@@ -401,18 +353,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
             &mut query,
         );
 
+        let active = self.active_slot(tree, query.0);
         let state = tree.state.downcast_mut::<State>();
 
-        if state.focused != query.0 {
+        if state.focused != query.0 || state.blink_slot != active {
             state.focused = query.0;
-            state.since = Instant::now();
-            shell.request_redraw();
-        }
-
-        let active = self.active_slot(tree, query.0 && !self.disabled);
-        let state = tree.state.downcast_mut::<State>();
-
-        if state.blink_slot != active {
             state.blink_slot = active;
             state.since = Instant::now();
             shell.request_redraw();
@@ -431,8 +376,6 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
                     cursor, preedit, ..
                 } = shell.input_method_mut()
             {
-                let active = self.active_slot(tree, true);
-
                 if let Some(slot) = active.and_then(|active| self.slots.get(active)) {
                     *cursor = *slot + (layout.bounds().position() - Point::ORIGIN);
                 }
@@ -494,7 +437,11 @@ impl<'a, Message: Clone + 'a> Widget<Message, Theme, Renderer> for Otp<'a, Messa
 }
 
 impl<'a, Message: Clone + 'a> From<Otp<'a, Message>> for Element<'a, Message> {
-    fn from(otp: Otp<'a, Message>) -> Self {
+    fn from(mut otp: Otp<'a, Message>) -> Self {
+        if otp.disabled {
+            otp.input = otp.input.on_input_maybe(None::<fn(String) -> Message>);
+        }
+
         // The keys of a text composed with an IME are left to the IME.
         super::composition(Element::new(otp)).into()
     }

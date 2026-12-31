@@ -17,12 +17,12 @@
 //!     .into()
 //! # }
 //! ```
-use super::button::{Button, Size as ButtonSize, Variant as ButtonVariant, icon_button};
+use super::button::{Size as ButtonSize, Variant as ButtonVariant, icon_button};
 
 use shadcn_iced_core::highlight::{self, Highlighter, Language, Token};
 use shadcn_iced_core::icon::{Icon, lucide};
 use shadcn_iced_core::primitive::focus::{self, FocusWithin, Ring};
-use shadcn_iced_core::primitive::scroll_keys;
+use shadcn_iced_core::primitive::{scroll_keys, tab};
 use shadcn_iced_core::theme::alpha;
 use shadcn_iced_core::{Element, font, style, tokens};
 
@@ -287,25 +287,13 @@ enum Action<'a, Message> {
     Copy(Message, bool),
 }
 
-/// A ghost `icon-xs` button taking the color of a destructive code block
-/// (`text-destructive`), until hovered (`hover:text-foreground`).
-fn destructive_action_button<'a, Message: Clone + 'a>(
-    icon: Icon,
-    on_press: Message,
-) -> Button<'a, Message> {
-    action_button(icon, on_press).text_color(|theme| tokens(theme).palette.destructive)
-}
-
-fn action_button<'a, Message: Clone + 'a>(icon: Icon, on_press: Message) -> Button<'a, Message> {
+/// A ghost `icon-xs` button for the actions of a code block.
+pub fn action<'a, Message: Clone + 'a>(icon: Icon, on_press: Message) -> Element<'a, Message> {
     icon_button(icon)
         .variant(ButtonVariant::Ghost)
         .size(ButtonSize::IconXs)
         .on_press(on_press)
-}
-
-/// A ghost `icon-xs` button for the actions of a code block.
-pub fn action<'a, Message: Clone + 'a>(icon: Icon, on_press: Message) -> Element<'a, Message> {
-    action_button(icon, on_press).into()
+        .into()
 }
 
 /// A copy button (`CodeBlockCopyButton`); `copied` shows a check instead.
@@ -589,7 +577,11 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
 
         // `CodeBlockContent` is a scrollable `div` with `tabIndex={0}`: a
         // stop of the Tab order, scrolled by the keys once focused.
-        let vertical = block.max_height.is_some();
+        let content: Element<'a, Message> = scroll_keys(content)
+            .vertical(block.max_height.is_some())
+            .horizontal(true)
+            .focusable(true)
+            .into();
 
         // `CodeBlockTitle`: `font-sans text-sm font-medium text-foreground`
         let title = block.title.map(|title| {
@@ -616,30 +608,34 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
                 Action::Copy(on_press, copied) => {
                     let icon = if copied { lucide::CHECK } else { lucide::COPY };
 
-                    let button = match variant {
-                        Variant::Default => action_button(icon, on_press),
-                        Variant::Destructive => destructive_action_button(icon, on_press),
-                    };
+                    let mut button = icon_button(icon)
+                        .variant(ButtonVariant::Ghost)
+                        .size(ButtonSize::IconXs)
+                        .on_press(on_press);
+
+                    // `text-destructive`, until hovered
+                    // (`hover:text-foreground`).
+                    if variant == Variant::Destructive {
+                        button = button.text_color(|theme| tokens(theme).palette.destructive);
+                    }
 
                     // Floating: `*:[button]:bg-background *:[button]:ring-1
                     // *:[button]:ring-foreground/10`, a ring that also
                     // replaces the focus ring (`focus-visible:ring-3`); the
                     // focus shows as `border-ring`.
                     if floating {
-                        button
-                            .ring_with(|theme, _focused| {
-                                let t = tokens(theme);
+                        button = button.ring_with(|theme| {
+                            let t = tokens(theme);
 
-                                Some(Ring {
-                                    color: alpha(t.palette.foreground, 0.1),
-                                    width: 1.0,
-                                    radius: border::radius(ButtonSize::IconXs.radius(&t)),
-                                })
-                            })
-                            .into()
-                    } else {
-                        button.into()
+                            Ring {
+                                color: alpha(t.palette.foreground, 0.1),
+                                width: 1.0,
+                                radius: border::radius(ButtonSize::IconXs.radius(&t)),
+                            }
+                        });
                     }
+
+                    button.into()
                 }
             }))
             .spacing(4)
@@ -655,53 +651,51 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
         // `gap-2 px-3 pt-3 text-muted-foreground`, actions pulled by
         // `-my-1 -me-1.5`.
         let header = has_header.then(|| {
-            focus::outside(
-                container(
-                    Row::new()
-                        .push(title.map(|title| {
-                            container(title).style(move |theme: &Theme| {
-                                let p = tokens(theme).palette;
-                                container::Style {
-                                    text_color: Some(match variant {
-                                        Variant::Default => p.foreground,
-                                        Variant::Destructive => p.destructive,
-                                    }),
-                                    ..container::Style::default()
-                                }
-                            })
-                        }))
-                        .push(space::horizontal())
-                        .push(header_actions)
-                        .spacing(8)
-                        .align_y(Alignment::Center)
-                        // The actions are pulled out of the row (`-my-1`).
-                        .height(size.title_height()),
-                )
-                .padding(Padding::new(inset).bottom(0).right(inset - 6.0))
-                .style(move |theme: &Theme| {
-                    let p = tokens(theme).palette;
-                    container::Style {
-                        text_color: Some(match variant {
-                            Variant::Default => p.muted_foreground,
-                            Variant::Destructive => p.destructive,
-                        }),
-                        ..container::Style::default()
-                    }
-                }),
+            container(
+                Row::new()
+                    .push(title.map(|title| {
+                        container(title).style(move |theme: &Theme| {
+                            let p = tokens(theme).palette;
+                            container::Style {
+                                text_color: Some(match variant {
+                                    Variant::Default => p.foreground,
+                                    Variant::Destructive => p.destructive,
+                                }),
+                                ..container::Style::default()
+                            }
+                        })
+                    }))
+                    .push(space::horizontal())
+                    .push(header_actions)
+                    .spacing(8)
+                    .align_y(Alignment::Center)
+                    // The actions are pulled out of the row (`-my-1`).
+                    .height(size.title_height()),
             )
+            .id(focus::OUTSIDE)
+            .padding(Padding::new(inset).bottom(0).right(inset - 6.0))
+            .style(move |theme: &Theme| {
+                let p = tokens(theme).palette;
+                container::Style {
+                    text_color: Some(match variant {
+                        Variant::Default => p.muted_foreground,
+                        Variant::Destructive => p.destructive,
+                    }),
+                    ..container::Style::default()
+                }
+            })
         });
 
         // `gap-2 px-3 pb-3 text-muted-foreground`
         let footer = block.footer.map(|footer| {
-            focus::outside(
-                container(footer)
-                    .padding(Padding::new(inset).top(0))
-                    .center_x(Length::Fill)
-                    .style(|theme: &Theme| container::Style {
-                        text_color: Some(tokens(theme).palette.muted_foreground),
-                        ..container::Style::default()
-                    }),
-            )
+            container(footer)
+                .id(focus::OUTSIDE)
+                .padding(Padding::new(inset).top(0))
+                .center_x(Length::Fill)
+                .style(|theme: &Theme| container::Style {
+                    text_color: Some(tokens(theme).palette.muted_foreground),
+                    ..container::Style::default()
+                })
         });
 
         let body: Element<'a, Message> = match floating_actions {
@@ -709,34 +703,26 @@ impl<'a, Message: Clone + 'a> From<CodeBlock<'a, Message>> for Element<'a, Messa
             // ring-foreground/10`.
             Some(actions) => {
                 let offset = if size == Size::Sm { 6.0 } else { 8.0 };
-                let actions = focus::outside(
-                    container(container(actions).style(|theme: &Theme| {
-                        let t = tokens(theme);
-                        // The ring is the buttons' own.
-                        container::Style {
-                            background: Some(Background::Color(t.palette.background)),
-                            border: border::rounded(ButtonSize::IconXs.radius(&t)),
-                            ..container::Style::default()
-                        }
-                    }))
-                    .align_right(Length::Fill)
-                    .padding(offset),
-                );
-
-                let content = scroll_keys(content)
-                    .vertical(vertical)
-                    .horizontal(true)
-                    .focusable(true);
-
                 Element::new(Floating {
-                    children: vec![content.into(), actions.into()],
+                    children: vec![
+                        content,
+                        container(container(actions).style(|theme: &Theme| {
+                            let t = tokens(theme);
+                            // The ring is the buttons' own.
+                            container::Style {
+                                background: Some(Background::Color(t.palette.background)),
+                                border: border::rounded(ButtonSize::IconXs.radius(&t)),
+                                ..container::Style::default()
+                            }
+                        }))
+                        .id(focus::OUTSIDE)
+                        .align_right(Length::Fill)
+                        .padding(offset)
+                        .into(),
+                    ],
                 })
             }
-            None => scroll_keys(content)
-                .vertical(vertical)
-                .horizontal(true)
-                .focusable(true)
-                .into(),
+            None => content,
         };
 
         let block = container(
@@ -903,17 +889,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for Floating<'_, Message> {
             );
         }
 
-        let mut focus_within = false;
-
-        for (index, child) in self.children.iter_mut().enumerate() {
-            focus_within |= focus::has_focus(
-                child,
-                &mut tree.children[index],
-                layout.children().nth(index).unwrap(),
-                renderer,
-            );
-        }
-
+        let focus_within =
+            tab::has_focus(|operation| self.operate(tree, layout, renderer, operation));
         let state = tree.state.downcast_mut::<FloatingState>();
 
         if state.focus_within != focus_within {

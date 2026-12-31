@@ -31,8 +31,8 @@ use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::time::Duration;
 use iced::widget::button::{Status, Style};
-use iced::widget::{Column, Row, container, text};
-use iced::{Alignment, Background, Length, Padding, Theme, border};
+use iced::widget::{Column, Row, container, stack, text};
+use iced::{Alignment, Background, Color, Length, Padding, Theme, border};
 
 enum Entry<'a, Message> {
     Menu(String, Element<'a, Message>),
@@ -214,6 +214,13 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                 .line_height(iced::Pixels(20.0))
         };
 
+        // `group-data-open:rotate-180`: only one of the two shows.
+        let chevron = |icon: Icon, open: bool| {
+            icon.sized(12).style(move |_: &Theme| text::Style {
+                color: (anchored::is_expanded() != open).then_some(Color::TRANSPARENT),
+            })
+        };
+
         let items = menu.entries.into_iter().map(|entry| match entry {
             Entry::Menu(title, content) => {
                 // `ml-1 size-3 top-px`
@@ -221,11 +228,10 @@ impl<'a, Message: Clone + 'a> From<NavigationMenu<'a, Message>> for Element<'a, 
                     Row::new()
                         .push(label(title))
                         .push(
-                            // `group-data-open:rotate-180`
-                            container(anchored::expanded(
-                                lucide::CHEVRON_DOWN.sized(12),
-                                lucide::CHEVRON_UP.sized(12),
-                            ))
+                            container(stack![
+                                chevron(lucide::CHEVRON_DOWN, false),
+                                chevron(lucide::CHEVRON_UP, true),
+                            ])
                             .padding(Padding::ZERO.top(1).left(4)),
                         )
                         .align_y(Alignment::Center),

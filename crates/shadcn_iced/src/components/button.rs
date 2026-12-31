@@ -15,6 +15,7 @@
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;
+use shadcn_iced_core::primitive::focus::Ring;
 use shadcn_iced_core::primitive::{Pressable, anchored, underline};
 use shadcn_iced_core::theme::{alpha, mix, tokens};
 use shadcn_iced_core::{Element, font, style};
@@ -172,9 +173,7 @@ pub struct Button<'a, Message> {
     vertical: bool,
     rounded: bool,
     expanded: bool,
-    /// Replaces the focus ring, given whether the focus is visible.
-    ring:
-        Option<Box<dyn Fn(&Theme, bool) -> Option<shadcn_iced_core::primitive::focus::Ring> + 'a>>,
+    ring: Option<Box<dyn Fn(&Theme) -> Ring + 'a>>,
 }
 
 /// Creates a [`Button`] with a text label.
@@ -326,12 +325,9 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
         self
     }
 
-    /// Replaces the focus ring (`focus-visible:ring-3`), given whether the
-    /// focus is visible, e.g. for a ring always shown.
-    pub(crate) fn ring_with(
-        mut self,
-        ring: impl Fn(&Theme, bool) -> Option<shadcn_iced_core::primitive::focus::Ring> + 'a,
-    ) -> Self {
+    /// Replaces the focus ring (`focus-visible:ring-3`) with one that is
+    /// always shown.
+    pub(crate) fn ring_with(mut self, ring: impl Fn(&Theme) -> Ring + 'a) -> Self {
         self.ring = Some(Box::new(ring));
         self
     }
@@ -492,7 +488,7 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
             // for destructive buttons
             .ring(move |theme, _status, focused| {
                 if let Some(ring) = &custom_ring {
-                    return ring(theme, focused);
+                    return Some(ring(theme));
                 }
 
                 focused.then(|| {
