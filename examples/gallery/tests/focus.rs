@@ -208,6 +208,32 @@ fn a_scroll_area_that_fits_is_no_tab_stop_whatever_it_contains() {
     assert_eq!(ui.focused().height, 120.0, "the inner one");
 }
 
+/// The innermost area clicked has the focus, and not the one around it.
+#[test]
+fn tab_moves_on_from_an_area_clicked_in_a_scroll_area() {
+    let mut ui = Ui::new((), |()| {
+        column![
+            scroll_area(column![
+                code_block("pnpm add ai"),
+                button("Next").on_press("next"),
+                text("Docs").height(400),
+            ])
+            .height(200),
+            button("After").on_press("after"),
+        ]
+        .into()
+    });
+
+    ui.click("pnpm add ai");
+    ui.tab();
+    ui.focused();
+    ui.tap(Named::Enter);
+    ui.tab();
+    ui.focused();
+    ui.tap(Named::Enter);
+    assert_eq!(ui.messages, ["next", "after"]);
+}
+
 #[test]
 fn the_press_of_a_floating_action_is_not_one_of_the_code_under_it() {
     let mut ui = Ui::new((), |()| {

@@ -332,11 +332,10 @@ where
         operation: &mut dyn Operation,
     ) {
         if self.is_focusable(tree, layout, renderer) {
-            operation.focusable(
-                None,
-                layout.bounds(),
-                &mut Focusable(tree.state.downcast_mut::<Status>()),
-            );
+            let status = tree.state.downcast_mut::<Status>();
+
+            operation.custom(None, layout.bounds(), status);
+            operation.focusable(None, layout.bounds(), &mut Focusable(status));
         }
 
         self.content.as_widget_mut().operate(
@@ -371,12 +370,23 @@ where
             }
         }
 
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout.children().next().unwrap(),
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+
         // Tab moves the focus to a control: the keys are its own, no longer
         // those of the area clicked last. A focusable area is left to the
         // focus operation that follows instead, which needs to see it
         // focused to move on from it (a key press makes the focus visible),
-        // unless the click focused a control within, which the focus moves
-        // on from then.
+        // unless the click focused a control or another area within, which
+        // the focus moves on from then.
         if let Event::Keyboard(keyboard::Event::KeyPressed {
             key: keyboard::Key::Named(key::Named::Tab),
             ..
@@ -399,17 +409,6 @@ where
                 shell.request_redraw();
             }
         }
-
-        self.content.as_widget_mut().update(
-            &mut tree.children[0],
-            event,
-            layout.children().next().unwrap(),
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
 
         if shell.is_event_captured() || super::composition::is_for_ime(event) {
             return;

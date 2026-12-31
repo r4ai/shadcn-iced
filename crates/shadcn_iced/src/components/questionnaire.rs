@@ -243,6 +243,9 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
         let first = index == 0;
         let last = index + 1 >= total;
         let selected = state.selected(index);
+        // Among radios, only the picked one, or else the first, is in the
+        // tab order.
+        let tab_stop = selected.first().copied().unwrap_or(0);
         let multiple = question.multiple;
 
         // `text-xs font-medium text-muted-foreground tabular-nums`
@@ -327,6 +330,7 @@ impl<'a, Message: Clone + 'a> From<Questionnaire<'a, Message>> for Element<'a, M
             // `px-3 py-2.5`, inside the border
             let choice = Pressable::new(container(content).center_y(Length::Shrink))
                 .on_press(on_event(Event::Toggle(choice)))
+                .tab_stop(multiple || choice == tab_stop)
                 .width(Length::Fill)
                 .padding([11, 13])
                 .focus_style(move |theme, status, focused| {

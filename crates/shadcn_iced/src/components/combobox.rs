@@ -376,6 +376,7 @@ impl<'a, T: Clone + PartialEq + 'a, Message: Clone + 'a> From<Combobox<'a, T, Me
                 *key == keyboard::Key::Named(key::Named::Escape) && modifiers.is_empty()
             })
         })
+        .only_focused()
         .into()
     }
 }

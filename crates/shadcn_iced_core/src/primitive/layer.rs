@@ -25,7 +25,7 @@
 //!
 //! A layer attached to an edge can also be swiped towards it to dismiss it,
 //! like the drawers of Vaul (see [`Layer::swipe_to_dismiss`]).
-use super::{focus, pointer, tab};
+use super::{focus, pointer, scroll_keys, tab};
 use crate::animation::{self, Appearance, Fade, Transition};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -204,7 +204,7 @@ struct State {
     /// Whether a swipe asked to dismiss the layer, which comes back if it
     /// stays open.
     swiped_out: bool,
-    /// Whether the focus was returned to the trigger, to redraw it.
+    /// Whether the focus of the page changed, to redraw it.
     restored: bool,
     /// Whether the content is shown, to start it over once hidden.
     mounted: bool,
@@ -469,18 +469,9 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        // The focus returned to the trigger in `overlay`, which comes first.
+        // The focus returned to the trigger, or left the page, in `overlay`,
+        // which comes first.
         if std::mem::take(&mut tree.state.downcast_mut::<State>().restored) {
-            shell.request_redraw();
-        }
-
-        if std::mem::take(&mut tree.state.downcast_mut::<State>().blur_base) {
-            self.base.as_widget_mut().operate(
-                &mut tree.children[0],
-                layout,
-                renderer,
-                &mut widget::operation::focusable::unfocus::<()>(),
-            );
             shell.request_redraw();
         }
 
@@ -618,6 +609,19 @@ where
             state.restored = true;
         }
 
+        if std::mem::take(&mut state.blur_base) {
+            operate_page(
+                &mut self.base,
+                &mut base_tree[0],
+                layout,
+                renderer,
+                viewport,
+                translation,
+                &mut widget::operation::focusable::unfocus::<()>(),
+            );
+            state.restored = true;
+        }
+
         state.presence.go(
             if self.open { 1.0 } else { 0.0 },
             self.animation.duration(self.open),
@@ -752,11 +756,9 @@ where
         // Focus moved by a script is visible only after the keyboard was
         // used, like `:focus-visible`.
         if !visible {
-            focus::for_each_control(self.content, self.tree, content, renderer, |_, focus| {
-                if focus.is_focused() {
-                    focus.focus_with_pointer();
-                }
-            });
+            self.content
+                .as_widget_mut()
+                .operate(self.tree, content, renderer, &mut HideFocus);
         }
     }
 
@@ -1756,6 +1758,25 @@ impl Operation for FocusOnly {
         }
 
         self.current += 1;
+    }
+}
+
+/// Hides the focus of the focused control, which keeps it.
+struct HideFocus;
+
+impl Operation for HideFocus {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn std::any::Any) {
+        if let Some(focus) = state.downcast_mut::<focus::Focus>() {
+            if focus.is_focused() {
+                focus.focus_with_pointer();
+            }
+        } else if let Some(area) = state.downcast_mut::<scroll_keys::Status>() {
+            area.focus_visible = false;
+        }
     }
 }
 

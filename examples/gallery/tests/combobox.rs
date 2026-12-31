@@ -1,10 +1,15 @@
 //! The keys of `shadcn_iced::combobox`: emptying its input, `Escape`,
 //! `Tab`, and the item its list opens on.
+mod common;
+
+use common::Ui;
 use iced::Element;
+use iced::advanced::widget::operation::focusable;
 use iced::keyboard::key::Named;
-use iced::widget::container;
+use iced::widget::{column, container};
 use iced_test::simulator::Simulator;
 use shadcn_iced::combobox::{Combobox, combobox};
+use shadcn_iced::input::input;
 use shadcn_iced::primitive::layer;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +103,23 @@ fn escape_with_nothing_to_clear_dismisses_the_dialog_around() {
         assert!(ui.find("Remix").is_ok());
         assert_eq!(messages(ui), [Message::Dismiss]);
     }
+}
+
+#[test]
+fn escape_after_the_focus_moved_on_keeps_the_selection() {
+    let mut ui = Ui::new((), |()| {
+        column![
+            frameworks(Some("next"), "").on_clear(Message::Clear),
+            input("Name", "").id("name").on_input(Message::Query),
+        ]
+        .into()
+    });
+
+    ui.click("Next.js");
+    // By the application, e.g. once an item is selected.
+    ui.operate(Box::new(focusable::focus::<()>("name".into())));
+    ui.tap(Named::Escape);
+    assert_eq!(ui.messages, []);
 }
 
 /// An empty query clears the selection of some applications: after it, it

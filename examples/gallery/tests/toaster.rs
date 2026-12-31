@@ -9,6 +9,8 @@ use iced::widget::text;
 use iced::{Event, Point, window};
 use iced_test::simulator;
 use shadcn_iced::button::button;
+use shadcn_iced::input::input;
+use shadcn_iced::primitive::layer;
 use shadcn_iced::{sonner, toast};
 
 /// Dismisses a toast.
@@ -69,6 +71,28 @@ fn a_toast_past_the_limit_still_times_out() {
         ui.update(frame(start, seconds));
     }
     assert!(ui.messages.contains(&Dismiss(1)), "{:?}", ui.messages);
+}
+
+/// The page includes its overlays: the text typed would still go there.
+#[test]
+fn the_hotkey_takes_the_focus_of_a_dialog_of_the_page() {
+    let mut ui = Ui::new((), |()| {
+        let page = layer(
+            text("Page"),
+            input("Name", "").on_input(|_| Dismiss(0)),
+            true,
+        );
+
+        toast::toaster(page, &[toast::Toast::new(1, "Saved")], Dismiss).into()
+    });
+
+    ui.redraw();
+    ui.click("Name");
+    let input = ui.focused();
+    ui.tap(Named::F6);
+    assert_ne!(ui.focused(), input, "the toasts");
+    ui.send(simulator::typewrite("a"));
+    assert_eq!(ui.messages, []);
 }
 
 #[test]

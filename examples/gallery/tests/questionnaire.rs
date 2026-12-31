@@ -40,6 +40,22 @@ fn letter(letter: &str) -> Key {
     Key::Character(letter.into())
 }
 
+/// Like native radios, whose group is a single stop.
+#[test]
+fn tab_reaches_the_picked_radio_from_both_sides() {
+    let mut ui = focused();
+
+    ui.tap(letter("b"));
+    let picked = ui.focused();
+    ui.tab();
+    assert_ne!(ui.focused(), picked, "the freeform answer");
+    ui.shift_tab();
+    assert_eq!(ui.focused(), picked);
+    ui.shift_tab();
+    ui.tab();
+    assert_eq!(ui.focused(), picked);
+}
+
 #[test]
 fn arrows_select_radios_and_enter_goes_on_from_a_picked_choice() {
     let mut ui = focused();
