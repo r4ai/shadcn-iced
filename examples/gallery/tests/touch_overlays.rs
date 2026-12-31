@@ -1,5 +1,7 @@
 //! Floating layers with a finger and with the keyboard: menus, tooltips and
 //! hover cards open with taps, long presses and keys.
+mod common;
+
 use iced::keyboard::{Key, key::Named};
 use iced::time::{Duration, Instant};
 use iced::widget::{column, container, scrollable, text};
@@ -538,20 +540,6 @@ fn the_keyboard_opens_a_navigation_menu() {
     );
 }
 
-fn shift_tab(ui: &mut Simulator<'_, Message>) {
-    let _ = ui.simulate([Event::Keyboard(keyboard::Event::KeyPressed {
-        key: Key::Named(Named::Tab),
-        modified_key: Key::Named(Named::Tab),
-        physical_key: keyboard::key::Physical::Unidentified(
-            keyboard::key::NativeCode::Unidentified,
-        ),
-        location: keyboard::Location::Standard,
-        modifiers: keyboard::Modifiers::SHIFT,
-        text: None,
-        repeat: false,
-    })]);
-}
-
 #[test]
 fn tab_moves_through_an_open_navigation_panel_and_on() {
     let mut ui = simulator(navigation());
@@ -564,7 +552,7 @@ fn tab_moves_through_an_open_navigation_panel_and_on() {
 
     // Into the panel, back to the trigger, and into it again.
     key(&mut ui, Named::Tab);
-    shift_tab(&mut ui);
+    let _ = ui.simulate([common::press_key(Named::Tab, keyboard::Modifiers::SHIFT)]);
     wait(&mut ui, Duration::from_millis(100));
     assert!(is_shown(&mut ui, "Introduction"));
     key(&mut ui, Named::Tab);

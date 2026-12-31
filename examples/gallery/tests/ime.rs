@@ -8,6 +8,7 @@ use iced::widget::{column, container, text};
 use iced::{Element, Event, Point, Rectangle, Size, Theme, mouse, window};
 use iced_test::runtime::{UserInterface, user_interface};
 use iced_test::selector::Selector;
+use shadcn_iced::primitive::composition::is_composing;
 
 use iced::advanced::renderer::Headless as _;
 
@@ -599,53 +600,39 @@ fn a_one_time_password_leaves_the_keys_of_the_ime() {
     assert_eq!(ui.state.submitted, 0);
 }
 
-fn input_unless_closed(form: &Form) -> Element<'_, Message> {
-    if form.closed > 0 {
-        page(text("Closed").into())
-    } else {
-        input(form)
-    }
+/// Closes the form while its input is composing: no event tells the IME.
+fn close_while_composing(view: fn(&Form) -> Element<'_, Message>) -> Ui<Form, Message> {
+    let mut ui = Ui::new(Form::default(), view, apply);
+    ui.click("Name");
+    ui.ime(input_method::Event::Opened);
+    ui.ime(input_method::Event::Preedit("にほ".to_owned(), Some(6..6)));
+    assert!(is_composing());
+
+    ui.state.closed = 1;
+    ui.redraw();
+    ui
 }
 
 #[test]
 fn an_input_removed_while_composing_ends_the_composition() {
-    use shadcn_iced::primitive::composition::is_composing;
-
-    let mut ui = Ui::new(Form::default(), input_unless_closed, apply);
-    ui.click("Name");
-    ui.ime(input_method::Event::Opened);
-    ui.ime(input_method::Event::Preedit("にほ".to_owned(), Some(6..6)));
-    assert!(is_composing());
-
-    // The application removes the input, and no event tells the IME.
-    ui.state.closed = 1;
-    ui.redraw();
+    // Kept: dropping the interface would end the composition too.
+    let _ui = close_while_composing(|form| match form.closed {
+        0 => input(form),
+        _ => page(text("Closed").into()),
+    });
     assert!(!is_composing());
-}
-
-/// The input of [`input`], disabled once `closed` is set.
-fn input_disabled_once_closed(form: &Form) -> Element<'_, Message> {
-    page(
-        shadcn_iced::input::input("Name", &form.value)
-            .on_input_maybe((form.closed == 0).then_some(Message::Value))
-            .width(240)
-            .into(),
-    )
 }
 
 #[test]
 fn an_input_disabled_while_composing_ends_the_composition() {
-    use shadcn_iced::primitive::composition::is_composing;
-
-    let mut ui = Ui::new(Form::default(), input_disabled_once_closed, apply);
-    ui.click("Name");
-    ui.ime(input_method::Event::Opened);
-    ui.ime(input_method::Event::Preedit("にほ".to_owned(), Some(6..6)));
-    assert!(is_composing());
-
-    // The application disables the input, and no event tells the IME.
-    ui.state.closed = 1;
-    ui.redraw();
+    let mut ui = close_while_composing(|form| {
+        page(
+            shadcn_iced::input::input("Name", &form.value)
+                .on_input_maybe((form.closed == 0).then_some(Message::Value))
+                .width(240)
+                .into(),
+        )
+    });
     ui.redraw();
     assert!(!is_composing());
 }

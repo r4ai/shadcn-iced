@@ -1,158 +1,101 @@
-//! The toasts of `shadcn_iced::sonner` removed while pressed.
+//! The toasts of `shadcn_iced::sonner` and `shadcn_iced::toast`: their
+//! timers and their hotkey.
+mod common;
+
+use common::Ui;
+use iced::keyboard::{Key, Modifiers, key::Named};
 use iced::time::{Duration, Instant};
-use iced::widget::{container, text};
-use iced::{Element, Event, Point, Size, mouse, window};
-use iced_test::core::clipboard;
-use iced_test::core::renderer::Headless;
-use iced_test::renderer::Renderer;
-use iced_test::runtime::user_interface::{Cache, UserInterface};
-use iced_test::simulator::Simulator;
-use shadcn_iced::sonner;
+use iced::widget::text;
+use iced::{Event, Point, window};
+use iced_test::simulator;
+use shadcn_iced::button::button;
+use shadcn_iced::{sonner, toast};
 
-const SIZE: Size = Size::new(800.0, 600.0);
-
+/// Dismisses a toast.
 #[derive(Debug, Clone, PartialEq)]
-enum Message {
-    Dismiss(u64),
-}
+struct Dismiss(u64);
 
-fn view(toasts: &[u64]) -> Element<'static, Message> {
-    let toasts: Vec<_> = toasts
-        .iter()
-        .map(|&id| sonner::Toast::new(id, "Saved"))
-        .collect();
-
-    sonner::toaster(
-        container(text("Outside")).padding(20),
-        &toasts,
-        Message::Dismiss,
-    )
-    .into()
-}
-
-struct App {
-    toasts: Vec<u64>,
-    cursor: mouse::Cursor,
-    messages: Vec<Message>,
-    renderer: Renderer,
-    cache: Option<Cache>,
-}
-
-impl App {
-    fn new(toasts: Vec<u64>) -> Self {
-        shadcn_iced::animation::set_enabled(false);
-
-        let renderer = iced::futures::executor::block_on(Renderer::new(
-            shadcn_iced::font::sans(),
-            iced::Pixels(16.0),
-            Some("tiny-skia"),
-        ))
-        .expect("a headless renderer");
-
-        Self {
-            toasts,
-            cursor: mouse::Cursor::Unavailable,
-            messages: Vec::new(),
-            renderer,
-            cache: Some(Cache::default()),
-        }
-    }
-
-    fn dispatch(&mut self, event: Event) {
-        let mut interface = UserInterface::build(
-            view(&self.toasts),
-            SIZE,
-            self.cache.take().unwrap(),
-            &mut self.renderer,
-        );
-
-        let _ = interface.update(
-            &[event],
-            self.cursor,
-            &mut self.renderer,
-            &mut clipboard::Null,
-            &mut self.messages,
-        );
-
-        self.cache = Some(interface.into_cache());
-    }
-
-    fn redraw(&mut self, at: Instant) {
-        self.dispatch(Event::Window(window::Event::RedrawRequested(at)));
-    }
-
-    fn move_to(&mut self, position: Point) {
-        self.cursor = mouse::Cursor::Available(position);
-        self.dispatch(Event::Mouse(mouse::Event::CursorMoved { position }));
-    }
-}
-
-/// The center of the toast titled "Saved".
-fn saved() -> Point {
-    let mut ui = Simulator::with_size(iced::Settings::default(), SIZE, view(&[1]));
-    let _ = ui.simulate([Event::Window(
-        window::Event::RedrawRequested(Instant::now()),
-    )]);
-
-    ui.find("Saved")
-        .expect("the toast")
-        .visible_bounds()
-        .expect("a visible toast")
-        .center()
+/// A frame, `seconds` after `start`.
+fn frame(start: Instant, seconds: u64) -> Event {
+    Event::Window(window::Event::RedrawRequested(
+        start + Duration::from_secs(seconds),
+    ))
 }
 
 #[test]
 fn toasts_removed_while_pressed_leave_the_timers_of_the_next_ones_running() {
-    let toast = saved();
-    let mut app = App::new(vec![1]);
+    let mut ui = Ui::new(vec![1], |ids| {
+        let toasts: Vec<_> = ids
+            .iter()
+            .map(|id| sonner::Toast::new(*id, "Saved"))
+            .collect();
+        sonner::toaster(text("Outside"), &toasts, Dismiss).into()
+    });
     let start = Instant::now();
+    let mut click = simulator::click();
 
-    app.redraw(start);
-    app.move_to(toast);
-    app.dispatch(Event::Mouse(mouse::Event::ButtonPressed(
-        mouse::Button::Left,
-    )));
+    ui.update(frame(start, 0));
+    let toast = ui.center("Saved").expect("the toast");
+    ui.move_to(toast);
+    ui.send(click.next());
 
     // Cleared by the application while the button is held.
-    app.toasts.clear();
-    app.redraw(start);
-    app.dispatch(Event::Mouse(mouse::Event::ButtonReleased(
-        mouse::Button::Left,
-    )));
-    app.move_to(Point::new(30.0, 30.0));
+    ui.state.clear();
+    ui.update(frame(start, 0));
+    ui.send(click.next());
+    ui.move_to(Point::new(10.0, 10.0));
 
-    app.toasts.push(2);
-    app.redraw(start);
-    app.redraw(start + Duration::from_secs(1));
-    app.redraw(start + Duration::from_secs(6));
-
-    assert!(app.messages.contains(&Message::Dismiss(2)));
+    ui.state.push(2);
+    for seconds in [0, 1, 6] {
+        ui.update(frame(start, seconds));
+    }
+    assert!(ui.messages.contains(&Dismiss(2)), "{:?}", ui.messages);
 }
 
 #[test]
 fn a_toast_past_the_limit_still_times_out() {
-    shadcn_iced::animation::set_enabled(false);
-
-    let toasts = [
-        shadcn_iced::toast::Toast::new(1, "First"),
-        shadcn_iced::toast::Toast::new(2, "Second"),
-    ];
-    let view = shadcn_iced::toast::toaster(
-        container(text("Outside")).padding(20),
-        &toasts,
-        Message::Dismiss,
-    )
-    .limit(1);
-
-    let mut ui = Simulator::with_size(iced::Settings::default(), SIZE, view);
+    let mut ui = Ui::new((), |()| {
+        let toasts = [
+            toast::Toast::new(1, "First"),
+            toast::Toast::new(2, "Second"),
+        ];
+        toast::toaster(text("Outside"), &toasts, Dismiss)
+            .limit(1)
+            .into()
+    });
     let start = Instant::now();
-    let redraw = |at| Event::Window(window::Event::RedrawRequested(at));
-    let _ = ui.simulate([
-        redraw(start),
-        redraw(start + Duration::from_secs(1)),
-        redraw(start + Duration::from_secs(10)),
-    ]);
-    let messages: Vec<_> = ui.into_messages().collect();
 
-    assert!(messages.contains(&Message::Dismiss(1)), "{messages:?}");
+    for seconds in [0, 1, 10] {
+        ui.update(frame(start, seconds));
+    }
+    assert!(ui.messages.contains(&Dismiss(1)), "{:?}", ui.messages);
+}
+
+/// The page gives the focus up, so that one control shows it.
+#[test]
+fn the_hotkey_takes_the_focus_from_the_page() {
+    let mut ui = Ui::new((), |()| {
+        let toasts = [sonner::Toast::new(1, "Saved").action("Undo", "undo")];
+        sonner::toaster(button("Page").on_press("page"), &toasts, |_| "dismiss").into()
+    });
+
+    ui.tab();
+    let page = ui.focused();
+
+    // Like sonner, the hotkey focuses the list of the toasts, then Tab the
+    // toast itself, then its button.
+    ui.press(Key::Character("t".into()), Modifiers::ALT);
+    assert_ne!(ui.focused(), page, "the focus moved to the toasts");
+
+    ui.tap(Named::Tab);
+    let toast = ui.focused();
+    // Enter on the toast itself does nothing.
+    ui.tap(Named::Enter);
+    assert!(ui.messages.is_empty());
+
+    ui.tap(Named::Tab);
+    let button = ui.focused();
+    assert!(toast.contains(button.center()), "{button:?} in {toast:?}");
+    ui.tap(Named::Enter);
+    assert_eq!(ui.messages.first(), Some(&"undo"));
 }

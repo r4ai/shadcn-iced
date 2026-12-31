@@ -1,7 +1,11 @@
 //! The inputs of `shadcn_iced::input`.
+mod common;
+
+use common::Ui;
 use iced::keyboard::key::Named;
-use iced::widget::container;
-use iced_test::simulator::Simulator;
+use iced::widget::{column, container};
+use iced_test::simulator::{Simulator, typewrite};
+use shadcn_iced::button::button;
 use shadcn_iced::input::input;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,4 +52,52 @@ fn a_disabled_input_does_not_submit() {
             .on_input_maybe(None::<fn(String) -> Message>)
             .on_submit(Message::Submit)
     ));
+}
+
+/// A button, then an input whose value is "hello".
+fn button_and_input() -> Ui<String, Message> {
+    Ui::new("hello".to_owned(), |value| {
+        column![
+            button("Before").on_press(Message::Submit),
+            input("Name", value).on_input(Message::Input),
+        ]
+        .into()
+    })
+    .on_message(|state, message| {
+        if let Message::Input(value) = message {
+            state.clone_from(value);
+        }
+    })
+}
+
+/// Like the `<input>` of browsers: typing replaces the text.
+#[test]
+fn tab_selects_the_text_of_the_input_it_focuses() {
+    let mut ui = button_and_input();
+
+    ui.tab();
+    ui.tab();
+    ui.send(typewrite("x"));
+    assert_eq!(ui.state, "x");
+
+    // The next keys do not select it again.
+    ui.tap(Named::End);
+    ui.send(typewrite("y"));
+    assert_eq!(ui.state, "xy");
+
+    // Left, then focused again.
+    ui.shift_tab();
+    ui.tab();
+    ui.send(typewrite("z"));
+    assert_eq!(ui.state, "z");
+}
+
+#[test]
+fn shift_tab_selects_the_text_of_the_input_it_focuses() {
+    let mut ui = button_and_input();
+
+    // From the end of the page.
+    ui.shift_tab();
+    ui.send(typewrite("x"));
+    assert_eq!(ui.state, "x");
 }
