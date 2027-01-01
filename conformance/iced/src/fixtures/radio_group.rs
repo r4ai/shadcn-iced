@@ -11,7 +11,7 @@ use iced::widget::{column, text};
 pub fn get(id: &str) -> Option<Fixture> {
     Some(match id {
         "default" => Fixture::new(|store| density(store).into()).init(init),
-        "keyboard" | "tab" => Fixture::new(|store| {
+        "keyboard" | "tab" | "disabled-item" => Fixture::new(|store| {
             let value = store.str("value");
 
             column![
@@ -26,7 +26,15 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(12)
             .into()
         })
-        .init(init),
+        .init({
+            let disabled_item = id == "disabled-item";
+            move |store| {
+                init(store);
+                if disabled_item {
+                    store.set("value", "default").set("disabled-item", true);
+                }
+            }
+        }),
         "description" => Fixture::new(|store| {
             radio_group(store.opt("value").and_then(known), select)
                 .font(font::sans())
@@ -58,11 +66,16 @@ fn select(value: &'static str) -> Msg {
 }
 
 fn density(store: &Store) -> RadioGroup<'_, &'static str, Msg> {
-    radio_group(store.opt("value").and_then(known), select)
+    let group = radio_group(store.opt("value").and_then(known), select)
         .font(font::sans())
-        .option("default", "Default")
-        .option("comfortable", "Comfortable")
-        .option("compact", "Compact")
+        .option("default", "Default");
+
+    if store.bool("disabled-item") {
+        group.disabled_option("comfortable", "Comfortable")
+    } else {
+        group.option("comfortable", "Comfortable")
+    }
+    .option("compact", "Compact")
 }
 
 /// Maps the stored value back to one of the `'static` option values.

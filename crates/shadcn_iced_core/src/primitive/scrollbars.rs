@@ -168,6 +168,10 @@ struct Drag {
 struct State {
     metrics: Option<Metrics>,
     drag: Option<Drag>,
+    /// How far the positions of `CursorMoved` are from the cursor, at the
+    /// last move where the cursor was available: a drag starts with it, in
+    /// case its first move is out of a scrollable around.
+    shift: Option<Vector>,
 }
 
 /// A visible scrollbar.
@@ -431,6 +435,12 @@ where
 
         pointer::observe(event);
 
+        if let (Event::Mouse(mouse::Event::CursorMoved { position }), Some(cursor)) =
+            (event, cursor.position())
+        {
+            tree.state.downcast_mut::<State>().shift = Some(*position - cursor);
+        }
+
         // The pointer of the drag, and where it moved to, on an event about
         // it. The cursor follows the fingers, and is translated by the
         // scrollables around, unlike the positions of touch events.
@@ -544,7 +554,7 @@ where
                 axis,
                 start: at,
                 scroll,
-                shift: None,
+                shift: state.shift.map(|shift| axis.of(Point::ORIGIN + shift)),
             });
 
             shell.capture_event();
@@ -752,6 +762,30 @@ mod tests {
             (thumb.center_y() - 120.0).abs() < 0.5,
             "the center of the thumb is at {}",
             thumb.center_y()
+        );
+    }
+
+    #[test]
+    fn a_drag_leaving_a_scrolled_scrollable_at_once_moves_by_the_pointer() {
+        let (mut bars, mut tree, node) = bars();
+        let x = bar(&mut bars, &mut tree).track.center_x();
+
+        // The pointer moves onto the thumb, with the cursor translated by
+        // 300px (a scrollable around, scrolled), and presses it.
+        let cursor = |y: f32| mouse::Cursor::Available(Point::new(x, y));
+        send(&mut bars, &mut tree, &node, moved(x, 310.0), cursor(10.0));
+        send(&mut bars, &mut tree, &node, press(), cursor(10.0));
+        let before = bar(&mut bars, &mut tree);
+
+        // Its first move is out of the scrollable around.
+        let away = mouse::Cursor::Levitating(Point::new(x, 30.0));
+        send(&mut bars, &mut tree, &node, moved(x, 330.0), away);
+        let after = bar(&mut bars, &mut tree);
+        let expected = math::scroll_by(0.0, 20.0, before.travel, before.range);
+        assert!(
+            (after.scroll - expected).abs() <= 1.0,
+            "{} {expected}",
+            after.scroll
         );
     }
 

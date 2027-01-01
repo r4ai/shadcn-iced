@@ -113,7 +113,7 @@ pub fn shadow_sm() -> Shadow {
 
 /// `shadow-md` as a single shadow, for the styles that take one (such as
 /// the menus of iced). Prefer [`SHADOW_MD`] with
-/// [`box_shadow`](crate::primitive::box_shadow), which can draw the layers
+/// [`box_shadow`](fn@crate::primitive::box_shadow), which can draw the layers
 /// and their spreads.
 pub fn shadow_md() -> Shadow {
     Shadow {
@@ -134,7 +134,7 @@ pub fn shadow_lg() -> Shadow {
 }
 
 /// `shadow-md`: `0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`,
-/// for [`box_shadow`](crate::primitive::box_shadow).
+/// for [`box_shadow`](fn@crate::primitive::box_shadow).
 ///
 /// iced fades shadows out differently from CSS, so the layers are fitted to
 /// the opacity of Tailwind's composited layers outside each edge (within a

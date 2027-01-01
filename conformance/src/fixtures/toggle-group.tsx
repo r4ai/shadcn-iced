@@ -26,13 +26,20 @@ function Single() {
   )
 }
 
-function Formatting(props: React.ComponentProps<typeof ToggleGroup>) {
+function Formatting({
+  disabledItem,
+  ...props
+}: React.ComponentProps<typeof ToggleGroup> & { disabledItem?: boolean }) {
   return (
     <ToggleGroup {...props}>
       <ToggleGroupItem value="bold" aria-label="Toggle bold">
         <BoldIcon />
       </ToggleGroupItem>
-      <ToggleGroupItem value="italic" aria-label="Toggle italic">
+      <ToggleGroupItem
+        value="italic"
+        aria-label="Toggle italic"
+        disabled={disabledItem}
+      >
         <ItalicIcon />
       </ToggleGroupItem>
       <ToggleGroupItem value="underline" aria-label="Toggle underline">
@@ -66,4 +73,7 @@ export default {
     />
   ),
   disabled: () => <Formatting disabled defaultValue={["bold"]} />,
+  "disabled-item": () => (
+    <Formatting multiple variant="outline" spacing={0} disabledItem />
+  ),
 } satisfies Fixtures

@@ -34,6 +34,7 @@ use iced::{Element, Event, Length, Rectangle, Size, Vector, mouse, touch};
 pub struct Keys<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
     on_key: Box<dyn Fn(&keyboard::Key, keyboard::Modifiers) -> Option<Message> + 'a>,
+    only_focused: bool,
 }
 
 /// Creates a [`Keys`] region around `content`; `on_key` maps the keys it
@@ -45,6 +46,16 @@ pub fn keys<'a, Message, Theme, Renderer>(
     Keys {
         content: content.into(),
         on_key: Box::new(on_key),
+        only_focused: false,
+    }
+}
+
+impl<Message, Theme, Renderer> Keys<'_, Message, Theme, Renderer> {
+    /// Only handles the keys while the focus is within the region, and not
+    /// once a click inside of it left nothing focused.
+    pub fn only_focused(mut self) -> Self {
+        self.only_focused = true;
+        self
     }
 }
 
@@ -132,7 +143,7 @@ where
             Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. })
                 if !super::composition::is_composing() =>
             {
-                let active = tree.state.downcast_ref::<State>().active
+                let active = (tree.state.downcast_ref::<State>().active && !self.only_focused)
                     || focus::is_focus_within(
                         &mut self.content,
                         &mut tree.children[0],
@@ -147,8 +158,20 @@ where
                 }
 
                 if active && let Some(message) = (self.on_key)(key, *modifiers) {
+                    // The content does not see the key, but its focused
+                    // control shows its focus from now on, like
+                    // `:focus-visible` once a key is pressed.
+                    focus::for_each_control(
+                        &mut self.content,
+                        &mut tree.children[0],
+                        content,
+                        renderer,
+                        |_, focus| focus.key_pressed(),
+                    );
+
                     shell.publish(message);
                     shell.capture_event();
+                    shell.request_redraw();
                     return;
                 }
             }

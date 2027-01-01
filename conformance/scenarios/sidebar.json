@@ -41,6 +41,25 @@
         { "expect": { "visible": ["Platform", "Playground"] } },
         { "snapshot": "expanded-again" }
       ]
+    },
+    {
+      "id": "keyboard",
+      "fixture": "default",
+      "viewport": [800, 560],
+      "steps": [
+        { "press": "Control+b" },
+        { "wait": 400 },
+        { "snapshot": "collapsed" },
+        { "press": "Tab" },
+        { "press": "Tab" },
+        { "press": "Tab" },
+        { "wait": 800 },
+        { "snapshot": "item-focused" },
+        { "press": "Control+b" },
+        { "wait": 400 },
+        { "expect": { "visible": ["Platform", "Playground"] } },
+        { "snapshot": "expanded" }
+      ]
     }
   ]
 }

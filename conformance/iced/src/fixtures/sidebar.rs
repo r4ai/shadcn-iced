@@ -64,7 +64,9 @@ fn view(s: &Store) -> Element<'_, Msg> {
                 ),
         )
         .footer_item(item("Support").icon(lucide::LIFE_BUOY).on_press(Msg::Noop))
-        .collapsed(collapsed);
+        .collapsed(collapsed)
+        // `SIDEBAR_KEYBOARD_SHORTCUT`
+        .on_toggle(|collapsed| Msg::Set("collapsed", collapsed.into()));
 
     // `flex h-12 items-center gap-2 px-4`
     let main = row![

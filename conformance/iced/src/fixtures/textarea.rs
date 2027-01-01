@@ -18,7 +18,8 @@ pub fn get(id: &str) -> Option<Fixture> {
         }
         "typing" => Fixture::new(|store| {
             let value = store.editor("message").text();
-            let value = value.trim_end();
+            // HTML collapses the line breaks of the text into spaces.
+            let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
 
             narrow(
                 column![

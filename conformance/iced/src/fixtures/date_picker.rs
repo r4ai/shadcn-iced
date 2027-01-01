@@ -37,5 +37,7 @@ fn view(s: &Store) -> Element<'_, Msg> {
             )
         },
     )
+    // The fixed "today" of the browser clock.
+    .today(Date::new(2025, 6, 15))
     .into()
 }

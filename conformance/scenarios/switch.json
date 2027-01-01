@@ -113,6 +113,19 @@
           "snapshot": "checked"
         }
       ]
+    },
+    {
+      "id": "enter",
+      "fixture": "keyboard",
+      "description": "Enter on a focused switch, then Space.",
+      "viewport": [240, 96],
+      "steps": [
+        { "press": "Tab" },
+        { "press": "Enter" },
+        { "snapshot": "enter" },
+        { "press": "Space" },
+        { "snapshot": "space" }
+      ]
     }
   ]
 }

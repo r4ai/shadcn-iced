@@ -55,6 +55,9 @@ struct Child<'a, Message, Theme, Renderer> {
     content: Element<'a, Message, Theme, Renderer>,
     on_select: Option<Message>,
     selectable: bool,
+    /// A disabled item, which the keys can highlight with
+    /// [`Listbox::highlight_disabled`].
+    disabled: bool,
     style: Option<Box<dyn Fn(&Theme) -> Style + 'a>>,
     text: Option<String>,
 }
@@ -71,7 +74,10 @@ pub struct Listbox<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> 
     initial: Option<usize>,
     clear_on_leave: bool,
     typeahead: bool,
+    highlight_disabled: bool,
+    type_to_disabled: bool,
     vim_bindings: bool,
+    before_select: Option<Message>,
     key: u64,
     style: Box<dyn Fn(&Theme) -> Style + 'a>,
 }
@@ -93,7 +99,10 @@ where
             initial: None,
             clear_on_leave: true,
             typeahead: false,
+            highlight_disabled: false,
+            type_to_disabled: false,
             vim_bindings: false,
+            before_select: None,
             key: 0,
             style: Box::new(style),
         }
@@ -109,6 +118,7 @@ where
 
         self.children.push(Child {
             content: content.into(),
+            disabled: !selectable,
             on_select,
             selectable,
             style: None,
@@ -129,6 +139,7 @@ where
 
         self.children.push(Child {
             content: content.into(),
+            disabled: !selectable,
             on_select,
             selectable,
             style: Some(Box::new(style)),
@@ -144,6 +155,7 @@ where
             content: content.into(),
             on_select: None,
             selectable: true,
+            disabled: false,
             style: None,
             text: None,
         });
@@ -156,6 +168,7 @@ where
             content: content.into(),
             on_select: None,
             selectable: false,
+            disabled: false,
             style: None,
             text: None,
         });
@@ -230,7 +243,8 @@ where
     /// which owns the keyboard: <kbd>Space</kbd> selects the highlighted
     /// item like <kbd>Enter</kbd>, and typed characters highlight the next
     /// item whose [`text_value`](Self::text_value) starts with them.
-    /// Characters typed less than a second apart make up one search, and
+    /// Characters typed less than [`TYPEAHEAD_TIMEOUT`] apart make up one
+    /// search, which starts over as soon as nothing matches it, and
     /// repeating a single character cycles through the items starting with
     /// it; <kbd>Space</kbd> is part of a search while typing one.
     ///
@@ -242,12 +256,35 @@ where
         self
     }
 
+    /// Lets the keys highlight the disabled items too, without selecting
+    /// them, like the menus and the select of Base UI. The pointer still
+    /// passes over them. Defaults to `false`.
+    pub fn highlight_disabled(mut self, highlight: bool) -> Self {
+        self.highlight_disabled = highlight;
+        self
+    }
+
+    /// With [`highlight_disabled`](Self::highlight_disabled), lets the
+    /// search typed ahead lead to the disabled items too, like a Base UI
+    /// menu (its select skips them). Defaults to `false`.
+    pub fn type_to_disabled(mut self, type_to: bool) -> Self {
+        self.type_to_disabled = type_to;
+        self
+    }
+
     /// Also moves the highlight with <kbd>Ctrl</kbd>+<kbd>N</kbd> or
     /// <kbd>Ctrl</kbd>+<kbd>J</kbd> (next) and <kbd>Ctrl</kbd>+<kbd>P</kbd>
     /// or <kbd>Ctrl</kbd>+<kbd>K</kbd> (previous), like the `vimBindings`
     /// of cmdk. Defaults to `false`.
     pub fn vim_bindings(mut self, vim_bindings: bool) -> Self {
         self.vim_bindings = vim_bindings;
+        self
+    }
+
+    /// Sets a message produced before the one of an item selected, e.g. to
+    /// drop the query filtering the items.
+    pub fn before_select(mut self, message: Message) -> Self {
+        self.before_select = Some(message);
         self
     }
 
@@ -311,17 +348,22 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
         hasher.write_usize(self.children.len());
 
         for child in &self.children {
-            hasher.write_u8(u8::from(child.selectable));
+            hasher.write_u8(u8::from(self.navigable(child)));
         }
 
         hasher.finish()
+    }
+
+    /// Whether the keys can highlight the `child`.
+    fn navigable(&self, child: &Child<'_, Message, Theme, Renderer>) -> bool {
+        navigable(child.selectable, child.disabled, self.highlight_disabled)
     }
 
     fn active(&self, state: &State) -> Option<usize> {
         let active = state.active.filter(|index| {
             self.children
                 .get(*index)
-                .is_some_and(|child| child.selectable)
+                .is_some_and(|child| self.navigable(child))
         });
 
         if active.is_none() && !state.touched {
@@ -357,7 +399,7 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
                 (Some(i), false) => (i + count - 1) % count,
             };
 
-            if self.children[next].selectable {
+            if self.navigable(&self.children[next]) {
                 return Some(next);
             }
 
@@ -384,27 +426,13 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
                 _ => break,
             };
 
-            if self.children[next].selectable {
+            if self.navigable(&self.children[next]) {
                 index = next;
                 moved += 1;
             }
         }
 
         Some(index)
-    }
-
-    /// The next item whose text starts with the `search` typed ahead, from
-    /// the `active` one.
-    fn find(&self, search: &str, active: Option<usize>) -> Option<usize> {
-        next_match(
-            search,
-            self.children
-                .iter()
-                .enumerate()
-                .filter(|(_, child)| child.selectable)
-                .filter_map(|(index, child)| Some((index, child.text.as_deref()?))),
-            active,
-        )
     }
 
     /// Adds `text` to the search typed ahead, and returns the item to
@@ -416,38 +444,75 @@ impl<Message, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
         active: Option<usize>,
         now: Instant,
     ) -> Option<usize> {
-        let search = state.typeahead.push(text, now);
+        let items: Vec<_> = self
+            .children
+            .iter()
+            .enumerate()
+            .filter(|(_, child)| {
+                child.selectable || (self.type_to_disabled && self.navigable(child))
+            })
+            .filter_map(|(index, child)| Some((index, child.text.as_deref()?)))
+            .collect();
 
-        self.find(search, active).or(active)
+        state.typeahead.find(text, now, items, active).or(active)
     }
 }
 
 impl<Message: Clone, Theme, Renderer> Listbox<'_, Message, Theme, Renderer> {
     /// Selects the `active` item with the keyboard.
     fn select(&self, active: Option<usize>, shell: &mut Shell<'_, Message>) {
-        if let Some(message) = active.and_then(|index| self.children[index].on_select.clone()) {
-            shell.publish(message);
+        if let Some(message) = active.and_then(|index| self.children[index].on_select.as_ref()) {
+            self.publish(message, shell);
+        } else if active.is_some_and(|index| self.children[index].disabled) {
+            // Nothing else acts on the key of a disabled item either.
             shell.capture_event();
-            super::anchored::report_selected();
         }
+    }
+
+    /// Produces the `message` of an item selected.
+    fn publish(&self, message: &Message, shell: &mut Shell<'_, Message>) {
+        if let Some(before) = &self.before_select {
+            shell.publish(before.clone());
+        }
+
+        shell.publish(message.clone());
+        shell.capture_event();
+        super::anchored::report_selected();
     }
 }
 
-/// How long the characters typed ahead make up a single search: like Radix,
-/// the search starts over a second after the last key.
-pub const TYPEAHEAD_TIMEOUT: Duration = Duration::from_millis(1000);
+/// How long the characters typed ahead make up a single search: like Base
+/// UI's `useTypeahead`, the search starts over 750 ms after the last key.
+pub const TYPEAHEAD_TIMEOUT: Duration = Duration::from_millis(750);
 
 /// The characters typed ahead in a list, to move to the item starting with
 /// them (Radix's `useTypeaheadSearch`). Used by [`Listbox::typeahead`], and
 /// by anything picking an item by typing its text, like the closed trigger
 /// of a select.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Typeahead {
     search: String,
     last: Option<Instant>,
+    timeout: Duration,
+}
+
+impl Default for Typeahead {
+    fn default() -> Self {
+        Self::with_timeout(TYPEAHEAD_TIMEOUT)
+    }
 }
 
 impl Typeahead {
+    /// A search that starts over `timeout` after the last key, rather than
+    /// [`TYPEAHEAD_TIMEOUT`]: a second for the list of a native `<select>`.
+    pub fn with_timeout(timeout: Duration) -> Self {
+        Self {
+            search: String::new(),
+            last: None,
+            timeout,
+        }
+    }
+
     /// Whether a search is going on: something was typed less than
     /// [`TYPEAHEAD_TIMEOUT`] ago. <kbd>Space</kbd> is then part of the
     /// search rather than selecting.
@@ -455,11 +520,39 @@ impl Typeahead {
         !self.search.is_empty()
             && self
                 .last
-                .is_some_and(|last| now.saturating_duration_since(last) < TYPEAHEAD_TIMEOUT)
+                .is_some_and(|last| now.saturating_duration_since(last) < self.timeout)
+    }
+
+    /// Ends the search: the next key starts a new one.
+    fn clear(&mut self) {
+        self.search.clear();
+        self.last = None;
+    }
+
+    /// Adds `text` to the search and returns the item it leads to among
+    /// `items` from the `current` one, like [`next_match`]. Like Base UI,
+    /// the search starts over as soon as no item at all (the current one
+    /// included) starts with it.
+    pub fn find<'t>(
+        &mut self,
+        text: &str,
+        now: Instant,
+        items: impl IntoIterator<Item = (usize, &'t str)>,
+        current: Option<usize>,
+    ) -> Option<usize> {
+        let items: Vec<_> = items.into_iter().collect();
+        let search = self.push(text, now);
+        let found = next_match(search, items.iter().copied(), current);
+
+        if next_match(search, items, None).is_none() {
+            self.clear();
+        }
+
+        found
     }
 
     /// Adds `text` to the search, which starts over when the previous key is
-    /// older than [`TYPEAHEAD_TIMEOUT`], and returns the search.
+    /// older than the timeout, and returns the search.
     pub fn push(&mut self, text: &str, now: Instant) -> &str {
         if !self.is_typing(now) {
             self.search.clear();
@@ -499,8 +592,10 @@ pub fn next_match<'t>(
         search.to_lowercase()
     };
 
+    // From the current item, or the first one after it when it is not
+    // among the items (it has no text): the search goes on from there.
     let start = current
-        .and_then(|current| items.iter().position(|(index, _)| *index == current))
+        .and_then(|current| items.iter().position(|(index, _)| *index >= current))
         .unwrap_or(0);
 
     items[start..]
@@ -749,9 +844,7 @@ where
                     && pointed == Some(pressed)
                     && let Some(message) = &self.children[pressed].on_select
                 {
-                    shell.publish(message.clone());
-                    shell.capture_event();
-                    super::anchored::report_selected();
+                    self.publish(message, shell);
                 }
             }
             // A finger highlights the item it presses (like `:active`), but
@@ -794,9 +887,7 @@ where
                             if pointed == Some(press.item)
                                 && let Some(message) = &self.children[press.item].on_select
                             {
-                                shell.publish(message.clone());
-                                shell.capture_event();
-                                super::anchored::report_selected();
+                                self.publish(message, shell);
                             }
                         }
                         Some(Gesture::Released) => {
@@ -918,13 +1009,29 @@ where
             };
 
             if is_active {
+                // A disabled item fades, its highlight included
+                // (`data-disabled:opacity-50`).
+                let fade = |color: Color| {
+                    if child.disabled {
+                        color.scale_alpha(0.5)
+                    } else {
+                        color
+                    }
+                };
+
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: layout.bounds(),
-                        border: highlight.border,
+                        border: Border {
+                            color: fade(highlight.border.color),
+                            ..highlight.border
+                        },
                         ..renderer::Quad::default()
                     },
-                    highlight.background,
+                    match highlight.background {
+                        Background::Color(color) => Background::Color(fade(color)),
+                        background => background,
+                    },
                 );
             }
 
@@ -935,7 +1042,7 @@ where
                 renderer,
                 theme,
                 &renderer::Style {
-                    text_color: if is_active {
+                    text_color: if is_active && !child.disabled {
                         highlight.text_color
                     } else {
                         style.text_color
@@ -1612,12 +1719,30 @@ where
     }
 }
 
+/// Whether the keys reach an item: a selectable one, or a disabled one when
+/// disabled items are highlighted (Base UI's `disabledIndices` left empty).
+fn navigable(selectable: bool, disabled: bool, highlight_disabled: bool) -> bool {
+    selectable || (highlight_disabled && disabled)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const FRUITS: [(usize, &str); 4] =
         [(0, "Apple"), (1, "Banana"), (2, "Blueberry"), (4, "Cherry")];
+
+    #[test]
+    fn the_keys_reach_disabled_items_only_when_they_are_highlighted() {
+        // Selectable items, whatever the option.
+        assert!(navigable(true, false, false));
+        assert!(navigable(true, false, true));
+        // Disabled ones only when highlighted.
+        assert!(!navigable(false, true, false));
+        assert!(navigable(false, true, true));
+        // Neither selectable nor disabled: a label or a separator.
+        assert!(!navigable(false, false, true));
+    }
 
     #[test]
     fn typing_moves_to_the_item_starting_with_the_search() {
@@ -1655,14 +1780,58 @@ mod tests {
     }
 
     #[test]
-    fn the_search_starts_over_after_a_second() {
+    fn the_search_goes_on_after_a_current_item_without_text() {
+        // The item 1, highlighted, has no text to type ahead.
+        let fruits = [(0, "Apple"), (2, "Avocado")];
+        assert_eq!(next_match("a", fruits, Some(1)), Some(2));
+        assert_eq!(next_match("av", fruits, Some(1)), Some(2));
+        // After the last item, the search wraps around.
+        assert_eq!(next_match("a", fruits, Some(5)), Some(0));
+    }
+
+    #[test]
+    fn the_search_starts_over_after_the_timeout() {
         let now = Instant::now();
         let mut typeahead = Typeahead::default();
 
         assert_eq!(typeahead.push("b", now), "b");
         assert_eq!(typeahead.push("l", now + Duration::from_millis(500)), "bl");
-        assert!(typeahead.is_typing(now + Duration::from_millis(900)));
-        assert!(!typeahead.is_typing(now + Duration::from_millis(1600)));
-        assert_eq!(typeahead.push("c", now + Duration::from_millis(1600)), "c");
+        assert!(typeahead.is_typing(now + Duration::from_millis(1249)));
+        assert!(!typeahead.is_typing(now + Duration::from_millis(1250)));
+        assert_eq!(typeahead.push("c", now + Duration::from_millis(1300)), "c");
+
+        let mut slow = Typeahead::with_timeout(Duration::from_secs(1));
+        slow.push("b", now);
+        assert!(slow.is_typing(now + Duration::from_millis(900)));
+    }
+
+    #[test]
+    fn the_search_starts_over_when_nothing_matches() {
+        let now = Instant::now();
+        let fruits = [(0, "Apple"), (1, "Banana"), (2, "Blueberry"), (3, "Grapes")];
+        let mut typeahead = Typeahead::default();
+
+        assert_eq!(typeahead.find("b", now, fruits, Some(0)), Some(1));
+        assert_eq!(typeahead.find("b", now, fruits, Some(1)), Some(2));
+        // "bb" searches for "b", which matches: the search goes on.
+        assert!(typeahead.is_typing(now));
+        // "bbg" matches nothing: the search ends, and `g` starts a new one.
+        assert_eq!(typeahead.find("g", now, fruits, Some(2)), None);
+        assert!(!typeahead.is_typing(now));
+        assert_eq!(typeahead.find("g", now, fruits, Some(2)), Some(3));
+
+        // Only the current item matching keeps the search going.
+        let mut typeahead = Typeahead::default();
+        assert_eq!(typeahead.find("g", now, fruits, Some(3)), None);
+        assert!(typeahead.is_typing(now));
+        assert_eq!(typeahead.find("r", now, fruits, Some(3)), None);
+        assert_eq!(typeahead.push("", now), "gr");
+
+        // Repeating the character of the current item, the only one
+        // starting with it, goes on too.
+        let mut typeahead = Typeahead::default();
+        assert_eq!(typeahead.find("g", now, fruits, Some(3)), None);
+        assert_eq!(typeahead.find("g", now, fruits, Some(3)), None);
+        assert!(typeahead.is_typing(now));
     }
 }

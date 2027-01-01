@@ -1,9 +1,19 @@
-//! Keyboard behaviour of nested floating layers.
+//! Behaviour of floating layers: their keys when nested, and their anchors.
+mod common;
+
+use common::Ui;
+use iced::widget::button::{Status, Style};
 use iced::widget::{column, container, text};
 use iced::{Element, Event, Rectangle, keyboard, mouse};
 use iced_test::selector::Candidate;
-use iced_test::simulator::Simulator;
-use shadcn_iced::primitive::Anchored;
+use iced_test::simulator::{Simulator, click};
+use shadcn_iced::dropdown_menu::dropdown_menu;
+use shadcn_iced::menu::{item, menu};
+use shadcn_iced::popover::popover;
+use shadcn_iced::primitive::anchored::is_expanded;
+use shadcn_iced::primitive::{Anchored, Pressable};
+use shadcn_iced::tooltip::tooltip;
+use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -211,4 +221,58 @@ fn a_long_select_at_the_edge_of_the_window_opens_next_to_its_trigger() {
     let mut ui = long_select(640.0, 29);
     let _ = ui.click("Option 29.").expect("the trigger");
     assert_eq!(centers(&mut ui, "Option 29."), [656.0, 636.0 - 14.0]);
+}
+
+/// The release ends the press of the trigger, under the open menu.
+#[test]
+fn the_trigger_of_a_modal_menu_is_released() {
+    thread_local! {
+        static STATUS: Cell<Status> = const { Cell::new(Status::Active) };
+    }
+
+    let mut ui = Ui::new((), |()| {
+        let trigger = Pressable::new("Open")
+            .on_press("pressed")
+            .style(|_, status| {
+                STATUS.set(status);
+                Style::default()
+            });
+
+        dropdown_menu(trigger, menu().item(item("Profile").on_select("profile"))).into()
+    });
+    let trigger = ui.center("Open").expect("the trigger");
+    let mut click = click();
+
+    ui.move_to(trigger);
+    ui.send(click.next());
+    ui.draw();
+    assert_eq!(STATUS.get(), Status::Pressed);
+    assert!(ui.center("Profile").is_some(), "the menu is open");
+
+    ui.send(click.next());
+    ui.draw();
+    assert_ne!(STATUS.get(), Status::Pressed);
+}
+
+/// `aria-expanded`, on the trigger of both.
+#[test]
+fn the_trigger_of_a_popover_is_expanded_within_its_tooltip() {
+    thread_local! {
+        static EXPANDED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    let mut ui: Ui<(), ()> = Ui::new((), |()| {
+        let trigger = container(text("Open")).style(|_| {
+            EXPANDED.set(is_expanded());
+            container::Style::default()
+        });
+
+        popover(tooltip(trigger, "Tooltip"), text("Content")).into()
+    });
+
+    ui.draw();
+    assert!(!EXPANDED.get());
+    ui.click("Open");
+    ui.draw();
+    assert!(EXPANDED.get());
 }

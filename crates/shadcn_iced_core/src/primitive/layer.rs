@@ -19,9 +19,13 @@
 //!   shows it (`focus-visible`) once the user has interacted with the layer
 //!   using the keyboard, like browsers do for focus moved by a script.
 //!
+//! A non-modal layer leaves the focus alone, but when its content takes it
+//! (the hotkey of a toaster), the page gives it up: one control of the
+//! window is focused.
+//!
 //! A layer attached to an edge can also be swiped towards it to dismiss it,
 //! like the drawers of Vaul (see [`Layer::swipe_to_dismiss`]).
-use super::{focus, pointer, tab};
+use super::{focus, pointer, scroll_keys, tab};
 use crate::animation::{self, Appearance, Fade, Transition};
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -50,6 +54,8 @@ pub struct Layer<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     dismiss_on_backdrop: bool,
     animation: Animation,
     swipe: Option<Edge>,
+    /// Whether the first control of the content takes the focus on open.
+    focus_first: bool,
 }
 
 /// The edge of the window content slides from.
@@ -198,8 +204,17 @@ struct State {
     /// Whether a swipe asked to dismiss the layer, which comes back if it
     /// stays open.
     swiped_out: bool,
-    /// Whether the focus was returned to the trigger, to redraw it.
+    /// Whether the focus of the page changed, to redraw it.
     restored: bool,
+    /// Whether the content is shown, to start it over once hidden.
+    mounted: bool,
+    /// Whether the content of a non-modal layer has the focus.
+    has_focus: bool,
+    /// Whether it just took it, which the page has to give up: a window has
+    /// one focused control.
+    blur_base: bool,
+    /// Whether the focus just left it, and returns to the page.
+    restore_base: bool,
 }
 
 /// How far a swiped layer has to move, relative to its size, to be
@@ -281,7 +296,17 @@ where
             dismiss_on_backdrop: true,
             animation: Animation::FadeZoom,
             swipe: None,
+            focus_first: true,
         }
+    }
+
+    /// Sets whether the first focusable control of the content takes the
+    /// focus when the layer opens, if none is marked with [`auto_focus`].
+    /// Without it, no control is focused until <kbd>Tab</kbd> moves the
+    /// focus to the first one, like in a Base UI drawer.
+    pub fn focus_first(mut self, focus_first: bool) -> Self {
+        self.focus_first = focus_first;
+        self
     }
 
     /// Lets the user swipe the content towards `edge` to dismiss the layer,
@@ -428,7 +453,7 @@ where
                 &mut tree.children[0],
                 layout,
                 renderer,
-                &mut Inert { operation },
+                &mut Inert::new(operation),
             );
         } else {
             self.base
@@ -448,7 +473,8 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        // The focus returned to the trigger in `overlay`, which comes first.
+        // The focus returned to the trigger, or left the page, in `overlay`,
+        // which comes first.
         if std::mem::take(&mut tree.state.downcast_mut::<State>().restored) {
             shell.request_redraw();
         }
@@ -518,13 +544,8 @@ where
         let (base_tree, content_tree) = children.split_at_mut(1);
         let now = iced::time::Instant::now();
 
-        // When a modal layer opens, its trigger loses the focus, which moves
-        // into the content on its first event. The trigger may be in an
-        // overlay of `base`, like a popover.
-        if self.open && self.modal && !state.was_open {
-            state.was_open = true;
-
-            let mut blur = Blur::default();
+        // Runs an operation on the page and its overlays, like a popover.
+        let mut page = |operation: &mut dyn Operation| {
             operate_page(
                 &mut self.base,
                 &mut base_tree[0],
@@ -532,8 +553,17 @@ where
                 renderer,
                 viewport,
                 translation,
-                &mut blur,
+                operation,
             );
+        };
+
+        // When a modal layer opens, its trigger loses the focus, which moves
+        // into the content on its first event.
+        if self.open && self.modal && !state.was_open {
+            state.was_open = true;
+
+            let mut blur = Blur::default();
+            page(&mut blur);
 
             state.auto_focus = Some(matches!(
                 blur.trigger,
@@ -549,38 +579,38 @@ where
             state.swiped_out = false;
         }
 
+        if std::mem::take(&mut state.blur_base) {
+            let mut blur = Blur::default();
+            page(&mut blur);
+
+            state.trigger = blur.trigger;
+            state.restored = true;
+        }
+
         // Once closed, the focus returns to the trigger (`onCloseAutoFocus`),
         // visible if the keyboard was used in the layer, as if the focus had
         // come back to it from the layer.
-        if !self.open && std::mem::take(&mut state.was_open) {
-            if let Some(trigger) = state.trigger.take() {
+        let closed = !self.open && std::mem::take(&mut state.was_open);
+        // The focus also returns to the page once it left a non-modal layer,
+        // unless something of the page took it. The next key shows it.
+        let left = std::mem::take(&mut state.restore_base)
+            || (!self.open && std::mem::take(&mut state.has_focus));
+
+        if closed || left {
+            if let Some(trigger) = state.trigger.take()
+                && (closed || !tab::has_focus(&mut page))
+            {
                 let mut find = FindTrigger::new(&trigger);
-                operate_page(
-                    &mut self.base,
-                    &mut base_tree[0],
-                    layout,
-                    renderer,
-                    viewport,
-                    translation,
-                    &mut find,
-                );
+                page(&mut find);
 
                 if let Some((kind, index)) = find.result() {
-                    operate_page(
-                        &mut self.base,
-                        &mut base_tree[0],
-                        layout,
-                        renderer,
-                        viewport,
-                        translation,
-                        &mut Restore {
-                            kind,
-                            index,
-                            keyboard: state.keyboard,
-                            controls: 0,
-                            focusables: 0,
-                        },
-                    );
+                    page(&mut Restore {
+                        kind,
+                        index,
+                        keyboard: closed && state.keyboard,
+                        controls: 0,
+                        focusables: 0,
+                    });
                 }
             }
 
@@ -602,8 +632,17 @@ where
             translation,
         );
 
-        // Closed content stays mounted while it animates out.
+        // Closed content stays mounted while it animates out, then starts
+        // over (its scroll offset, its inputs...) the next time it opens,
+        // like the content of Radix, which is unmounted.
         let visible = self.open || state.presence.is_animating(now);
+
+        if visible {
+            state.mounted = true;
+        } else if state.mounted {
+            state.mounted = false;
+            content_tree[0] = Tree::new(&self.content);
+        }
 
         let layer = visible.then(|| {
             overlay::Element::new(Box::new(Overlay {
@@ -620,6 +659,7 @@ where
                 on_dismiss: self.on_dismiss.as_ref(),
                 dismiss_on_backdrop: self.dismiss_on_backdrop,
                 swipe: self.swipe,
+                focus_first: self.focus_first,
             }))
         });
 
@@ -677,6 +717,8 @@ struct Overlay<'a, 'b, Message, Theme, Renderer> {
     on_dismiss: Option<&'b Message>,
     dismiss_on_backdrop: bool,
     swipe: Option<Edge>,
+    /// Whether the first control of the content takes the focus on open.
+    focus_first: bool,
 }
 
 impl<Message, Theme, Renderer> Overlay<'_, '_, Message, Theme, Renderer>
@@ -692,7 +734,7 @@ where
             .as_widget_mut()
             .operate(self.tree, content, renderer, &mut find);
 
-        if find.total == 0 {
+        if find.total == 0 || (find.marked.is_none() && !self.focus_first) {
             return;
         }
 
@@ -709,12 +751,19 @@ where
         // Focus moved by a script is visible only after the keyboard was
         // used, like `:focus-visible`.
         if !visible {
-            focus::for_each_control(self.content, self.tree, content, renderer, |_, focus| {
-                if focus.is_focused() {
-                    focus.focus_with_pointer();
-                }
-            });
+            self.content
+                .as_widget_mut()
+                .operate(self.tree, content, renderer, &mut HideFocus);
         }
+    }
+
+    /// Whether a control of the content is focused.
+    fn has_focus(&mut self, content: Layout<'_>, renderer: &Renderer) -> bool {
+        tab::has_focus(|operation| {
+            self.content
+                .as_widget_mut()
+                .operate(self.tree, content, renderer, operation);
+        })
     }
 
     /// Starts following a press of the content that may swipe it away.
@@ -1094,6 +1143,25 @@ where
             self.tree, event, content, cursor, renderer, clipboard, shell, &bounds,
         );
 
+        // The content of a non-modal layer can take the focus (the hotkey of
+        // a toaster): the page loses it then, and gets it back afterwards,
+        // unless a press moved it.
+        if !self.modal {
+            let had_focus = self.state.has_focus;
+            self.state.has_focus = self.has_focus(content, renderer);
+
+            if self.state.has_focus != had_focus {
+                self.state.blur_base = !had_focus;
+                self.state.restore_base = had_focus
+                    && !matches!(
+                        event,
+                        Event::Mouse(mouse::Event::ButtonPressed(_))
+                            | Event::Touch(touch::Event::FingerPressed { .. })
+                    );
+                shell.request_redraw();
+            }
+        }
+
         let captured = !was_captured && shell.is_event_captured();
 
         if self.swipe.is_some() && self.state.drag.is_none() {
@@ -1230,14 +1298,51 @@ where
 
 /// Passes an operation on to the page behind a modal layer, but for its
 /// focusable widgets: the page is `inert`.
-struct Inert<'a> {
+pub(super) struct Inert<'a> {
     operation: &'a mut dyn Operation,
+    /// Which controls are `inert`, if not every focusable widget.
+    only: Option<&'a OnlyFn<'a>>,
+    /// The bounds of the last control seen, if `only` matches it: it is
+    /// reported as focusable next.
+    skip: Option<Rectangle>,
+}
+
+type OnlyFn<'a> = dyn Fn(Option<&Id>, &focus::Focus) -> bool + Sync + 'a;
+
+impl<'a> Inert<'a> {
+    pub(super) fn new(operation: &'a mut dyn Operation) -> Self {
+        Self {
+            operation,
+            only: None,
+            skip: None,
+        }
+    }
+
+    /// Only leaves out the controls that `only` matches.
+    pub(super) fn only(mut self, only: &'a OnlyFn<'a>) -> Self {
+        self.only = Some(only);
+        self
+    }
 }
 
 impl Operation for Inert<'_> {
     fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
-        self.operation
-            .traverse(&mut |operation| operate(&mut Inert { operation }));
+        let only = self.only;
+
+        self.skip = None;
+        self.operation.traverse(&mut |operation| {
+            operate(&mut Inert {
+                operation,
+                only,
+                skip: None,
+            });
+        });
+    }
+
+    fn focusable(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn Focusable) {
+        if self.only.is_some() && self.skip.take() != Some(bounds) {
+            self.operation.focusable(id, bounds, state);
+        }
     }
 
     fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
@@ -1265,6 +1370,11 @@ impl Operation for Inert<'_> {
     }
 
     fn custom(&mut self, id: Option<&Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+        self.skip = match (self.only, state.downcast_ref()) {
+            (Some(only), Some(focus)) if only(id, focus) => Some(bounds),
+            _ => None,
+        };
+
         self.operation.custom(id, bounds, state);
     }
 
@@ -1322,7 +1432,7 @@ where
         operation.traverse(&mut |operation| {
             self.base
                 .as_overlay_mut()
-                .operate(base, renderer, &mut Inert { operation });
+                .operate(base, renderer, &mut Inert::new(operation));
             self.layer
                 .as_overlay_mut()
                 .operate(layer, renderer, operation);
@@ -1653,6 +1763,25 @@ impl Operation for FocusOnly {
         }
 
         self.current += 1;
+    }
+}
+
+/// Hides the focus of the focused control, which keeps it.
+struct HideFocus;
+
+impl Operation for HideFocus {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+
+    fn custom(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn std::any::Any) {
+        if let Some(focus) = state.downcast_mut::<focus::Focus>() {
+            if focus.is_focused() {
+                focus.focus_with_pointer();
+            }
+        } else if let Some(area) = state.downcast_mut::<scroll_keys::Status>() {
+            area.focus_visible = false;
+        }
     }
 }
 

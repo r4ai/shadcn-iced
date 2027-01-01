@@ -16,17 +16,18 @@
 //! toaster(content, toasts, Message::Dismiss).into()
 //! # }
 //! ```
-use super::button::{Size, Variant, button};
+use super::button::{Size, Variant};
 
 use shadcn_iced_core::icon::{Icon, lucide};
-use shadcn_iced_core::primitive::Layer;
+use shadcn_iced_core::primitive::focus::Ring;
 use shadcn_iced_core::primitive::toaster::{self as stack, Action, Direction, Edge, Hotkey};
+use shadcn_iced_core::primitive::{Layer, Pressable};
 use shadcn_iced_core::{Element, font, style, tokens};
 
 use iced::keyboard::{Key, Modifiers};
 use iced::time::Duration;
 use iced::widget::{Column, Row, container, text};
-use iced::{Alignment, Background, Length, Padding, Theme};
+use iced::{Alignment, Background, Color, Length, Padding, Theme};
 
 /// The gap between toasts (`--gap`).
 const GAP: f32 = 14.0;
@@ -234,17 +235,49 @@ fn view<'a, Message: Clone + 'a>(
             text(description)
                 .size(13)
                 .line_height(1.4)
+                // sonner's own `[data-description]` color: `#3f3f3f`, and
+                // `#e8e8e8` with `data-sonner-theme=dark`. shadcn/ui
+                // leaves it alone.
                 .style(|theme: &Theme| text::Style {
-                    color: Some(tokens(theme).palette.muted_foreground),
+                    color: Some(if tokens(theme).is_dark() {
+                        Color::from_rgb8(0xe8, 0xe8, 0xe8)
+                    } else {
+                        Color::from_rgb8(0x3f, 0x3f, 0x3f)
+                    }),
                 })
         }))
         .spacing(2)
         .width(Length::Fill);
 
+    // sonner's `[data-button]`: `height: 24px; padding: 0 8px; font-size:
+    // 12px; font-weight: 500; border-radius: 4px; background:
+    // var(--normal-text); color: var(--normal-bg)`, and `box-shadow: 0 0 0
+    // 2px rgba(0, 0, 0, 0.4)` on `:focus-visible`.
     let action = toast.action.clone().map(|(label, message)| {
-        button(label)
-            .size(Size::Xs)
-            .on_press(Action::PublishAndDismiss(message))
+        Pressable::new(
+            container(text(label).size(12).font(font::medium()))
+                .center_y(24)
+                .padding([0, 8]),
+        )
+        .on_press(Action::PublishAndDismiss(message))
+        .focusable(true)
+        .style(|theme: &Theme, _| {
+            let palette = tokens(theme).palette;
+
+            iced::widget::button::Style {
+                background: Some(Background::Color(palette.popover_foreground)),
+                text_color: palette.popover,
+                border: iced::Border::default().rounded(4),
+                ..iced::widget::button::Style::default()
+            }
+        })
+        .ring(|_, _, focused| {
+            focused.then(|| Ring {
+                color: Color::from_rgba(0.0, 0.0, 0.0, 0.4),
+                width: 2.0,
+                radius: 4.0.into(),
+            })
+        })
     });
 
     let close = (close_button && toast.kind != Kind::Loading).then(|| {
@@ -263,7 +296,8 @@ fn view<'a, Message: Clone + 'a>(
             .spacing(6)
             .align_y(Alignment::Center),
     )
-    .padding(16)
+    // `padding: 16px` inside the 1px border of the surface.
+    .padding(17)
     // `--width`
     .width(356)
     .into()
@@ -276,8 +310,10 @@ fn toast_style(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(t.palette.popover)),
         text_color: Some(t.palette.popover_foreground),
-        // `--normal-border: var(--border)`, `cn-toast: rounded-2xl`
-        border: style::border(t.palette.border, t.radius_2xl()),
+        // `--normal-border: var(--border)`, and sonner's `border-radius:
+        // var(--border-radius)`, `--border-radius: var(--radius)`: more
+        // specific than the `rounded-2xl` of `cn-toast`.
+        border: style::border(t.palette.border, t.radius_lg()),
         // sonner's `0px 4px 12px rgba(0, 0, 0, 0.1)`
         shadow: iced::Shadow {
             color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.1),

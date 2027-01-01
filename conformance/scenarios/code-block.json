@@ -24,6 +24,19 @@
         { "snapshot": "hover" }
       ]
     },
-    { "id": "destructive-sm", "viewport": [480, 190] }
+    { "id": "destructive-sm", "viewport": [480, 190] },
+    {
+      "id": "keyboard",
+      "fixture": "floating-actions",
+      "viewport": [480, 100],
+      "steps": [
+        { "press": "Tab" },
+        { "snapshot": "tab-1" },
+        { "press": "Tab" },
+        { "snapshot": "tab-2" },
+        { "press": "Shift+Tab" },
+        { "snapshot": "shift-tab" }
+      ]
+    }
   ]
 }

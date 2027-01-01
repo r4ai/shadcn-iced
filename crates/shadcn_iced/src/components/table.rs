@@ -108,7 +108,9 @@ fn cell<'a, Message: 'a>(cell: Cell<'a, Message>) -> Element<'a, Message> {
 }
 
 impl<'a, Message: Clone + 'a> Table<'a, Message> {
-    /// Appends a row.
+    /// Appends a row, with one cell per column of the header: a shorter row
+    /// is padded with empty cells, and the cells of a longer one past the
+    /// last column are left out.
     pub fn row<T: Into<Cell<'a, Message>>>(self, cells: impl IntoIterator<Item = T>) -> Self {
         self.push_row(cells, false)
     }

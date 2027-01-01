@@ -556,15 +556,17 @@ where
             state.dragging.is_some() || pointer::is_hovered(cursor, self.divider(bounds, ratio));
 
         let line = match self.axis {
+            // Snapped to the pixels, like the 1px handle in a browser, so
+            // that neither it nor its ring is blurred across two pixels.
             Axis::Horizontal => Rectangle {
-                x: first.bounds().x + first.bounds().width,
+                x: (first.bounds().x + first.bounds().width).round(),
                 y: bounds.y,
                 width: 1.0,
                 height: bounds.height,
             },
             Axis::Vertical => Rectangle {
                 x: bounds.x,
-                y: first.bounds().y + first.bounds().height,
+                y: (first.bounds().y + first.bounds().height).round(),
                 width: bounds.width,
                 height: 1.0,
             },
@@ -574,13 +576,26 @@ where
             && state.focus_visible
             && let Some(ring) = appearance.focus_ring
         {
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds: line.expand(1.0),
-                    ..renderer::Quad::default()
-                },
-                Background::Color(ring),
-            );
+            // `ring-1`, a shadow around the line and not under it: the
+            // translucent line is not blended over it. Like the group of
+            // react-resizable-panels (`overflow: hidden`), the panels clip
+            // it, at their ends.
+            if let Some(clip) = bounds.intersection(viewport) {
+                renderer.with_layer(clip, |renderer| {
+                    renderer.fill_quad(
+                        renderer::Quad {
+                            bounds: line.expand(1.0),
+                            border: Border {
+                                color: ring,
+                                width: 1.0,
+                                radius: border::radius(0),
+                            },
+                            ..renderer::Quad::default()
+                        },
+                        Background::Color(Color::TRANSPARENT),
+                    );
+                });
+            }
         }
 
         renderer.fill_quad(

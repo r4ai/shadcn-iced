@@ -112,7 +112,8 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> ToggleGroup<'a, T, Messa
         self
     }
 
-    /// Sets the orientation.
+    /// Sets the orientation. Like shadcn/ui, which keeps it from Base UI's
+    /// group, the focus moves with <kbd>←</kbd> and <kbd>→</kbd> either way.
     pub fn orientation(mut self, orientation: Orientation) -> Self {
         self.orientation = orientation;
         self
@@ -141,21 +142,13 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
         let variant = group.variant;
         let vertical = group.orientation == Orientation::Vertical;
 
-        // Roving focus: only one item is in the tab order, the first pressed
-        // one or else the first enabled one.
+        // Roving focus: only one item is in the tab order, the first enabled
+        // one, pressed or not (Base UI's composite starts at the first item).
         let enabled = |disabled: bool| !disabled && !group.disabled;
         let tab_stop = group
             .items
             .iter()
-            .position(|(value, _, _, disabled)| {
-                enabled(*disabled) && group.selected.contains(value)
-            })
-            .or_else(|| {
-                group
-                    .items
-                    .iter()
-                    .position(|(_, _, _, disabled)| enabled(*disabled))
-            });
+            .position(|(_, _, _, disabled)| enabled(*disabled));
 
         let items =
             group
@@ -212,7 +205,9 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
             group.spacing
         };
 
-        // The arrow keys of the orientation move the focus between items.
+        // ArrowLeft and ArrowRight move the focus between items, even when
+        // they are stacked: shadcn/ui keeps the orientation for its styles,
+        // and Base UI's group stays horizontal.
         if vertical {
             // `data-vertical:flex-col data-vertical:items-stretch`
             Roving::new(
@@ -220,7 +215,8 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
                     .spacing(spacing)
                     .width(group.width),
             )
-            .keys(Keys::Vertical)
+            .keys(Keys::Horizontal)
+            .single_tab_stop(true)
             .into()
         } else {
             Roving::new(
@@ -229,6 +225,7 @@ impl<'a, T: Copy + PartialEq + 'a, Message: Clone + 'a> From<ToggleGroup<'a, T, 
                     .width(group.width),
             )
             .keys(Keys::Horizontal)
+            .single_tab_stop(true)
             .into()
         }
     }

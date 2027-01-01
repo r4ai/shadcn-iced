@@ -21,6 +21,8 @@ pub enum Msg {
     Toggle(&'static str),
     /// Applies an action to the text editor content of a key.
     Edit(&'static str, text_editor::Action),
+    /// Several messages, in order.
+    Batch(Vec<Msg>),
     Noop,
 }
 
@@ -42,6 +44,11 @@ impl Store {
             }
             Msg::Edit(key, action) => {
                 self.editors.entry(key).or_default().perform(action);
+            }
+            Msg::Batch(messages) => {
+                for message in messages {
+                    self.update(message);
+                }
             }
             Msg::Noop => {}
         }

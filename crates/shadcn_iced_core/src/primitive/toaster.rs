@@ -24,15 +24,19 @@
 //! dismiss it with the exit animation.
 //!
 //! With a [`Hotkey`], the keyboard reaches the toasts from anywhere (sonner's
-//! <kbd>Alt</kbd>+<kbd>T</kbd>, the <kbd>F8</kbd> of Radix Toast's viewport): it
-//! expands the stack and focuses the first control of the newest toast.
-//! <kbd>Tab</kbd> then moves through the toasts, and <kbd>Escape</kbd>
-//! dismisses the focused one. The timers pause while the focus is within.
+//! <kbd>Alt</kbd>+<kbd>T</kbd>, the <kbd>F6</kbd> of Base UI's toast viewport): it
+//! expands the stack and focuses the list of the toasts, which
+//! <kbd>Escape</kbd> collapses. <kbd>Tab</kbd> then moves through the toasts,
+//! each toast itself (drawn with a [`Ring`]) before its controls, and
+//! <kbd>Escape</kbd> dismisses the focused one. The timers pause while the
+//! focus is within.
 //!
 //! These are the motions of sonner, the defaults; a [`Motion`] changes how
 //! the toasts enter and leave and how the collapsed stack is drawn, which is
 //! how the toasts of Base UI are made from the same stack.
 use super::box_shadow;
+use super::focus;
+use super::layer::Inert;
 use super::pointer::{self, Pointer};
 use super::tab;
 use crate::animation::{self, Easing, Fade, Transition};
@@ -129,7 +133,7 @@ pub enum Origin {
 /// // sonner's default, `['altKey', 'KeyT']`.
 /// let sonner = Hotkey::new(Key::Character("t".into()), Modifiers::ALT);
 /// // The viewport of Base UI's toasts.
-/// let radix = Hotkey::new(Named::F8, Modifiers::empty());
+/// let base_ui = Hotkey::new(Named::F6, Modifiers::empty());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hotkey {
@@ -279,7 +283,32 @@ pub struct Toaster<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> 
     motion: Motion,
     hotkey: Option<Hotkey>,
     surface: Box<dyn Fn(&Theme) -> container::Style + 'a>,
+    ring: Box<dyn Fn(&Theme) -> Ring + 'a>,
     shadows: &'a [box_shadow::Layer],
+}
+
+/// How a toast that has the focus itself is drawn: a `width` thick ring of
+/// `color` around it, and a `border` color in place of its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ring {
+    /// The color of the border, if it changes.
+    pub border: Option<Color>,
+    /// The color of the ring.
+    pub color: Color,
+    /// How far the ring reaches past the border.
+    pub width: f32,
+}
+
+impl Default for Ring {
+    /// sonner's `[data-sonner-toast]:focus-visible`: `0 0 0 2px
+    /// rgba(0, 0, 0, 0.2)`.
+    fn default() -> Self {
+        Self {
+            border: None,
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.2),
+            width: 2.0,
+        }
+    }
 }
 
 impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
@@ -300,6 +329,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             motion: Motion::default(),
             hotkey: None,
             surface: Box::new(|_| container::Style::default()),
+            ring: Box::new(|_| Ring::default()),
             shadows: &[],
         }
     }
@@ -354,8 +384,16 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
         self
     }
 
+    /// Sets how a toast that has the focus itself is drawn (a [`Ring`],
+    /// sonner's by default): <kbd>Tab</kbd> focuses each toast before its
+    /// controls, like the `tabIndex={0}` of sonner's toasts.
+    pub fn ring(mut self, ring: impl Fn(&Theme) -> Ring + 'a) -> Self {
+        self.ring = Box::new(ring);
+        self
+    }
+
     /// Draws layered shadows behind the toasts, like
-    /// [`box_shadow`](super::box_shadow), in addition to the shadow of the
+    /// [`box_shadow`](fn@super::box_shadow), in addition to the shadow of the
     /// [surface](Self::surface).
     pub fn shadows(mut self, shadows: &'a [box_shadow::Layer]) -> Self {
         self.shadows = shadows;
@@ -470,6 +508,8 @@ struct State {
     press: Option<Pointer>,
     /// Whether the focus is within a toast.
     focused: bool,
+    /// The toast, or the list of the toasts, that has the focus itself.
+    stop: Option<Stop>,
     drag: Option<Drag>,
     /// The last time the timers were advanced.
     last: Option<Instant>,
@@ -966,9 +1006,17 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             .collect()
     }
 
-    /// Runs `operation` over the content of the toasts `ids`, newest first.
+    /// The toasts past the limit, which are hidden: their controls are out
+    /// of the focus order.
+    fn limited(&self, state: &State) -> Vec<u64> {
+        self.live(state).into_iter().skip(self.visible).collect()
+    }
+
+    /// Runs `operation` over the toasts `ids`, newest first: each toast
+    /// itself, then its content.
     fn operate_on(
         &mut self,
+        stop: &mut Option<Stop>,
         children: &mut [Tree],
         layout: Layout<'_>,
         renderer: &Renderer,
@@ -977,6 +1025,10 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     ) where
         Renderer: iced::advanced::Renderer,
     {
+        if *stop == Some(Stop::List) {
+            Stop::List.operate(stop, layout.bounds(), operation);
+        }
+
         for ((toast, tree), layout) in self
             .toasts
             .iter_mut()
@@ -985,6 +1037,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             .rev()
         {
             if ids.contains(&toast.id) {
+                Stop::Toast(toast.id).operate(stop, layout.bounds(), operation);
                 toast
                     .content
                     .as_widget_mut()
@@ -996,6 +1049,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     /// The toast among `ids` the focus is within.
     fn focused(
         &mut self,
+        stop: &mut Option<Stop>,
         children: &mut [Tree],
         layout: Layout<'_>,
         renderer: &Renderer,
@@ -1006,7 +1060,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
     {
         ids.iter().copied().find(|id| {
             tab::has_focus(|operation| {
-                self.operate_on(children, layout, renderer, &[*id], operation);
+                self.operate_on(stop, children, layout, renderer, &[*id], operation);
             })
         })
     }
@@ -1038,7 +1092,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
         let children = &mut tree.children;
 
         // sonner's hotkey: `setExpanded(true)`, then the focus moves to the
-        // toasts, here to the first control of the newest one.
+        // list of the toasts.
         if self
             .hotkey
             .as_ref()
@@ -1058,10 +1112,19 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             state.touched = false;
             self.refresh(state, now);
 
+            // The list of the toasts (Base UI's viewport) takes the focus;
+            // Tab then reaches the toasts.
             let ids = self.interactive(state);
-            state.focused = tab::focus_first(|operation| {
-                self.operate_on(children, layout, renderer, &ids, operation);
-            });
+            self.operate_on(
+                &mut state.stop,
+                children,
+                layout,
+                renderer,
+                &ids,
+                &mut focusable::unfocus::<()>(),
+            );
+            state.stop = Some(Stop::List);
+            state.focused = true;
 
             shell.capture_event();
             shell.request_redraw();
@@ -1089,11 +1152,25 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
             // Radix and Base UI close the focused toast on Escape; the focus
             // leaves the toasts.
             keyboard::Key::Named(keyboard::key::Named::Escape) => {
-                let Some(id) = self.focused(children, layout, renderer, &ids) else {
+                // On the list, sonner's `setExpanded(false)`: the toasts
+                // collapse, unless hovered, and stay. So do Base UI's.
+                if state.stop == Some(Stop::List) {
+                    state.stop = None;
+                    state.tick(now);
+                    state.focused = false;
+                    self.hover(state, layout, pointer::hover(cursor), now, shell);
+                    shell.capture_event();
+                    shell.request_redraw();
+                    return;
+                }
+
+                let Some(id) = self.focused(&mut state.stop, children, layout, renderer, &ids)
+                else {
                     return;
                 };
 
                 self.operate_on(
+                    &mut state.stop,
                     children,
                     layout,
                     renderer,
@@ -1116,7 +1193,14 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 };
 
                 let mut count = Count::default();
-                self.operate_on(children, layout, renderer, &ids, &mut count);
+                self.operate_on(
+                    &mut state.stop,
+                    children,
+                    layout,
+                    renderer,
+                    &ids,
+                    &mut count,
+                );
 
                 let Some(focused) = count.focused else {
                     return;
@@ -1131,6 +1215,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                 match target {
                     Some(target) => {
                         self.operate_on(
+                            &mut state.stop,
                             children,
                             layout,
                             renderer,
@@ -1141,6 +1226,7 @@ impl<'a, Message, Theme, Renderer> Toaster<'a, Message, Theme, Renderer> {
                     }
                     None => {
                         self.operate_on(
+                            &mut state.stop,
                             children,
                             layout,
                             renderer,
@@ -1192,6 +1278,46 @@ fn input(event: &Event, cursor: mouse::Cursor) -> Option<Input> {
         ) => Input::Released(Pointer::Finger(*id)),
         _ => return None,
     })
+}
+
+/// What has the focus itself, rather than a control within: a toast
+/// (sonner's `<li tabIndex={0}>`, Base UI's toast root), or the list of the
+/// toasts, focused by the hotkey (sonner's `<ol tabIndex={-1}>`, Base UI's
+/// viewport) and out of the order of <kbd>Tab</kbd>.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stop {
+    List,
+    Toast(u64),
+}
+
+impl Stop {
+    /// Reports the stop as focusable, `stop` being the one that has the
+    /// focus.
+    fn operate(self, stop: &mut Option<Stop>, bounds: Rectangle, operation: &mut dyn Operation) {
+        operation.focusable(None, bounds, &mut Focus { stop, target: self });
+    }
+}
+
+/// A [`Stop`] for focus operations.
+struct Focus<'a> {
+    stop: &'a mut Option<Stop>,
+    target: Stop,
+}
+
+impl Focusable for Focus<'_> {
+    fn is_focused(&self) -> bool {
+        *self.stop == Some(self.target)
+    }
+
+    fn focus(&mut self) {
+        *self.stop = Some(self.target);
+    }
+
+    fn unfocus(&mut self) {
+        if self.is_focused() {
+            *self.stop = None;
+        }
+    }
 }
 
 /// Counts the focusable widgets an operation visits, and finds the focused
@@ -1295,6 +1421,23 @@ where
                 state.expanded = false;
             }
 
+            // Without toasts, the toaster is not drawn and sees no release:
+            // a press or a drag of the toasts removed ends with them,
+            // rather than pausing the timers of the next ones.
+            if ids.is_empty() {
+                state.press = None;
+                state.drag = None;
+                state.focused = false;
+                state.stop = None;
+            }
+
+            // A toast that has the focus takes it along when it goes.
+            if let Some(Stop::Toast(id)) = state.stop
+                && !ids.contains(&id)
+            {
+                state.stop = None;
+            }
+
             state.ids = ids;
         }
 
@@ -1329,7 +1472,6 @@ where
             .collect();
 
         let mut width: f32 = 0.0;
-        let mut height = 0.0;
 
         for (toast, node) in self.toasts.iter().zip(&nodes) {
             let size = node.size();
@@ -1337,12 +1479,18 @@ where
 
             entry.height = size.height;
             width = width.max(size.width);
-
-            if !entry.unmounted && entry.removed.is_none() {
-                height += size.height + self.gap;
-            }
         }
 
+        // The hidden toasts take no room: past the window, the stack would
+        // leave it.
+        let height: f32 = self
+            .live(state)
+            .iter()
+            .take(self.visible)
+            .map(|id| &state.entries[id])
+            .filter(|entry| entry.removed.is_none())
+            .map(|entry| entry.height + self.gap)
+            .sum();
         let height = (height - self.gap).max(0.0);
         state.width = width;
 
@@ -1374,7 +1522,17 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        // Newest first, the order of sonner's list and of the focus.
+        // Newest first, the order of sonner's list and of the focus: each
+        // toast that can be interacted with is focusable itself, before its
+        // controls.
+        let state = tree.state.downcast_mut::<State>();
+        let ids = self.interactive(state);
+        let limited = self.limited(state);
+
+        if state.stop == Some(Stop::List) {
+            Stop::List.operate(&mut state.stop, layout.bounds(), operation);
+        }
+
         for ((toast, tree), layout) in self
             .toasts
             .iter_mut()
@@ -1382,10 +1540,17 @@ where
             .zip(layout.children())
             .rev()
         {
-            toast
-                .content
-                .as_widget_mut()
-                .operate(tree, layout, renderer, operation);
+            if ids.contains(&toast.id) {
+                Stop::Toast(toast.id).operate(&mut state.stop, layout.bounds(), operation);
+            }
+
+            let content = toast.content.as_widget_mut();
+
+            if limited.contains(&toast.id) {
+                content.operate(tree, layout, renderer, &mut Inert::new(operation));
+            } else {
+                content.operate(tree, layout, renderer, operation);
+            }
         }
     }
 
@@ -1410,6 +1575,24 @@ where
         let state = tree.state.downcast_mut::<State>();
         let anchor = self.anchor(layout.bounds());
         let live = self.live(state);
+
+        // The controls of a toast pushed past the limit lose the focus.
+        let limited = self.limited(state);
+
+        for ((toast, tree), layout) in self
+            .toasts
+            .iter_mut()
+            .zip(&mut tree.children)
+            .zip(layout.children())
+            .filter(|((toast, _), _)| limited.contains(&toast.id))
+        {
+            toast.content.as_widget_mut().operate(
+                tree,
+                layout,
+                renderer,
+                &mut focusable::unfocus::<()>(),
+            );
+        }
 
         // The content of the toasts, with the cursor moved into their
         // transformed space.
@@ -1494,10 +1677,21 @@ where
             Event::Mouse(mouse::Event::CursorMoved { .. })
                 | Event::Touch(touch::Event::FingerMoved { .. })
         ) {
+            // A press moves the focus away from a toast itself or the list:
+            // onto a control it lands on, if any.
+            if matches!(
+                event,
+                Event::Mouse(mouse::Event::ButtonPressed(_))
+                    | Event::Touch(touch::Event::FingerPressed { .. })
+            ) {
+                state.stop = None;
+            }
+
             let ids = self.interactive(state);
-            let focused = self
-                .focused(&mut tree.children, layout, renderer, &ids)
-                .is_some();
+            let focused = state.stop == Some(Stop::List)
+                || self
+                    .focused(&mut state.stop, &mut tree.children, layout, renderer, &ids)
+                    .is_some();
 
             if focused != state.focused {
                 state.tick(now);
@@ -1634,7 +1828,10 @@ where
                     if entry.elapsed >= duration {
                         self.remove(state, toast.id, false, now, shell);
                     } else if !state.paused() {
-                        schedule(now + (duration - entry.elapsed));
+                        // A duration too long for an `Instant` never ends.
+                        if let Some(at) = now.checked_add(duration - entry.elapsed) {
+                            schedule(at);
+                        }
                     }
                 }
                 _ => {}
@@ -1664,6 +1861,7 @@ where
         let now = Instant::now();
         let anchor = self.anchor(layout.bounds());
         let surface = (self.surface)(theme);
+        let ring = (self.ring)(theme);
         let live = self.live(state);
 
         // Oldest first, so that the newest toast is on top (`--z-index`).
@@ -1717,11 +1915,41 @@ where
                     renderer.fill_quad(quad, Color::TRANSPARENT);
                 }
 
+                // The ring of a toast that has the focus itself, like a
+                // `box-shadow` spread past its border.
+                let focused = state.stop == Some(Stop::Toast(toast.id));
+
+                if focused && ring.width > 0.0 {
+                    let outline = focus::Ring {
+                        color: ring.color,
+                        width: ring.width,
+                        radius: surface.border.radius,
+                    };
+
+                    renderer.fill_quad(
+                        renderer::Quad {
+                            bounds: placement.bounds.expand(ring.width),
+                            border: iced::Border {
+                                radius: outline.border().radius,
+                                ..iced::Border::default()
+                            },
+                            snap: false,
+                            ..renderer::Quad::default()
+                        },
+                        ring.color.scale_alpha(opacity),
+                    );
+                }
+
+                let border = ring
+                    .border
+                    .filter(|_| focused)
+                    .unwrap_or(surface.border.color);
+
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: placement.bounds,
                         border: iced::Border {
-                            color: surface.border.color.scale_alpha(opacity),
+                            color: border.scale_alpha(opacity),
                             ..surface.border
                         },
                         shadow: iced::Shadow {
@@ -1836,6 +2064,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use iced::keyboard::key::Named;
 
     #[test]
     fn new_toasts_start_their_timers_when_they_are_pushed() {
@@ -1884,44 +2113,90 @@ mod tests {
         assert_eq!(state.entries[&1].elapsed, Duration::from_millis(16));
     }
 
-    // The null renderer of iced (`()`) is only built with debug assertions.
+    /// A toaster in a window, with the null renderer of iced (`()`), which is
+    /// only built with debug assertions.
     #[cfg(debug_assertions)]
-    #[test]
-    fn the_hotkey_without_controls_lets_the_keyboard_collapse_the_toasts() {
-        use iced::advanced::clipboard;
-        use iced::widget::Space;
+    struct Screen {
+        toaster: Toaster<'static, (), iced::Theme, ()>,
+        tree: Tree,
+        messages: Vec<()>,
+    }
 
-        type Toasts = Toaster<'static, (), iced::Theme, ()>;
+    #[cfg(debug_assertions)]
+    #[derive(Debug, Clone, Copy)]
+    enum Input {
+        Hotkey,
+        Tab,
+        ShiftTab,
+        Escape,
+        Press,
+    }
 
-        let toasts = (1..=2)
-            .map(|id| Toast::new(id, Space::new().width(200.0).height(40.0)))
-            .collect();
-        let mut toaster: Toasts = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
-            keyboard::Key::Character("t".into()),
-            keyboard::Modifiers::ALT,
-        ));
-        let mut tree = Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>);
-        let limits = layout::Limits::new(Size::ZERO, Size::new(800.0, 600.0));
-        let viewport = Rectangle::with_size(Size::new(800.0, 600.0));
+    #[cfg(debug_assertions)]
+    impl Screen {
+        /// Shows `count` toasts, until they have entered.
+        fn new(count: u64, duration: Duration) -> Self {
+            let toasts = (1..=count)
+                .map(|id| {
+                    Toast::new(id, iced::widget::Space::new().width(200.0).height(40.0))
+                        .duration(Some(duration))
+                })
+                .collect();
+            let toaster = Toaster::new(toasts, |_| ()).hotkey(Hotkey::new(
+                keyboard::Key::Character("t".into()),
+                keyboard::Modifiers::ALT,
+            ));
+            let mut screen = Self {
+                tree: Tree::new(&toaster as &dyn Widget<(), iced::Theme, ()>),
+                toaster,
+                messages: Vec::new(),
+            };
 
-        let send = |toaster: &mut Toasts, tree: &mut Tree, event: Event| {
-            let node = toaster.layout(tree, &(), &limits);
-            let mut messages = Vec::new();
-            let mut shell = Shell::new(&mut messages);
+            let start = Instant::now();
+            for frame in 0..30 {
+                let now = start + Duration::from_millis(frame * 16);
+                screen.update(Event::Window(window::Event::RedrawRequested(now)));
+            }
 
-            toaster.update(
-                tree,
+            screen
+        }
+
+        fn update(&mut self, event: Event) {
+            let size = Size::new(800.0, 600.0);
+            let limits = layout::Limits::new(Size::ZERO, size);
+            let node = self.toaster.layout(&mut self.tree, &(), &limits);
+
+            self.toaster.update(
+                &mut self.tree,
                 &event,
                 Layout::new(&node),
                 mouse::Cursor::Unavailable,
                 &(),
-                &mut clipboard::Null,
-                &mut shell,
-                &viewport,
+                &mut iced::advanced::clipboard::Null,
+                &mut Shell::new(&mut self.messages),
+                &Rectangle::with_size(size),
             );
-        };
-        let key = |key: keyboard::Key, modifiers| {
-            Event::Keyboard(keyboard::Event::KeyPressed {
+        }
+
+        /// Sends an input, and returns the state it leaves.
+        fn send(&mut self, input: Input) -> &State {
+            let (key, modifiers) = match input {
+                Input::Hotkey => (
+                    keyboard::Key::Character("t".into()),
+                    keyboard::Modifiers::ALT,
+                ),
+                Input::Tab => (Named::Tab.into(), keyboard::Modifiers::empty()),
+                Input::ShiftTab => (Named::Tab.into(), keyboard::Modifiers::SHIFT),
+                Input::Escape => (Named::Escape.into(), keyboard::Modifiers::empty()),
+                Input::Press => {
+                    self.update(Event::Mouse(mouse::Event::ButtonPressed(
+                        mouse::Button::Left,
+                    )));
+                    return self.tree.state.downcast_ref();
+                }
+            };
+
+            self.update(Event::Keyboard(keyboard::Event::KeyPressed {
                 modified_key: key.clone(),
                 key,
                 physical_key: keyboard::key::Physical::Unidentified(
@@ -1931,40 +2206,119 @@ mod tests {
                 modifiers,
                 text: None,
                 repeat: false,
-            })
-        };
-
-        let start = Instant::now();
-        for frame in 0..30 {
-            let now = start + Duration::from_millis(frame * 16);
-            send(
-                &mut toaster,
-                &mut tree,
-                Event::Window(window::Event::RedrawRequested(now)),
-            );
+            }));
+            self.tree.state.downcast_ref()
         }
+    }
 
-        send(
-            &mut toaster,
-            &mut tree,
-            key(
-                keyboard::Key::Character("t".into()),
-                keyboard::Modifiers::ALT,
-            ),
-        );
-        let state = tree.state.downcast_ref::<State>();
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_hotkey_focuses_the_list_then_tab_each_toast() {
+        let mut screen = Screen::new(2, LIFETIME);
+
+        let state = screen.send(Input::Hotkey);
         assert!(state.expanded && state.paused());
-        assert!(!state.focused, "no control to focus");
+        assert_eq!(state.stop, Some(Stop::List), "sonner focuses its list");
 
-        send(
-            &mut toaster,
-            &mut tree,
-            key(
-                keyboard::Key::Named(keyboard::key::Named::Escape),
-                keyboard::Modifiers::empty(),
-            ),
-        );
-        let state = tree.state.downcast_ref::<State>();
+        // Escape on the list collapses the toasts, which stay.
+        let state = screen.send(Input::Escape);
         assert!(!state.expanded && !state.paused());
+        assert_eq!(state.stop, None);
+        assert_eq!(state.ids, [1, 2]);
+
+        // Tab reaches the toasts themselves, newest first, then leaves.
+        screen.send(Input::Hotkey);
+        assert_eq!(screen.send(Input::Tab).stop, Some(Stop::Toast(2)));
+        assert_eq!(screen.send(Input::Tab).stop, Some(Stop::Toast(1)));
+        assert_eq!(screen.send(Input::ShiftTab).stop, Some(Stop::Toast(2)));
+
+        // Before the first toast, the focus leaves them: the list is out of
+        // the order of Tab.
+        let state = screen.send(Input::ShiftTab);
+        assert_eq!(state.stop, None);
+        assert!(!state.focused && !state.expanded);
+
+        // A press takes the focus away from a toast.
+        screen.send(Input::Hotkey);
+        screen.send(Input::Tab);
+        let state = screen.send(Input::Press);
+        assert_eq!(state.stop, None);
+        assert!(!state.focused);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_press_and_the_focus_end_with_the_last_toast() {
+        let mut screen = Screen::new(2, LIFETIME);
+
+        screen.send(Input::Hotkey);
+        screen.tree.state.downcast_mut::<State>().press = Some(Pointer::Mouse);
+
+        // The toaster sees no release anymore.
+        screen.toaster.toasts.clear();
+        Widget::diff(&screen.toaster, &mut screen.tree);
+
+        let state = screen.tree.state.downcast_ref::<State>();
+        assert!(!state.paused(), "the next toasts time out");
+        assert_eq!(state.stop, None);
+    }
+
+    #[cfg(debug_assertions)]
+    proptest::proptest! {
+        // The focus moves through the list and the toasts like the model of
+        // sonner's `<ol tabIndex={-1}>` and `<li tabIndex={0}>`, and the
+        // timers pause while it is within.
+        #[test]
+        fn the_focus_moves_through_the_toasts_like_sonner(
+            count in 1..=3u64,
+            inputs in proptest::collection::vec(
+                proptest::sample::select(vec![
+                    Input::Hotkey,
+                    Input::Tab,
+                    Input::ShiftTab,
+                    Input::Escape,
+                    Input::Press,
+                ]),
+                0..24,
+            ),
+        ) {
+            let mut screen = Screen::new(count, LIFETIME);
+
+            // Newest first.
+            let order: Vec<Stop> = (1..=count).rev().map(Stop::Toast).collect();
+            let mut model: Option<Stop> = None;
+
+            for input in inputs {
+                let index = order.iter().position(|stop| Some(*stop) == model);
+
+                model = match (input, model) {
+                    // Escape on a toast closes it: out of this model.
+                    (Input::Escape, Some(Stop::Toast(_))) => continue,
+                    (Input::Hotkey, _) => Some(Stop::List),
+                    (Input::Tab, Some(_)) => {
+                        order.get(index.map_or(0, |index| index + 1)).copied()
+                    }
+                    (Input::ShiftTab, Some(Stop::Toast(_))) => {
+                        index.and_then(|index| index.checked_sub(1)).map(|index| order[index])
+                    }
+                    (Input::Tab | Input::ShiftTab | Input::Escape | Input::Press, _) => None,
+                };
+
+                let state = screen.send(input);
+                proptest::prop_assert_eq!(state.stop, model, "after {:?}", input);
+                proptest::prop_assert_eq!(state.focused, model.is_some(), "after {:?}", input);
+                if model.is_some() {
+                    proptest::prop_assert!(state.paused() && state.expanded);
+                }
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_toast_lasting_forever_does_not_overflow_its_timer() {
+        let screen = Screen::new(1, Duration::MAX);
+
+        assert!(screen.messages.is_empty(), "the toast is never dismissed");
     }
 }

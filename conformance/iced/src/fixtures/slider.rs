@@ -17,11 +17,11 @@ pub fn get(id: &str) -> Option<Fixture> {
         .init(|store| {
             store.set("value", 50.0f32);
         }),
-        "controlled" | "keyboard" => Fixture::new(|store| {
+        "controlled" | "keyboard" | "steps" => Fixture::new(|store| {
             let value = store.num("value");
 
             column![
-                slider(0.0..=100.0, value, set_value).step(1.0),
+                slider(0.0..=100.0, value, set_value).step(store.num("step")),
                 text(format!("Value: {value}"))
                     .size(14)
                     .line_height(iced::Pixels(20.0))
@@ -32,8 +32,11 @@ pub fn get(id: &str) -> Option<Fixture> {
             .spacing(12)
             .into()
         })
-        .init(|store| {
-            store.set("value", 50.0f32);
+        .init({
+            let step = if id == "steps" { 3.0f32 } else { 1.0 };
+            move |store| {
+                store.set("value", 50.0f32).set("step", step);
+            }
         }),
         "range" => Fixture::new(|store| {
             range_slider(

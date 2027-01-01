@@ -5,6 +5,7 @@
 //! focusable descendant (a text input, a text editor...) is focused, and
 //! styles itself accordingly. Components use it to draw shadcn/ui's focus
 //! ring around inputs, input groups and OTP fields.
+use super::layer::Inert;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, operation, tree};
@@ -40,19 +41,21 @@ pub struct Ring {
 
 impl Ring {
     /// The border drawn around the bounds expanded by the width of the
-    /// ring, following the radius of each corner.
+    /// ring, following the radius of each corner. Like the spread of a CSS
+    /// `box-shadow`, a square corner stays square.
     pub fn border(&self) -> Border {
         let radius = self.radius;
         let width = self.width;
+        let grow = |radius: f32| if radius > 0.0 { radius + width } else { 0.0 };
 
         Border {
             color: self.color,
             width,
             radius: border::Radius {
-                top_left: radius.top_left + width,
-                top_right: radius.top_right + width,
-                bottom_right: radius.bottom_right + width,
-                bottom_left: radius.bottom_left + width,
+                top_left: grow(radius.top_left),
+                top_right: grow(radius.top_right),
+                bottom_right: grow(radius.bottom_right),
+                bottom_left: grow(radius.bottom_left),
             },
         }
     }
@@ -74,6 +77,7 @@ pub struct FocusWithin<'a, Message, Theme = iced::Theme, Renderer = iced::Render
     width: Length,
     height: Length,
     style: Box<dyn Fn(&Theme, Status) -> Style + 'a>,
+    disabled: bool,
 }
 
 impl<'a, Message, Theme, Renderer> FocusWithin<'a, Message, Theme, Renderer>
@@ -94,7 +98,15 @@ where
             width: size.width.fluid(),
             height: size.height.fluid(),
             style: Box::new(style),
+            disabled: false,
         }
+    }
+
+    /// Disables the content, like a disabled `<input>`: its controls lose
+    /// the focus, are out of the focus order, and no focus is shown.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     /// Sets the padding.
@@ -121,13 +133,22 @@ struct State {
     focused: bool,
 }
 
+#[derive(Default)]
 struct FocusQuery {
     focused: bool,
+    /// Whether the container about to be traversed is [`OUTSIDE`].
+    outside: bool,
 }
 
 impl Operation for FocusQuery {
     fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<()>)) {
-        operate(self);
+        if !std::mem::take(&mut self.outside) {
+            operate(self);
+        }
+    }
+
+    fn container(&mut self, id: Option<&Id>, _bounds: Rectangle) {
+        self.outside = id == Some(&OUTSIDE);
     }
 
     fn focusable(
@@ -185,12 +206,23 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            layout.children().next().unwrap(),
-            renderer,
-            operation,
-        );
+        let content = layout.children().next().unwrap();
+
+        if self.disabled {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content,
+                renderer,
+                &mut Inert::new(operation),
+            );
+        } else {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content,
+                renderer,
+                operation,
+            );
+        }
     }
 
     fn update(
@@ -231,7 +263,7 @@ where
             return;
         }
 
-        let mut query = FocusQuery { focused: false };
+        let mut query = FocusQuery::default();
 
         self.content.as_widget_mut().operate(
             &mut tree.children[0],
@@ -239,6 +271,17 @@ where
             renderer,
             &mut query,
         );
+
+        // Disabled while focused, the content lets go of the focus.
+        if self.disabled && query.focused {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content_layout,
+                renderer,
+                &mut operation::focusable::unfocus::<()>(),
+            );
+            query.focused = false;
+        }
 
         let state = tree.state.downcast_mut::<State>();
 
@@ -264,7 +307,7 @@ where
         let appearance = (self.style)(
             theme,
             Status {
-                focused: state.focused,
+                focused: state.focused && !self.disabled,
                 hovered: cursor.is_over(bounds),
             },
         );
@@ -364,6 +407,12 @@ where
     FocusWithin::new(content, style)
 }
 
+/// The id of a container whose focus does not count for the [`FocusWithin`]
+/// around it, e.g. the buttons of an input group, which only shows its ring
+/// while its input is focused
+/// (`has-[[data-slot=input-group-control]:focus-visible]`).
+pub const OUTSIDE: Id = Id::new("shadcn-iced-outside");
+
 /// The keyboard focus of a control, with the `:focus-visible` heuristic of
 /// browsers.
 ///
@@ -458,7 +507,7 @@ pub fn is_focus_within<Message, Theme, Renderer>(
 where
     Renderer: iced::advanced::Renderer,
 {
-    let mut query = FocusQuery { focused: false };
+    let mut query = FocusQuery::default();
 
     element
         .as_widget_mut()

@@ -315,6 +315,7 @@ impl<'a, Message: Clone + 'a> From<Drawer<'a, Message>> for Element<'a, Message>
         // towards its edge, and closes when released far or fast enough.
         Layer::new(drawer.base, panel, drawer.open)
             .swipe_to_dismiss(edge)
+            .focus_first(false)
             .animation(Animation::Slide(edge))
             .align_x(align_x)
             .align_y(align_y)

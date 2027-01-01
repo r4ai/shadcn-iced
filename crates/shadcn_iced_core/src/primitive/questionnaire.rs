@@ -136,7 +136,8 @@ pub enum Event {
     Skip,
     /// Go to the next question, if the current one is answered.
     Next,
-    /// Submit the answers, if the last question is answered.
+    /// Submit the answers, if the last question is answered. Before the
+    /// last question, it goes to the next one, like [`Event::Next`].
     Submit,
 }
 
@@ -205,7 +206,7 @@ impl State {
 
     /// Whether a question has a choice (one of its own) or a freeform
     /// answer.
-    fn is_answered(&self, index: usize, question: &Question) -> bool {
+    pub fn is_answered(&self, index: usize, question: &Question) -> bool {
         self.selected(index)
             .iter()
             .any(|choice| *choice < question.choices.len())

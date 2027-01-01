@@ -11,8 +11,9 @@ import type { Fixtures } from "@/fixtures"
 
 function Density({
   disabled,
+  disabledItem,
   ...props
-}: React.ComponentProps<typeof RadioGroup>) {
+}: React.ComponentProps<typeof RadioGroup> & { disabledItem?: boolean }) {
   const data = { "data-disabled": disabled || undefined }
 
   return (
@@ -28,8 +29,11 @@ function Density({
           Default
         </FieldLabel>
       </Field>
-      <Field orientation="horizontal" {...data}>
-        <RadioGroupItem value="comfortable" id="r2" />
+      <Field
+        orientation="horizontal"
+        data-disabled={disabled || disabledItem || undefined}
+      >
+        <RadioGroupItem value="comfortable" id="r2" disabled={disabledItem} />
         <FieldLabel htmlFor="r2" className="font-normal">
           Comfortable
         </FieldLabel>
@@ -44,14 +48,15 @@ function Density({
   )
 }
 
-function Controlled() {
-  const [value, setValue] = useState("comfortable")
+function Controlled({ disabledItem }: { disabledItem?: boolean }) {
+  const [value, setValue] = useState(disabledItem ? "default" : "comfortable")
 
   return (
     <div className="flex flex-col gap-3">
       <Density
         defaultValue={undefined}
         value={value}
+        disabledItem={disabledItem}
         onValueChange={(next) => setValue(next as string)}
       />
       <p className="text-sm text-muted-foreground">Selected: {value}</p>
@@ -88,6 +93,7 @@ export default {
     </RadioGroup>
   ),
   disabled: () => <Density disabled />,
+  "disabled-item": () => <Controlled disabledItem />,
   invalid: () => (
     <RadioGroup defaultValue="comfortable" className="w-fit">
       <Field orientation="horizontal" data-invalid>

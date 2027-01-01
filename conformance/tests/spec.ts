@@ -52,6 +52,8 @@ export type Step =
 
 export interface Scenario {
   id: string
+  /** The id of the fixture, when it is not that of the scenario. */
+  fixture?: string
   description?: string
   /** The logical size of the page. */
   viewport?: [number, number]

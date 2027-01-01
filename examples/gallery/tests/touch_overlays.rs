@@ -1,5 +1,7 @@
 //! Floating layers with a finger and with the keyboard: menus, tooltips and
 //! hover cards open with taps, long presses and keys.
+mod common;
+
 use iced::keyboard::{Key, key::Named};
 use iced::time::{Duration, Instant};
 use iced::widget::{column, container, scrollable, text};
@@ -524,11 +526,47 @@ fn the_keyboard_opens_a_navigation_menu() {
     wait(&mut ui, Duration::from_millis(100));
     assert!(!is_shown(&mut ui, "Alert"));
 
-    // The focus is back on the trigger; its first link is focused.
+    // The focus is back on the trigger, which `ArrowDown` opens, keeping
+    // the focus; `Tab` moves into the panel, like Base UI.
     key(&mut ui, Named::ArrowDown);
     wait(&mut ui, Duration::from_millis(100));
+    assert!(is_shown(&mut ui, "Alert"));
+    key(&mut ui, Named::Tab);
     key(&mut ui, Named::Enter);
 
+    assert_eq!(
+        ui.into_messages().collect::<Vec<_>>(),
+        [Message::Picked("Alert")]
+    );
+}
+
+#[test]
+fn tab_moves_through_an_open_navigation_panel_and_on() {
+    let mut ui = simulator(navigation());
+
+    // `Enter` opens the panel, the focus staying on its trigger.
+    key(&mut ui, Named::Tab);
+    key(&mut ui, Named::Enter);
+    wait(&mut ui, Duration::from_millis(100));
+    assert!(is_shown(&mut ui, "Introduction"));
+
+    // Into the panel, back to the trigger, and into it again.
+    key(&mut ui, Named::Tab);
+    let _ = ui.simulate([common::press_key(Named::Tab, keyboard::Modifiers::SHIFT)]);
+    wait(&mut ui, Duration::from_millis(100));
+    assert!(is_shown(&mut ui, "Introduction"));
+    key(&mut ui, Named::Tab);
+
+    // On from its last link to the next trigger, closing the panel.
+    key(&mut ui, Named::Tab);
+    wait(&mut ui, Duration::from_millis(100));
+    assert!(!is_shown(&mut ui, "Introduction"));
+    key(&mut ui, Named::Enter);
+    wait(&mut ui, Duration::from_millis(100));
+    assert!(is_shown(&mut ui, "Alert"));
+
+    key(&mut ui, Named::Tab);
+    key(&mut ui, Named::Enter);
     assert_eq!(
         ui.into_messages().collect::<Vec<_>>(),
         [Message::Picked("Alert")]

@@ -1,8 +1,9 @@
 //! Arrow key navigation between the controls of a group (roving focus).
 //!
-//! Radio groups, toggle groups, tab lists and accordions are a single stop
-//! in the <kbd>Tab</kbd> order; the arrow keys move the focus between their
-//! items, <kbd>Home</kbd> and <kbd>End</kbd> to the first and last ones.
+//! Radio groups, toggle groups and tab lists are a single stop in the
+//! <kbd>Tab</kbd> order (see [`Roving::single_tab_stop`]); the arrow keys
+//! move the focus between their items, <kbd>Home</kbd> and <kbd>End</kbd> to
+//! the first and last ones.
 //! [`Roving`] implements this around controls that keep a
 //! [`Focus`](super::focus::Focus) (e.g. focusable
 //! [`Pressable`](super::Pressable)s, made [`tab_stop(false)`] except for the
@@ -10,6 +11,7 @@
 //!
 //! [`tab_stop(false)`]: super::Pressable::tab_stop
 use super::focus;
+use super::layer::Inert;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
 use iced::advanced::widget::{Id, Operation, Tree, Widget, tree};
@@ -36,6 +38,7 @@ pub struct Roving<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     activate: bool,
     home_end: bool,
     only: Option<Id>,
+    single_tab_stop: bool,
 }
 
 impl<'a, Message, Theme, Renderer> Roving<'a, Message, Theme, Renderer>
@@ -50,6 +53,7 @@ where
             activate: false,
             home_end: true,
             only: None,
+            single_tab_stop: false,
         }
     }
 
@@ -72,6 +76,15 @@ where
     /// panels), and only while one of them has the focus.
     pub fn only(mut self, id: impl Into<Id>) -> Self {
         self.only = Some(id.into());
+        self
+    }
+
+    /// Makes the focused control the only stop of the group in the
+    /// <kbd>Tab</kbd> order (a roving `tabindex`), so that <kbd>Tab</kbd> and
+    /// <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the group from any of its
+    /// controls. Defaults to `false`: the controls keep their own stops.
+    pub fn single_tab_stop(mut self, single: bool) -> Self {
+        self.single_tab_stop = single;
         self
     }
 
@@ -153,9 +166,33 @@ where
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content
-            .as_widget_mut()
-            .operate(tree, layout, renderer, operation);
+        let only = self.only.as_ref();
+        let mut focused = false;
+
+        if self.single_tab_stop {
+            for_each_control(
+                &mut self.content,
+                tree,
+                layout,
+                renderer,
+                only,
+                |_, focus| focused |= focus.is_focused(),
+            );
+        }
+
+        if focused {
+            // The other controls are out of the tab order.
+            self.content.as_widget_mut().operate(
+                tree,
+                layout,
+                renderer,
+                &mut Inert::new(operation).only(&|id, focus| id == only && !focus.is_focused()),
+            );
+        } else {
+            self.content
+                .as_widget_mut()
+                .operate(tree, layout, renderer, operation);
+        }
     }
 
     fn update(

@@ -49,6 +49,23 @@ pub fn cycle(mut operate: impl FnMut(&mut dyn Operation), backwards: bool) -> bo
     true
 }
 
+/// Moves the focus like [`cycle`], but without wrapping around: returns
+/// `false`, changing nothing, at the ends (or with nothing focused yet).
+pub(super) fn step(mut operate: impl FnMut(&mut dyn Operation), backwards: bool) -> bool {
+    let mut count = Count::default();
+    operate(&mut count);
+
+    let target = match (count.focused, backwards) {
+        (Some(focused), false) if focused + 1 < count.total => focused + 1,
+        (Some(focused), true) if focused > 0 => focused - 1,
+        _ => return false,
+    };
+
+    operate(&mut FocusAt { target, current: 0 });
+
+    true
+}
+
 /// Focuses the first focusable widget that `operate` visits, unless one of
 /// them already has the focus (like the `autoFocus` of a dialog). Returns
 /// whether a widget has the focus afterwards.

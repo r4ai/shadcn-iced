@@ -15,7 +15,8 @@
 //! # }
 //! ```
 use shadcn_iced_core::icon::Icon;
-use shadcn_iced_core::primitive::{Pressable, underline};
+use shadcn_iced_core::primitive::focus::Ring;
+use shadcn_iced_core::primitive::{Pressable, anchored, underline};
 use shadcn_iced_core::theme::{alpha, mix, tokens};
 use shadcn_iced_core::{Element, font, style};
 
@@ -172,6 +173,7 @@ pub struct Button<'a, Message> {
     vertical: bool,
     rounded: bool,
     expanded: bool,
+    ring: Option<Box<dyn Fn(&Theme) -> Ring + 'a>>,
 }
 
 /// Creates a [`Button`] with a text label.
@@ -204,6 +206,7 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
             vertical: false,
             rounded: false,
             expanded: false,
+            ring: None,
         }
     }
 
@@ -321,6 +324,13 @@ impl<'a, Message: Clone + 'a> Button<'a, Message> {
         self.width = Some(width.into());
         self
     }
+
+    /// Replaces the focus ring (`focus-visible:ring-3`) with one that is
+    /// always shown.
+    pub(crate) fn ring_with(mut self, ring: impl Fn(&Theme) -> Ring + 'a) -> Self {
+        self.ring = Some(Box::new(ring));
+        self
+    }
 }
 
 impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message> {
@@ -408,6 +418,7 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
         let rounded = button.rounded;
         let expanded = button.expanded;
         let text_color = button.text_color;
+        let custom_ring = button.ring;
         let radius = move |t: &shadcn_iced_core::Tokens| {
             if rounded {
                 f32::MAX
@@ -443,7 +454,8 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
                 }
 
                 // `aria-expanded:bg-muted aria-expanded:text-foreground`
-                if expanded
+                // (or the trigger of an open menu, see `Anchored::expands`)
+                if (expanded || anchored::is_expanded())
                     && status != Status::Disabled
                     && matches!(variant, Variant::Outline | Variant::Ghost)
                 {
@@ -475,16 +487,20 @@ impl<'a, Message: Clone + 'a> From<Button<'a, Message>> for Element<'a, Message>
             // `focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40`
             // for destructive buttons
             .ring(move |theme, _status, focused| {
+                if let Some(ring) = &custom_ring {
+                    return Some(ring(theme));
+                }
+
                 focused.then(|| {
                     let t = tokens(theme);
-                    // The ring has a single radius: square around the
-                    // inner buttons of a group.
+                    // The ring follows the corners of the button: square
+                    // where it joins the others of a group.
                     let mut ring = style::ring(
                         &t,
-                        if position == style::Position::Middle {
-                            0.0
+                        if vertical {
+                            position.vertical_radius(radius(&t))
                         } else {
-                            radius(&t)
+                            position.radius(radius(&t))
                         },
                     );
 

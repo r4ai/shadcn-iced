@@ -151,14 +151,20 @@ pub struct Anchored<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer>
     fallback_offset: Option<f32>,
     aligned_item: Option<ItemSpan>,
     close_on_select: bool,
+    /// Whether the arrow key opening the list of a combobox moves its
+    /// highlight too.
+    replay_opening_arrow: bool,
     modal: bool,
     on_open_change: Option<Box<dyn Fn(bool) -> Message + 'a>>,
+    on_close: Option<Message>,
     open_highlight: Option<Box<dyn Fn(&Theme) -> (Background, Border) + 'a>>,
     focus_ring: Option<Box<dyn Fn(&Theme) -> focus::Style + 'a>>,
     animate: bool,
     anchor_tracker: Option<AnchorTracker>,
     touch_open: TouchOpen,
     menu_keys: bool,
+    keep_highlight: bool,
+    expands: bool,
 }
 
 /// Where the anchor of open floating content is, for the content to point
@@ -208,14 +214,18 @@ where
             aligned_item: None,
             match_anchor_width: false,
             close_on_select: false,
+            replay_opening_arrow: true,
             modal: false,
             on_open_change: None,
+            on_close: None,
             open_highlight: None,
             focus_ring: None,
             animate: true,
             anchor_tracker: None,
             touch_open: TouchOpen::Hold,
             menu_keys: false,
+            keep_highlight: false,
+            expands: false,
         }
     }
 
@@ -282,6 +292,24 @@ where
         self
     }
 
+    /// Opened from the anchor with the keyboard, the content keeps the
+    /// highlight it starts with, like the selected option of a select,
+    /// rather than highlighting its first or last item (see
+    /// [`Anchored::menu_keys`]).
+    pub fn keep_highlight(mut self, keep: bool) -> Self {
+        self.keep_highlight = keep;
+        self
+    }
+
+    /// Marks the anchor as expanded while the content is open
+    /// (`aria-expanded`): the controls of the anchor may tell with
+    /// [`is_expanded`] while drawn, like the trigger of a menu or of a
+    /// popover.
+    pub fn expands(mut self, expands: bool) -> Self {
+        self.expands = expands;
+        self
+    }
+
     /// Opens the content at the cursor position when the anchor is right
     /// clicked, or long pressed on a touch screen; <kbd>Shift</kbd> +
     /// <kbd>F10</kbd> and the context menu key open it at the anchor while
@@ -301,7 +329,7 @@ where
     /// inside the anchor is pressed, or when the focused anchor receives
     /// text or <kbd>↓</kbd> / <kbd>↑</kbd> (which also highlight the first
     /// or last item). Pressing the rest of the anchor (the input) neither
-    /// opens nor closes it.
+    /// opens nor closes it. The anchor does not see <kbd>Escape</kbd>.
     pub fn combobox(mut self) -> Self {
         self.trigger = Trigger::Input;
         self
@@ -390,6 +418,16 @@ where
         self
     }
 
+    /// Sets whether the arrow key that opens the list of a
+    /// [`combobox`](Self::combobox) also moves its highlight, from none to
+    /// the first or last item (the default). Without it, the list opens
+    /// with the highlight it starts with, e.g. on its selected item, like a
+    /// Base UI combobox with a value.
+    pub fn replay_opening_arrow(mut self, replay: bool) -> Self {
+        self.replay_opening_arrow = replay;
+        self
+    }
+
     /// Blocks interactions with the rest of the interface while open.
     pub fn modal(mut self, modal: bool) -> Self {
         self.modal = modal;
@@ -424,6 +462,15 @@ where
     /// [`Anchored`] opens or closes.
     pub fn on_open_change(mut self, f: impl Fn(bool) -> Message + 'a) -> Self {
         self.on_open_change = Some(Box::new(f));
+        self
+    }
+
+    /// Sets the message produced when a self-managed [`Anchored`] closes
+    /// without an item selected, which has a message of its own
+    /// (<kbd>Escape</kbd>, a press outside, its toggle), after the
+    /// [`on_open_change`](Self::on_open_change) message.
+    pub fn on_close(mut self, message: Message) -> Self {
+        self.on_close = Some(message);
         self
     }
 }
@@ -492,6 +539,15 @@ struct State {
     /// Whether the content was opened with the keyboard and focuses its
     /// first control once shown.
     focus_content: bool,
+    /// Whether the anchor had the focus when last updated: <kbd>Tab</kbd>
+    /// from it moves into open hover content (a navigation menu).
+    anchor_focus: bool,
+    /// Whether the anchor has to show (`Some(true)`) or hide its focus
+    /// ring, which it keeps while the focus is in hover content.
+    anchor_ring: Option<bool>,
+    /// Whether the content has been shown since it was last hidden, so that
+    /// its state (a highlight, a scroll offset) is still the one of then.
+    mounted: bool,
     /// Whether the open content was opened with the keyboard, directly or
     /// with the arrows from another menu of its group opened so: only then
     /// do the arrows open the next menu with its first item highlighted.
@@ -508,6 +564,16 @@ thread_local! {
     /// Whether the anchor being drawn is highlighted, see
     /// [`report_highlighted`].
     static HIGHLIGHTED: Cell<Option<bool>> = const { Cell::new(None) };
+
+    /// Whether the anchor being drawn is expanded, see [`is_expanded`].
+    static EXPANDED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the anchor being drawn is that of an [`Anchored`] that
+/// [expands](Anchored::expands), with its content open
+/// (`aria-expanded="true"`).
+pub fn is_expanded() -> bool {
+    EXPANDED.get()
 }
 
 thread_local! {
@@ -698,29 +764,29 @@ impl State {
                 if open_delay.is_zero() || immediate {
                     Hover::Open
                 } else {
-                    shell.request_redraw_at(now + open_delay);
+                    super::redraw_after(shell, now, open_delay);
                     Hover::Opening(now)
                 }
             }
             Hover::Opening(_) if !hovered => Hover::Idle,
             Hover::Opening(_) if immediate => Hover::Open,
-            Hover::Opening(at) if now >= at + open_delay => Hover::Open,
+            Hover::Opening(at) if super::elapsed(at, open_delay, now) => Hover::Open,
             Hover::Opening(at) => {
-                shell.request_redraw_at(at + open_delay);
+                super::redraw_after(shell, at, open_delay);
                 Hover::Opening(at)
             }
             Hover::Open if !hovered => {
                 if close_delay.is_zero() {
                     Hover::Idle
                 } else {
-                    shell.request_redraw_at(now + close_delay);
+                    super::redraw_after(shell, now, close_delay);
                     Hover::Closing(now)
                 }
             }
             Hover::Closing(_) if hovered => Hover::Open,
-            Hover::Closing(at) if now >= at + close_delay => Hover::Idle,
+            Hover::Closing(at) if super::elapsed(at, close_delay, now) => Hover::Idle,
             Hover::Closing(at) => {
-                shell.request_redraw_at(at + close_delay);
+                super::redraw_after(shell, at, close_delay);
                 Hover::Closing(at)
             }
             hover => hover,
@@ -883,6 +949,19 @@ where
     ) {
         pointer::observe(event);
 
+        // The focus moved into hover content, or back to the anchor, which
+        // kept it all along: only its ring shows it.
+        if let Some(show) = tree.state.downcast_mut::<State>().anchor_ring.take() {
+            show_focus(
+                &mut self.anchor,
+                &mut tree.children[0],
+                layout,
+                renderer,
+                show,
+            );
+            shell.request_redraw();
+        }
+
         let was_captured = shell.is_event_captured();
         let bounds = layout.bounds();
 
@@ -902,16 +981,46 @@ where
             _ => None,
         };
 
-        self.anchor.as_widget_mut().update(
-            &mut tree.children[0],
-            swallowed.as_ref().unwrap_or(event),
-            layout,
-            cursor,
-            renderer,
-            clipboard,
-            shell,
-            viewport,
-        );
+        // Escape only closes the list of a combobox: an iced input would
+        // lose its focus, and keep the key from a dialog around it.
+        let ignored = matches!(self.trigger, Trigger::Input)
+            && matches!(
+                event,
+                Event::Keyboard(keyboard::Event::KeyPressed {
+                    key: keyboard::Key::Named(key::Named::Escape),
+                    ..
+                })
+            );
+
+        if !ignored {
+            self.anchor.as_widget_mut().update(
+                &mut tree.children[0],
+                swallowed.as_ref().unwrap_or(event),
+                layout,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+
+        // Once the content is dismissed with the keyboard, the control of the
+        // anchor that kept the focus shows it, as in a browser (the ring of
+        // the anchor is for an anchor without one).
+        if self.focus_ring.is_some()
+            && tree.state.downcast_ref::<State>().focus_visible
+            && show_focus(
+                &mut self.anchor,
+                &mut tree.children[0],
+                layout,
+                renderer,
+                true,
+            )
+        {
+            tree.state.downcast_mut::<State>().focus_visible = false;
+            shell.request_redraw();
+        }
 
         // The keys of a text composed in the anchor are the IME's.
         if composition::is_for_ime(event) {
@@ -1006,6 +1115,10 @@ where
             focused.0
         };
 
+        if !self.menu_keys && matches!(self.trigger, Trigger::Hover { .. }) {
+            state.anchor_focus = anchor_focused();
+        }
+
         match &self.trigger {
             Trigger::Controlled { .. } => {}
             Trigger::Click => {
@@ -1058,6 +1171,17 @@ where
                 {
                     open_click(state, shell, self.on_open_change.as_deref());
                     opened_with_keyboard(state, self.menu_keys, named);
+
+                    if self.keep_highlight {
+                        state.replay = None;
+                    }
+
+                    // The focus moves into the content, as in a browser: the
+                    // anchor shows none until it is dismissed.
+                    if self.focus_ring.is_some() {
+                        show_focus(anchor, anchor_tree, layout, renderer, false);
+                    }
+
                     shell.capture_event();
                 }
             }
@@ -1171,7 +1295,16 @@ where
                             state.pinned = true;
                             state.pinned_by_keyboard = true;
                             state.suppressed = false;
-                            opened_with_keyboard(state, self.menu_keys, key::Named::ArrowDown);
+
+                            // A submenu highlights its first item; the focus
+                            // stays on the trigger of a navigation menu, and
+                            // `Tab` moves it into the panel (Base UI).
+                            if self.menu_keys {
+                                opened_with_keyboard(state, true, key::Named::ArrowDown);
+                            } else {
+                                state.keyboard = true;
+                            }
+
                             shell.capture_event();
                         } else if state.pinned_by_keyboard
                             && let Event::Keyboard(_) = event
@@ -1382,7 +1515,10 @@ where
                         };
 
                         if opens && arrow {
-                            state.replay = Some(event.clone());
+                            if self.replay_opening_arrow {
+                                state.replay = Some(event.clone());
+                            }
+
                             shell.capture_event();
                         }
 
@@ -1425,6 +1561,12 @@ where
 
                     if let Some(f) = &self.on_open_change {
                         shell.publish(f(state.open));
+                    }
+
+                    if !state.open
+                        && let Some(message) = &self.on_close
+                    {
+                        shell.publish(message.clone());
                     }
                 }
             }
@@ -1477,6 +1619,11 @@ where
 
         // The anchor may tell whether it is highlighted while drawn.
         let outer = HIGHLIGHTED.replace(Some(false));
+        // Around the same trigger, a tooltip keeps what its popover says.
+        let expanded = EXPANDED.get();
+        if self.expands {
+            EXPANDED.set(state.is_open(&self.trigger));
+        }
 
         self.anchor.as_widget().draw(
             &tree.children[0],
@@ -1487,6 +1634,8 @@ where
             cursor,
             viewport,
         );
+
+        EXPANDED.set(expanded);
 
         if let Some(highlighted) = HIGHLIGHTED.replace(outer) {
             state.highlighted.set(highlighted);
@@ -1587,8 +1736,20 @@ where
             now,
         );
 
-        // Closed content stays mounted while it fades out.
-        let floating = if open || state.presence.is_animating(now) {
+        // Closed content stays mounted while it fades out, then starts over
+        // the next time it opens, like content that React unmounts: a list
+        // highlights its selected item again rather than the last one the
+        // pointer hovered.
+        let shown = open || state.presence.is_animating(now);
+
+        if shown {
+            state.mounted = true;
+        } else if state.mounted {
+            state.mounted = false;
+            content_tree[0] = Tree::new(&self.content);
+        }
+
+        let floating = if shown {
             let anchor_bounds = layout.bounds() + translation;
             let point = match self.trigger {
                 Trigger::ContextMenu => state.point.map(|point| point + translation),
@@ -1615,6 +1776,7 @@ where
                 close_on_select: self.close_on_select,
                 modal: self.modal,
                 on_open_change: self.on_open_change.as_deref(),
+                on_close: self.on_close.as_ref(),
                 closing: !open,
                 resolved_side: self.side,
                 group: group.filter(|_| open),
@@ -1678,6 +1840,7 @@ struct Floating<'a, 'b, Message, Theme, Renderer> {
     close_on_select: bool,
     modal: bool,
     on_open_change: Option<&'b (dyn Fn(bool) -> Message + 'a)>,
+    on_close: Option<&'b Message>,
     closing: bool,
     resolved_side: Side,
     group: Option<GroupLink<'b>>,
@@ -1700,7 +1863,18 @@ impl<Message, Theme, Renderer> Floating<'_, '_, Message, Theme, Renderer>
 where
     Message: Clone,
 {
+    /// Closes the content without an item selected.
     fn dismiss(&mut self, shell: &mut Shell<'_, Message>) {
+        let was_open = self.state.open;
+
+        self.close(shell);
+
+        if was_open && let Some(message) = self.on_close {
+            shell.publish(message.clone());
+        }
+    }
+
+    fn close(&mut self, shell: &mut Shell<'_, Message>) {
         match self.trigger {
             Trigger::Controlled { on_dismiss, .. } => {
                 if let Some(message) = on_dismiss {
@@ -2221,8 +2395,13 @@ where
             let content = self.content.as_widget_mut();
             let tree = &mut *self.tree;
 
-            let _ =
+            let focused =
                 tab::focus_first(|operation| content.operate(tree, layout, renderer, operation));
+
+            if focused && matches!(self.trigger, Trigger::Hover { .. }) {
+                self.state.anchor_ring = Some(false);
+            }
+
             shell.request_redraw();
         }
 
@@ -2309,22 +2488,51 @@ where
         }
 
         if !captured_by_content && let Some(backwards) = tab::tab_pressed(event) {
-            if self.menu_keys {
-                // Like Radix, `Tab` closes a menu, and the focus moves on
-                // from its trigger.
+            if self.menu_keys || matches!(self.trigger, Trigger::Input) {
+                // Like Radix, `Tab` closes a menu (or the list of a
+                // combobox), and the focus moves on from its trigger.
                 self.dismiss(shell);
-            } else if !matches!(self.trigger, Trigger::Input) {
+            } else {
                 let content = self.content.as_widget_mut();
                 let tree = &mut *self.tree;
                 let mut operate = |operation: &mut dyn Operation| {
                     content.operate(tree, layout, renderer, operation)
                 };
 
-                // The focus cycles through the controls of open content (a
-                // popover), instead of going on to the page behind it.
-                // Hover content keeps it only once it has it (a navigation
-                // menu opened with the keyboard).
-                if matches!(self.trigger, Trigger::Click | Trigger::Controlled { .. })
+                // Hover content (a navigation menu) sits after its anchor in
+                // the focus order, like the focus guards of Base UI: `Tab`
+                // from the anchor moves into it, `Shift+Tab` from its first
+                // control back to the anchor (which kept the focus, its ring
+                // hidden), and `Tab` from its last one on from the anchor,
+                // closing it.
+                if matches!(self.trigger, Trigger::Hover { .. }) {
+                    if tab::has_focus(&mut operate) {
+                        if tab::step(&mut operate, backwards) {
+                            shell.capture_event();
+                        } else {
+                            operate(&mut Unfocus);
+                            self.state.anchor_ring = Some(true);
+
+                            // Base UI leaves the panel open until the focus
+                            // leaves the whole menu; this one closes as the
+                            // focus moves on from its anchor.
+                            if backwards {
+                                shell.capture_event();
+                            } else {
+                                self.dismiss(shell);
+                            }
+                        }
+
+                        shell.request_redraw();
+                    } else if !backwards
+                        && self.state.anchor_focus
+                        && tab::focus_first(&mut operate)
+                    {
+                        self.state.anchor_ring = Some(false);
+                        shell.capture_event();
+                        shell.request_redraw();
+                    }
+                } else if matches!(self.trigger, Trigger::Click | Trigger::Controlled { .. })
                     || tab::has_focus(&mut operate)
                 {
                     if tab::cycle(&mut operate, backwards) {
@@ -2366,6 +2574,7 @@ where
                     self.content
                         .as_widget_mut()
                         .operate(self.tree, layout, renderer, &mut Unfocus);
+                    self.state.anchor_ring = Some(true);
                 }
             }
             // `Alt+ArrowUp` closes the list of a combobox (APG), the focus
@@ -2407,14 +2616,14 @@ where
             {
                 bump_select_epoch();
                 self.state.epoch = select_epoch();
-                self.dismiss(shell);
+                self.close(shell);
             }
             // An item selected with the keyboard (`Enter`, or `Space` in a
             // list typed ahead).
             Event::Keyboard(_) if selected && self.close_on_select => {
                 bump_select_epoch();
                 self.state.epoch = select_epoch();
-                self.dismiss(shell);
+                self.close(shell);
                 self.state.focus_visible = true;
             }
             // A finger pressing the content, which its items leave alone
@@ -2427,6 +2636,10 @@ where
             {
                 shell.capture_event();
             }
+            // A release goes through, which presses nothing by itself: the
+            // anchor pressed to open the content stops looking pressed (a
+            // browser ends `:active` whatever is under the pointer).
+            Event::Mouse(mouse::Event::ButtonReleased(_)) => {}
             Event::Mouse(_) | Event::Touch(_) if self.modal => {
                 shell.capture_event();
             }
@@ -2923,6 +3136,35 @@ where
     fn from(toggle: Toggle<'a, Message, Theme, Renderer>) -> Self {
         Element::new(toggle)
     }
+}
+
+/// Shows or hides the focus of the focused control of `anchor`, if any, which
+/// keeps it. Returns whether there is one.
+fn show_focus<Message, Theme, Renderer>(
+    anchor: &mut Element<'_, Message, Theme, Renderer>,
+    tree: &mut Tree,
+    layout: Layout<'_>,
+    renderer: &Renderer,
+    show: bool,
+) -> bool
+where
+    Renderer: iced::advanced::Renderer,
+{
+    let mut focused = false;
+
+    focus::for_each_control(anchor, tree, layout, renderer, |_, focus| {
+        if focus.is_focused() {
+            focused = true;
+
+            if show {
+                focus.focus_with_keyboard();
+            } else {
+                focus.focus_with_pointer();
+            }
+        }
+    });
+
+    focused
 }
 
 /// Collects the bounds of the [`Toggle`]s of a widget tree.
