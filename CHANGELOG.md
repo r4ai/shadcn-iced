@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3](https://github.com/r4ai/shadcn-iced/compare/v0.3.2...v0.3.3) - 2027-01-01
+
+### Added
+
+- *(shadcn_iced_core)* update the Lucide icons to 1.94.0, and follow shadcn/ui's input group fix ([#138](https://github.com/r4ai/shadcn-iced/pull/138))
+
+### Fixed
+
+- bugs found by property, mutation and Kani checks across the primitives, components, CLI and examples ([#119](https://github.com/r4ai/shadcn-iced/pull/119))
+
+### Other
+
+- *(deps)* weekly dependency updates (site, conformance, Lucide 1.88.0, minimatch) ([#126](https://github.com/r4ai/shadcn-iced/pull/126))
+
 ## [0.3.2](https://github.com/r4ai/shadcn-iced/compare/v0.3.1...v0.3.2) - 2026-12-06
 
 ### Added
